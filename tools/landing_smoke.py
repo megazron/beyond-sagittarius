@@ -50,12 +50,13 @@ with sync_playwright() as pw:
         log('wake played', t, 's; mode', ev('__bs.mode'))
         # Zenvik heals himself (owner 2026-11-28): the fall is acted in the wake, and play begins with no limp, no held
         # arm, nothing slower. A few seconds of walking to be sure nothing comes back
-        page.keyboard.down('KeyW')
+        ev('__bs.hold(true)'); page.keyboard.down('KeyW')
         for _ in range(4): n = ev('__bs.frames'); ev('__bs.advance(0.5)'); page.wait_for_function(f'__bs.frames > {n}', timeout=120000)
         page.keyboard.up('KeyW')
         z = ev("JSON.stringify({wounds: __bs.wounds, hurt: __bs.game.player.hurt, limp: __bs.game.player.model.limping, limbs: __bs.game.player.model.limbsNow || null, self: __bs.game.player.model.selfHold})")
         log('after the wake', z)
         import json as _j; z = _j.loads(z)
+        ev('__bs.hold(false)')
         if z['wounds'] or z['hurt'] or z['limp'] or z['limbs'] or (z['self'] and z['self']['w'] > 0): fails.append(f'wake: Zenvik still hurt in play (he heals himself): {z}')
     for who, loc in STAGE.items():
         ev(f"__bs.goAway('{who}', '{loc}')")
