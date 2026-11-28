@@ -2198,7 +2198,9 @@ export class Episode3 extends Episode2 {
       this.sprouts(0.8);
       const me = this.settle(at.clone().addScaledVector(H.a, -2.4).addScaledVector(H.b, 0.5), at, false);
       const beats: Beat[] = [
-        { hold: 3.2, shot: () => ({ from: at.clone().addScaledVector(H.a, -6.5).addScaledVector(H.b, 3.0).add(v3(0, 2.4, 0)), to: at.clone().add(v3(0, 0.2, 0)), fov: 50, push: 0.03 }), run: () => z.setLookTarget(at) },
+        // (from across the rows, him beyond them: from behind him the lens came in along its line to clear a crown and the shot
+        // was his coat, GPU take pods8 b)
+        { hold: 3.2, shot: () => ({ from: at.clone().addScaledVector(H.a, 5.5).addScaledVector(H.b, 2.6).add(v3(0, 2.2, 0)), to: at.clone().addScaledVector(H.a, -0.8).add(v3(0, 0.5, 0)), fov: 50, push: 0.03 }), run: () => z.setLookTarget(at) },
         { hold: 2.4, shot: () => { const p = this.fieldRows[0]?.position.clone() ?? at.clone(); return { from: p.clone().addScaledVector(H.b, 0.5).add(v3(0, 0.25, 0)), to: p.clone().add(v3(0, 0.06, 0)), fov: 28, push: 0.006, aperture: 0.004, lightAt: p.clone() }; } },
         { key: 'e3.ir.1', who: 'scientist', shot: () => cover.close(z, 0.45, 1.0, 0.24), run: () => z.setLookTarget(this.ahead()) },
         { key: 'e3.ir.rise', who: 'scientist', if: { flag: 'e3.site.rise' }, shot: () => cover.close(z, -0.4, 1.0, 0.24) },

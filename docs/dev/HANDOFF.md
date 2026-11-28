@@ -6,6 +6,49 @@ and owns scenes, dialogue, choices, cutscenes and voices; I do not edit its file
 
 Read first: `MECHANICS_NOTES.md` (why the rules are what they are), then `src/combat/index.ts` (the API).
 
+## 2026-11-28 night: glitch sweep, eighth pass (pods agent 8: worktree ~/bs-pods10, branch pods10 from pods9 fd7e8ec8; captures ~/bs-cap/pods8)
+NOT signed off (only the owner does that). What I changed, what the checks say, what still looks wrong. Owner: "Do anything
+you want dont ask me": every call below is mine, noted.
+- COMMITS: adfe5b81 (batch 1), 58a32367 (batch 2). Landing state: see the end of this section.
+- LEVEL 14, OOM-SA MISSING from "Big one walks tonight": NOT a camera bug. A night begun again from a save made after the
+  kiln choice (Continue mid-fight, or the L14.fight1 jump) recomputed `here` as false (kiln decided) and never pinned her,
+  but her line's beat reads the OLD flag e2.oomsa.here: the shot aimed at her 30 m off on her rounds (SwiftShader probe
+  ~/bs-cap/pods8/l14c.log, gprobe.py names every actor and NPC). Now a decided night keeps the stored flag. GPU take a: she
+  was then at the fire but the over-the-shoulder shot looked through the flames at her; the line is now shot from beside her
+  (Episode2.beside). Batch 2: NOT yet seen on the GPU when written (take b, ~/bs-cap/pods8/b).
+- DIFFICULTY: a cheat level jump answers "How hard should fights be?" for the session in memory only (the device's choice
+  or &cdiff=story|normal|hard; &cdiff=ask leaves the question). Seen: L14.fight1 runs into the fight with no card.
+- NIGHT FIGHT FREEZE, measured (GPU take a, h_L14_night_scene_and_fight.json): 7.9 s, 30 programs, at the fight's start:
+  terrain, trees, crew, everything in view built again because the fight's fires (combat/view/fx.ts makeFlame, world/flame.ts
+  PointLight) change the world's light count (keys "1,1,3" -> "1,1,7"). Since pods7's fade fix it is 7.9 s of BLACK, not a
+  frozen picture. Batch 2: Combat.begin holds its clock (warming, scaleTime 0) under the black while main.ts prewarms the
+  world (Deps.warm), then lifts the fade. Expect a shorter black (programs link in parallel); measure in take b.
+- THE VAULT (MegaZroN's files untouched): bs3Film adds its set and two lamps at play(), so the room's programs were built
+  again in the first frame (1.9 s) and his body's when he walked into view (2.6 s). main.ts playVault now compiles the
+  whole vault scene under the black with every hidden MESH shown for the compile (lights left as they are: they are part
+  of the key) and the film's clock held (vaultWarm), then lifts the black. GPU take a (open.vault, prologue=0): worst
+  frame 256 ms under the black, NO program built in the Vault after it (was 1.9 s + 2.6 s).
+- LEVEL 20'S "NIGHT SCENE" is level 20's intro (intro20, "Water runs downhill"), seen at night only with &ctod=21.5: the
+  jump is ?cheat=L20.start (L20.scene1 is after it, hence 30 s at the fire). GPU take a, day AND night: the field stood
+  under a fir; the wide was inside his coat (clearSetUp pulled it in along its line) and both close-ups looked through
+  boughs. Level 21's harvest wide (637351d1) on the GPU: still half a broadleaf crown (SwiftShader web has fewer trees than
+  ultra). Cause shared: the field's place was tested for trunks only. fieldAt() now also wants no crown (inFoliage on three
+  rings, three heights) and has three more places; with none clear it stays where it was. NOT yet seen on the GPU.
+- E3 other answer: Nuvexa comes off Draxum the way she came and out of the frame's left (1.1 s). GPU take a: Draxum and
+  Bolzar read, Skyvra's crest at the left, a sliver of Nuvexa's hair for a moment. Less of a knot; still three heads.
+- FIGHT STANCE: a breath and a weight shift on the spine under every stance (combat/view/body.ts emit, after the eased
+  copy, so grips are untouched). Not judged by eye yet: the bot in take a never fought, the player stood 70 s.
+- SCATTER FILM LANDINGS: I2 and I3 creep in (10 %, 0.6 m) while the body lies still. GPU take a: Nuvexa's landing now has
+  a slow push. STILL in that take: about 5 s of black after the title card before the wake-up, then a sky that barely
+  moves for 18 s with a 2.0 s freeze in it (43 programs, 'film' -> 'game wake L1'). Not fixed.
+- LEVEL 6 MEMORY: the L6.start jump does not reach the memory (it needs the spear's walk); not re-measured. Its first frame
+  of play: 242 ms.
+- G03 LEG SNAPS: craftprobe.py (enterPanel('craft') x4, 60 ticks, every leg bone's turn per tick): NO snap over 12 degrees
+  standing still at the fire (craft1). craft2 opens it straight after walking: see below.
+- G07 TELEPORTS: glitch events carry `covered` (the fade's eased opacity that frame). teleprobe.py re-measure: see below.
+- LEVELS_SMOKE TRADER (3b656786): one read of a walking trader's place; it now reads him again after each move (4 tries)
+  and waits out a scene. Not reproduced locally (pods7 neither).
+
 ## 2026-11-28 evening: lounge freeze, E2/E3, glitch sweep (pods agent 7: worktree ~/bs-pods9, branch pods9 from main 397f9c95; captures ~/bs-cap/pods7 a, b)
 NOT signed off (only the owner does that). What I changed, what the checks say, what still looks wrong.
 - LANDED: main 0122c14d by fast-forward (CI run 46162309534 green on that exact sha, no reruns). After it on branch

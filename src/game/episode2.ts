@@ -951,9 +951,10 @@ export class Episode2 {
         { hold: 2.2, shot: () => { const away = pots.clone().sub(me).setY(0).normalize(); return { from: pots.clone().addScaledVector(away, 0.9).add(v3(0, 0.45, 0)), to: pots.clone().add(v3(0, 0.12, 0)), push: 0.01, aperture: 0.005 }; }, run: () => this.steam(pots) },
         { key: 'e2.fr.1', who: 'scientist', shot: () => cover.close(z, 0.45, 0.95, 0.24) },
         { key: 'e2.fr.2', who: 'scientist', shot: () => cover.mid(z, -0.5, 2.1) },
-        // (from beside her, the fire off to the side: over his shoulder across the pit the flames stood between the lens and her
-        // whole body, GPU take pods8 a; she looks out past the lens into the dark)
-        { key: 'e2.fr.oom', who: OOM, if: { flag: 'e2.oomsa.here' }, shot: () => (oom ? this.beside(oom, 1.6, 0.5) : cover.mid(z)), run: () => oom?.setLookTarget(dark) },
+        // (from beside her and a little behind, on the dark's side, the fire beyond her: over his shoulder across the pit the
+        // flames stood between the lens and her, GPU take pods8 a; from in front of her she turned her back on the lens to
+        // look at the dark, take b)
+        { key: 'e2.fr.oom', who: OOM, if: { flag: 'e2.oomsa.here' }, shot: () => (oom ? this.beside(oom, 1.3, -1.1) : cover.mid(z)), run: () => oom?.setLookTarget(dark) },
         // from the fire's side of it, low, four metres off, clear of Oom-Sa (GPU take: from over his head her hair filled the
         // foreground and the animal was a dark lump far out): firelight on it from the camp side
         { hold: 4.6, shot: () => { const at = edge.clone().add(v3(0, 0.75, 0)), from = edge.clone().addScaledVector(away, -4.2).addScaledVector(this.side(away), 1.6); from.y = Math.max(this.h(from.x, from.z) + 0.6, at.y - 0.1); return { from, to: at, push: 0.03, fov: 34, lightAt: at, lightScale: 1.1 }; }, run: () => { beast = this.bigOne(outer, edge); audio.sample('cb_growl', 0.35); } },
