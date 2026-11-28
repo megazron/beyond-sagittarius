@@ -152,6 +152,9 @@ let paused = false;
 let worldReady = false;
 /** True while warmAll compiles a scene in the background: the frame loop leaves the canvas as it is. */
 let warmHold = false;
+/** How much of the picture the fade covers right now (its eased opacity, not its target): the glitch watch marks moves with it. */
+const fadeEl = () => document.getElementById('fade');
+function fadeCover() { const f = fadeEl(); return f ? +getComputedStyle(f).opacity || 0 : 0; }
 /** The Vault's film is being compiled under the black: its clock waits (playVault). */
 let vaultWarm = false;
 /**
@@ -1097,6 +1100,7 @@ function tick(step: number) {
         player: body && (game.mode === 'play' || game.mode === 'away') ? { root: body.model.root, onGround: body.onGround, speed: body.speedNow, pos: body.pos, swimming: body.swimming, doing: () => `${(body.model as unknown as { task?: { kind?: string } | null }).task?.kind ?? 'nothing'}, pose ${body.pose}, mode ${game.mode}` } : null,
         collide: st ? (p, r) => st.collide(p, r) : (p, r) => world.forest.collide(p, r),
         self: body?.model.root ?? null,
+        covered: fadeCover(),
       });
     }
     if (!paused && !game.away?.active) lensFrame(dt);
@@ -1246,7 +1250,8 @@ async function boot() {
     document.getElementById('btn-skip')!.classList.toggle('hidden', !on);
   };
   combat = new Combat({ world, player, input, ui, save: () => game.save, settings: () => (settings.combat ??= defaultCombatSettings()), saveSettings: persistSettings,
-    free: () => state === 'game' && game.mode === 'play' && !paused && !ui.modalOpen(), persist: () => game.persist(), home: () => game.mode !== 'away' });
+    free: () => state === 'game' && game.mode === 'play' && !paused && !ui.modalOpen(), persist: () => game.persist(), home: () => game.mode !== 'away',
+    warm: async () => { warmHold = true; try { await renderer.prewarm(world.scene, camera, undefined, 9000); } catch { /* built on first draw */ } finally { warmHold = false; } } });
   game.combat = combat;
   if (CHEAT_REC) game.afterUpdate = recSafe;
   { const d = new URLSearchParams(location.search).get('diff'); if (d === 'story' || d === 'normal' || d === 'hard') combat.setDifficulty(d); }

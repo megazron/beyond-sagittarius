@@ -915,6 +915,14 @@ export class Episode2 {
     return Math.max(1, n);
   }
 
+  /** A close set-up from beside someone, `side` metres to their side and `ahead` in front of them (a face in three
+   *  quarters with whatever is straight in front of them, a fire, out of the line). */
+  private beside(c: Character, side: number, ahead: number): Shot {
+    c.root.updateMatrixWorld(true);
+    const h = new THREE.Vector3().setFromMatrixPosition(c.head.matrixWorld).add(v3(0, 0.12, 0));
+    const f = v3(Math.sin(c.root.rotation.y), 0, Math.cos(c.root.rotation.y)), r = v3(f.z, 0, -f.x);
+    return { from: h.clone().addScaledVector(f, ahead).addScaledVector(r, side).add(v3(0, -0.12, 0)), to: h.clone().add(v3(0, -0.1, 0)), push: 0.04, track: c };
+  }
   private night() {
     this.busy = true;
     const s = this.s, z = this.z, c = this.L.camp;
@@ -943,7 +951,9 @@ export class Episode2 {
         { hold: 2.2, shot: () => { const away = pots.clone().sub(me).setY(0).normalize(); return { from: pots.clone().addScaledVector(away, 0.9).add(v3(0, 0.45, 0)), to: pots.clone().add(v3(0, 0.12, 0)), push: 0.01, aperture: 0.005 }; }, run: () => this.steam(pots) },
         { key: 'e2.fr.1', who: 'scientist', shot: () => cover.close(z, 0.45, 0.95, 0.24) },
         { key: 'e2.fr.2', who: 'scientist', shot: () => cover.mid(z, -0.5, 2.1) },
-        { key: 'e2.fr.oom', who: OOM, if: { flag: 'e2.oomsa.here' }, shot: () => (oom ? cover.ots(oom, z, 0.5) : cover.mid(z)), run: () => oom?.setLookTarget(dark) },
+        // (from beside her, the fire off to the side: over his shoulder across the pit the flames stood between the lens and her
+        // whole body, GPU take pods8 a; she looks out past the lens into the dark)
+        { key: 'e2.fr.oom', who: OOM, if: { flag: 'e2.oomsa.here' }, shot: () => (oom ? this.beside(oom, 1.6, 0.5) : cover.mid(z)), run: () => oom?.setLookTarget(dark) },
         // from the fire's side of it, low, four metres off, clear of Oom-Sa (GPU take: from over his head her hair filled the
         // foreground and the animal was a dark lump far out): firelight on it from the camp side
         { hold: 4.6, shot: () => { const at = edge.clone().add(v3(0, 0.75, 0)), from = edge.clone().addScaledVector(away, -4.2).addScaledVector(this.side(away), 1.6); from.y = Math.max(this.h(from.x, from.z) + 0.6, at.y - 0.1); return { from, to: at, push: 0.03, fov: 34, lightAt: at, lightScale: 1.1 }; }, run: () => { beast = this.bigOne(outer, edge); audio.sample('cb_growl', 0.35); } },

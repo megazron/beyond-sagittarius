@@ -59,6 +59,10 @@ interface Deps {
   persist: () => void;
   /** The player is on Verdaxis (not away on another world, where its animals do not live). */
   home: () => boolean;
+  /** Compile what the fight added to the world (its fires' lamps change the light set, so every program in view is built
+   *  again) while the black is still up; the fight's clock waits for it. Level 14's night: 30 programs, a 7.9 s freeze
+   *  with the picture up as the fight began (GPU take pods8 a). */
+  warm?: () => Promise<void>;
 }
 
 const KEYS = { attack: ['Mouse0'], aim: ['Mouse2'], alt: ['KeyG'], block: ['KeyQ'], dodge: ['KeyV'], sneak: ['KeyX'], weapon: ['KeyR'], kit: ['KeyT'], back: ['KeyB'] };
@@ -248,7 +252,11 @@ export class Combat {
       const camp = D.world.camp, L = D.world.layout;
       if (id === 'night.defence' || id === 'chase.escape') { camp.setFire(1); if (id === 'night.defence') camp.setShelter(true); }
       void L;
-      requestAnimationFrame(() => requestAnimationFrame(() => D.ui.fade('black', 0, 0.7)));
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        const lift = () => { if (!this.warming) return; this.warming = false; D.ui.fade('black', 0, 0.7); };
+        this.warming = true;
+        if (D.warm) void D.warm().then(lift, lift); else lift();
+      }));
       D.ui.banner(t('cb.menu'), t(`cb.enc.${id}`));
       D.ui.deviceLines(null); // the story's device readout (level 8's signal) does not sit over a fight
       this.sneakOn = false; this.hud.touch.sneak = false;
@@ -517,10 +525,13 @@ export class Combat {
 
   // ---------------- time ----------------
   /** Called with real frame time before the game steps: hit-stop and slow motion happen here. */
+  /** The fight's start is being compiled under the black (begin, Deps.warm): the game stands still. */
+  private warming = false;
   scaleTime(dt: number): number {
     // the difficulty question and the lost-fight card hold the whole game still until answered (the world's clock,
     // hunger and the animals ran on behind them: main.ts only stops game.update for the pause menu)
     if (this.carding && document.querySelector("#modal:not(.hidden) .cb-ask, #modal:not(.hidden) .cb-lost")) return 0;
+    if (this.warming) return 0;
     if (this.stopT > 0) { this.stopT -= dt; return dt * 0.04 * this.testSlow; }
     return dt * this.slow * this.testSlow;
   }

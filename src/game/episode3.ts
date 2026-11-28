@@ -1262,12 +1262,35 @@ export class Episode3 extends Episode2 {
   /** The field: rows beside the house, on the side away from the poles; how many by the choice (all of it: twice the rows). */
   fieldAt() {
     const H = this.house();
-    for (const [ka, kb] of [[0, -5.2], [-5.5, -1.5], [5.5, -1.5], [0, -7]]) {
-      const p = H.at.clone().addScaledVector(H.a, ka).addScaledVector(H.b, kb); p.y = this.h(p.x, p.z);
-      if (p.y > 0.7 && !this.world.forest.blocks(p.x, p.z, 2.4)) return p;
+    // out from under the boughs too: a trunk 2.4 m off still had its crown over the rows, and every shot of level 20's scene
+    // at the field looked through a fir's branches at him, by day and by night (GPU take pods8 a, L20 intro)
+    const F = this.world.forest;
+    const leafy = (p: THREE.Vector3) => {
+      const k = `${p.x.toFixed(1)},${p.z.toFixed(1)}`, was = this.leafyAt.get(k);
+      if (was !== undefined) return was;
+      const v = under(p); this.leafyAt.set(k, v); return v;
+    };
+    const under = (p: THREE.Vector3) => {
+      for (const r of [0, 1.6, 3.2]) for (let i = 0; i < (r ? 8 : 1); i++) {
+        const a = (i / 8) * Math.PI * 2, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r, g = this.h(x, z);
+        for (const up of [0.5, 1.3, 2.1]) if (F.inFoliage(x, g + up, z)) return true;
+      }
+      return false;
+    };
+    let pick: THREE.Vector3 | null = null, open: THREE.Vector3 | null = null;
+    // (the first four are the old places, in the old order: with no place clear of boughs, the field stays where it was)
+    const spots = [[0, -5.2], [-5.5, -1.5], [5.5, -1.5], [0, -7], [0, 5.6], [-7, 0], [7, 0]];
+    for (let i = 0; i < spots.length; i++) {
+      const p = H.at.clone().addScaledVector(H.a, spots[i][0]).addScaledVector(H.b, spots[i][1]); p.y = this.h(p.x, p.z);
+      if (p.y <= 0.7 || F.blocks(p.x, p.z, 2.4)) continue;
+      if (i < 4 && !open) open = p;
+      if (!leafy(p)) { pick = p; break; }
     }
-    const p = H.at.clone().addScaledVector(H.b, -5.2); p.y = this.h(p.x, p.z); return p;
+    if (!pick) pick = open ?? (() => { const p = H.at.clone().addScaledVector(H.b, -5.2); p.y = this.h(p.x, p.z); return p; })();
+    return pick;
   }
+  /** Is a place under a tree's crown (the trees never move: asked once a place) */
+  private leafyAt = new Map<string, boolean>();
   private fieldG: THREE.Group | null = null;
   private fieldKey = '';
   /** The rows (0 none, 1 opened, 2 sown); `tint` (0 green to 1 gold) is for the later levels' sprouts and harvest. */

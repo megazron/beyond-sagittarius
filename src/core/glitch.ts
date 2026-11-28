@@ -19,7 +19,7 @@ import * as THREE from 'three';
  * and the events it causes are marked as the test's (`test`), so the runner can prove each kind is caught there.
  */
 export type GlitchKind = 'pop' | 'snap' | 'floor' | 'float' | 'jitter' | 'wall';
-export interface GlitchEvent { t: number; who: string; kind: GlitchKind; detail: string; at: [number, number, number]; test?: number; /** the film's own time, in a film */ film?: number }
+export interface GlitchEvent { t: number; who: string; kind: GlitchKind; detail: string; at: [number, number, number]; test?: number; /** a fade over the picture, 0 to 1 */ covered?: number; /** the film's own time, in a film */ film?: number }
 /** One test glitch: what, on whom, whether the watch caught it, and why not when it could not be put in. */
 export interface GlitchTest { id: number; kind: GlitchKind; on: 'npc' | 'player'; who: string; t: number; state: 'waiting' | 'on' | 'caught' | 'missed' | 'n/a'; why?: string }
 
@@ -43,6 +43,9 @@ interface FrameOpts {
   player?: { root: THREE.Object3D; onGround: boolean; speed: number; pos: THREE.Vector3; swimming?: boolean; doing?: () => string } | null;
   collide?: (p: THREE.Vector3, r: number) => void;
   zeroG?: boolean;
+  /** How much of the picture a fade covers this frame (0 to 1): events are marked with it, so a move under the black reads
+   *  as one (glitch sweep G07's teleports were counted with no way to tell) */
+  covered?: number;
   /** The body played, even when it is not in the player's hands (a scene): never a test's "other body". */
   self?: THREE.Object3D | null;
   /** The film's clock, logged with each event in a film. */
@@ -65,6 +68,7 @@ export class GlitchWatch {
   private live: Live[] = [];
   private nextId = 1;
   private film: number | undefined;
+  private covered = 0;
   private camMove = 0;
 
   reset() {
@@ -92,7 +96,7 @@ export class GlitchWatch {
     for (const l of this.live) if (test === undefined && l.was === o && l.wasT !== undefined && this.clock - l.wasT < 0.6) test = l.id;
     // one event per body and kind in any half second: a body stuck in the floor is one glitch, not sixty
     if (tr && test === undefined) { const last = tr.lastKind[kind] ?? -9; if (this.clock - last < 0.5) return; tr.lastKind[kind] = this.clock; }
-    if (this.events.length < 2000) this.events.push({ t: +this.clock.toFixed(2), who, kind, detail, at: [+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)], ...(test !== undefined ? { test } : {}), ...(this.film !== undefined ? { film: +this.film.toFixed(2) } : {}) });
+    if (this.events.length < 2000) this.events.push({ t: +this.clock.toFixed(2), who, kind, detail, at: [+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)], ...(test !== undefined ? { test } : {}), ...(this.film !== undefined ? { film: +this.film.toFixed(2) } : {}), ...(this.covered > 0.01 ? { covered: +this.covered.toFixed(2) } : {}) });
   }
 
   /** Moves a body by a world offset (in its parent's frame), returning how to put it back. */
@@ -187,7 +191,7 @@ export class GlitchWatch {
    */
   frame(scene: THREE.Scene, camera: THREE.Camera, dt: number, opts: FrameOpts = {}) {
     if (!this.on || dt <= 0) return;
-    this.clock += dt; this.film = opts.film;
+    this.clock += dt; this.film = opts.film; this.covered = opts.covered ?? 0;
     // the tests' holds are counted in frames of 1/30 s: on a faster tick (the watch at 60 a second) they last as long
     this.sc = Math.max(1, Math.round(1 / (30 * dt)));
     this.stats.frames++; this.nFrame++;
