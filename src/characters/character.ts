@@ -1138,7 +1138,7 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
   // section (torsoR, the skinned mesh), solved by the hold IK; eased in and out by its weight ----
   // (owner: "his hand penetrating his body and touching his own shoulder": the rib hold was two fixed limb directions,
   // and on a body wider or narrower than the one they were set on the hand went into the chest or up to the shoulder)
-  type SelfPart = 'ribsL' | 'ribsR' | 'shoulderL';
+  type SelfPart = 'ribsL' | 'ribsR' | 'shoulderL' | 'armR';
   let selfPart: SelfPart | null = null, selfWant = 0, selfW = 0, selfPen = 0, selfGap = 0;
   const selfHS: HoldSide = { at: new THREE.Vector3(), fingers: new THREE.Vector3(), palm: new THREE.Vector3() };
   const selfE = () => selfW * selfW * (3 - 2 * selfW);
@@ -1160,6 +1160,19 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
       selfHS.fingers.copy(left).multiplyScalar(0.7).addScaledVector(ax, 0.55).addScaledVector(fw, -0.3).normalize();
       selfHS.palm.copy(n).negate();
       selfHS.at.copy(SH.p).addScaledVector(n, 0.022).addScaledVector(selfHS.fingers, -0.045);
+      selfHS.at.lerp(SH.h0, 1 - selfE());
+      return 'R';
+    }
+    if (selfPart === 'armR') {
+      // the hurt right arm carried bent, its hand resting on the front of the belly a little to his left, palm in, fingers
+      // across (was two fixed limb directions: the forearm's line across the belly fitted one body and not another)
+      const R = torsoR[1], c = SH.c.copy(a).addScaledVector(ax, len * 0.12), nx = 0.3, nf = 0.95;
+      const n = SH.n.copy(left).multiplyScalar(nx).addScaledVector(fw, nf).normalize();
+      const r = sc / Math.sqrt((nx / Math.max(0.03, R.x)) ** 2 + (nf / Math.max(0.03, R.f)) ** 2);
+      SH.p.copy(c).addScaledVector(n, r);
+      selfHS.fingers.copy(left).addScaledVector(ax, -0.25); selfHS.fingers.addScaledVector(n, -selfHS.fingers.dot(n)).normalize();
+      selfHS.palm.copy(n).negate();
+      selfHS.at.copy(SH.p).addScaledVector(n, 0.035).addScaledVector(selfHS.fingers, -0.045);
       selfHS.at.lerp(SH.h0, 1 - selfE());
       return 'R';
     }
@@ -2578,9 +2591,10 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     /** Hold on to something with one or both hands: live world points and directions (mutate them to move the hands
      *  with what they hold); null lets go. */
     setHold(h: { L?: HoldSide; R?: HoldSide } | null) { hold = h; },
-    /** A hand on his own hurt (game/injury.ts): 'ribsL' (right hand), 'ribsR' (left hand), 'shoulderL' (right hand on it);
+    /** A hand on his own hurt (game/injury.ts): 'ribsL' (right hand), 'ribsR' (left hand), 'shoulderL' (right hand on it),
+     *  'armR' (the hurt right arm carried, its hand on the belly);
      *  `w` 0..1 how much (eased); null lets go, eased out. */
-    setSelfHold(part: 'ribsL' | 'ribsR' | 'shoulderL' | null, w = 1) { if (part) { if (part !== selfPart && selfW > 0.01) { selfWant = 0; return; } selfPart = part; selfWant = clamp(w, 0, 1); } else selfWant = 0; },
+    setSelfHold(part: SelfPart | null, w = 1) { if (part) { if (part !== selfPart && selfW > 0.01) { selfWant = 0; return; } selfPart = part; selfWant = clamp(w, 0, 1); } else selfWant = 0; },
     /** The probe of that hold: part, weight, the deepest point of hand or forearm inside the torso (m), the palm's distance from its place. */
     get selfHold() { return { part: selfPart, w: +selfW.toFixed(3), pen: +selfPen.toFixed(3), gap: +selfGap.toFixed(3) }; },
     /** Per-hand finger control. side 'L', 'R' or 'both'; g null gives the hand back to the automatic shape (relaxed,

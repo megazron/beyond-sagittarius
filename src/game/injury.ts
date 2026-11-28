@@ -47,13 +47,14 @@ const smooth = (a: number, b: number, x: number) => { const k = Math.min(1, Math
 
 // arms that hold the hurt, in the body's own space (+x left, +y up, +z forward). The hand that rests ON the body (the
 // ribs, the hurt shoulder) is not here: Character.setSelfHold puts its palm on the measured skin with the hold IK. Here
-// only what is posed by direction: the hurt left arm kept in against the body, the hurt right arm carried bent.
+// only what is posed by direction: the hurt left arm kept in against the body (the hurt right arm carried bent is a
+// hold too: its hand rests on the belly).
 const HOLD: Partial<Record<Part, Limbs>> = {
   shoulderL: { armL: [0.05, -0.95, 0.3], foreL: [-0.55, 0.05, 0.84] },
-  armR: { armR: [-0.1, -0.85, 0.5], foreR: [0.5, 0.15, 0.85] },
 };
 /** The hurts a hand rests on (Character.setSelfHold). */
-const SELF: Partial<Record<Part, 'ribsL' | 'ribsR' | 'shoulderL'>> = { ribsL: 'ribsL', ribsR: 'ribsR', shoulderL: 'shoulderL' };
+const SELF: Partial<Record<Part, SelfPart>> = { ribsL: 'ribsL', ribsR: 'ribsR', shoulderL: 'shoulderL', armR: 'armR' };
+type SelfPart = 'ribsL' | 'ribsR' | 'shoulderL' | 'armR';
 
 export class Injuries {
   wounds: Wound[];
@@ -93,7 +94,7 @@ export class Injuries {
     const limp = leg > 0.22;
     // which hurt the arms hold, most painful first; each held more lightly as it heals (from 0.42 down to nothing at 0.22)
     const holds = (['shoulderL', 'ribsL', 'ribsR', 'armR'] as Part[]).filter((p) => s(p) > 0.22).sort((a, b) => s(b) - s(a));
-    let limbs: Limbs | null = null, self: { part: 'ribsL' | 'ribsR' | 'shoulderL'; w: number } | null = null;
+    let limbs: Limbs | null = null, self: { part: SelfPart; w: number } | null = null;
     for (const p of holds) {
       const sp = SELF[p];
       if (sp && !self) self = { part: sp, w: smooth(0.22, 0.42, s(p)) };
