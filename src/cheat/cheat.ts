@@ -18,6 +18,7 @@ import { unseal } from '../game/branch/sealed';
  * URL form (bots and capture plans; docs/dev/HANDOFF.md):
  *   ?cheat=menu | open.vault | open.city | open.lounge | open.pull | open.m<N> | open.run | open.film | L<level>[.<point>]
  *   &cpick=a|b|ask &cpicks=<id>:<option>,... &cinv=all &cgo=1 (start at once; else one click starts it, for the sound)
+ *   &cdiff=story|normal|hard|ask (a level jump answers "How hard should fights be?" with the device's choice or this; ask leaves it)
  *   &cnodmg=1 &cnodrain=1 &cfast=2 &ctod=21.5 &cwx=rain|fog|clear &cslow=0.5 &cfreecam=1 &chud=0 &cglov=1 &cctov=1
  *   (every toggle has its own c-prefixed name: ?tod= is the world's own, perf_gate.py sets it)
  * Level points are L<level>.start, .obj<N>, .scene<N>, .dec<N>, .fight<N>, .away<N>, .film<N>, .results.

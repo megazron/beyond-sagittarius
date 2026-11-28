@@ -527,6 +527,7 @@ export class FightBody {
   private outL: Limbs = {}; private lastRig = false; private xfade = 1;
   /** Hands the pose to the rig. Switching between the melee rig and the authored poses (a roll, a stagger, the
    * fists) cross-fades over ~0.15 s; the authored poses are also low-passed (their own changes of state popped). */
+  private breathT = 0;
   private emit(model: Character, pose: Limbs | null, dt: number, rig: boolean) {
     if (rig !== this.lastRig) { this.xfade = 0; this.lastRig = rig; }
     this.xfade = Math.min(1, this.xfade + dt / 0.15);
@@ -543,7 +544,13 @@ export class FightBody {
     }
     const pb = this.outL.bend ?? 0, pt = this.outL.twist ?? 0;
     o.bend = pb + ((pose.bend ?? 0) - pb) * k; o.twist = pt + ((pose.twist ?? 0) - pt) * k;
-    this.outL = o; model.setLimbs(o);
+    this.outL = o;
+    // a breath and a little weight on the feet under every stance: held still in guard the whole body was a statue, not
+    // one bone moving for 6 to 18 s at a time in level 14's night fight (glitch sweep G06). On the spine only, after the
+    // eased copy above, so the hands' grip (solved on the arms) and the blend are untouched
+    this.breathT += dt;
+    const b = this.breathT, bo: Limbs = { ...o, bend: (o.bend ?? 0) + 0.022 * Math.sin(b * 1.7) + 0.008 * Math.sin(b * 0.61 + 1), twist: (o.twist ?? 0) + 0.016 * Math.sin(b * 0.53 + 0.4) };
+    model.setLimbs(bo);
   }
 
   /** Give the body back to the walk and empty the hands. */

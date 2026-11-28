@@ -152,6 +152,22 @@ let paused = false;
 let worldReady = false;
 /** True while warmAll compiles a scene in the background: the frame loop leaves the canvas as it is. */
 let warmHold = false;
+/** The Vault's film is being compiled under the black: its clock waits (playVault). */
+let vaultWarm = false;
+/**
+ * Every program a scene can draw, compiled under the black and linked in the background, with the frame loop not drawing:
+ * the meshes a scene shows later (hidden now) are shown for the compile and put back; lights keep their own state, since
+ * the light set is part of every program's key (showing a hidden lamp would build programs for a set never drawn).
+ */
+async function warmEvery(sc: THREE.Scene, cam: THREE.Camera, maxMs = 8000) {
+  const shown: THREE.Object3D[] = [];
+  sc.traverse((o) => { if (!o.visible && !(o as THREE.Light).isLight) { o.visible = true; shown.push(o); } });
+  warmHold = true;
+  try { await renderer.prewarm(sc, cam, undefined, maxMs); } catch { /* compiled on first draw instead */ } finally {
+    for (const o of shown) o.visible = false;
+    warmHold = false;
+  }
+}
 /** What the last trip away let go of on the GPU (phones), in MB: memory reports. */
 const AWAY_RELEASED: { last: { texMB: number; geoMB: number } | null } = { last: null };
 let pendingStart: (() => void) | null = null;
@@ -382,7 +398,11 @@ function playVault(id: 'intro' | 'l3' | 'l7' | 'ch1' | 'ch2' | 'ep2', after: () 
       setTimeout(() => { ui.show('cine', false); after(); }, 480);
     });
     // lift the black only once the Vault is really on screen (and not if it was skipped while loading)
-    if (vault.playing) requestAnimationFrame(() => requestAnimationFrame(() => { if (vault.playing) ui.fade('black', 0, 1.0); }));
+    const lift = () => { if (vault.playing) requestAnimationFrame(() => requestAnimationFrame(() => { if (vault.playing) ui.fade('black', 0, 1.0); })); };
+    // his film builds its set as it starts (its own lamps change the room's light set): every program the film will draw
+    // is compiled here, under the black, with its clock held (GPU take pods7 b: 1.9 s as the Vault came up, 2.6 s eleven
+    // seconds in, his skin, hair, eyes and the room's brass built in a frame). Only main.ts: his files are not touched.
+    if (vault.playing) { vaultWarm = true; void warmEvery(vault.scene, vault.camera).then(() => { vaultWarm = false; lift(); }); } else lift();
   }), 520);
 }
 
@@ -1021,7 +1041,7 @@ function tick(step: number) {
     film.update(dt);
     if (film.inWorld) { world.update(dt, elapsed, film.hours, film.focus, film.wcam, renderer.renderer); renderer.renderer.toneMappingExposure *= film.boost; world.fog.density *= film.fog; }
   } else if (state === 'narrator') {
-    vault.update(dt);
+    if (!vaultWarm) vault.update(dt);
   } else if (state === 'game') {
     touch.show(input.device === 'touch' && (game.mode === 'play' || game.mode === 'away') && !paused && !ui.modalOpen());
     touch.update();
@@ -1430,6 +1450,8 @@ window.addEventListener('resize', () => {
   cineCam() { const c = cine as unknown as { camera: THREE.Camera; ins: { stick: THREE.Object3D; cockpit: THREE.Object3D }; pilot: { root: THREE.Object3D; handR: THREE.Object3D } }; const w = (o: THREE.Object3D) => o.getWorldPosition(new THREE.Vector3()).toArray().map((v) => +v.toFixed(2)); return { cam: w(c.camera), dir: c.camera.getWorldDirection(new THREE.Vector3()).toArray().map((v) => +v.toFixed(2)), stick: w(c.ins.stick), cockpit: w(c.ins.cockpit), pilot: w(c.pilot.root), handR: w(c.pilot.handR), t: (cine as unknown as { time: number }).time }; },
   /** Freeze the clock (true) and step it by hand; `frames` counts finished steps. */
   hold(on: boolean) { setHold(on); },
+  /** How many shader programs the renderer holds (probes: a program built after a warm-up is a stall on the GPU). */
+  get programs() { return (renderer.renderer.info.programs ?? []).length; },
   /** Shader programs that did not link (needs ?shadercheck=1, which keeps three's diagnostics): their names. A body whose
    * merged shader fails is simply not drawn and nothing throws (7cda35d), so tools/perf_gate.py fails on any. */
   shaderErrors() { return ((renderer.renderer.info.programs ?? []) as unknown as { name: string; diagnostics?: { runnable: boolean } }[]).filter((p) => p.diagnostics && !p.diagnostics.runnable).map((p) => p.name); },
@@ -1831,6 +1853,11 @@ async function cheatJump(j: Jump) {
   const s = JSON.parse(JSON.stringify(data.saves[p.save])) as SaveData;
   applyPreset(s, j.preset, j.picks, DECISIONS, QTES, j.preset === 'ask' ? Object.keys(j.picks) : openingIds);
   if (j.inv === 'all') everything(data, s);
+  // "How hard should fights be?" is answered for the jump (GPU take pods7 b: L14.fight1 stopped on it for the rest of the
+  // take): &cdiff=story|normal|hard picks it, &cdiff=ask leaves the question; kept in memory only, the device's own
+  // answer is not written by a cheat session
+  const cd = new URLSearchParams(location.search).get('cdiff');
+  if (cd !== 'ask') { const S = (settings.combat ??= defaultCombatSettings()); if (cd === 'story' || cd === 'normal' || cd === 'hard') S.difficulty = cd; if (!S.asked || cd) { S.asked = true; combat?.applySettings(); } }
   useSlot('cheat'); clearSave(); writeSave(s);
   continueGame('cheat');
 }

@@ -969,18 +969,25 @@ export class Cinematic {
         { const hl = intr.group.worldToLocal(head(lyr, -0.12)), f = E2CAM.clone().multiplyScalar(0.8).addScaledVector(E2SIDE, 0.6); intr.mainLight.position.set(hl.x + f.x * 1.5, hl.y + 0.9, hl.z + f.z * 1.5); }
       },
     });
-    const nuvFrom = new THREE.Vector3();
+    const nuvFrom = new THREE.Vector3(), nuvE3 = new THREE.Vector3();
     this.mcue(S + 61.5, 'e1.reach', 'choice', () => { if (!this.chose('e1.reach', 'nuvexa')) this.cue(this.time + 0.5, () => { audio.thud(); audio.human('yelp', 0.7); }); });
     // E3 Draxum plants his feet and takes Bolzar's weight on one arm; eyes on Bolzar, not on us
     this.vcue(S + 63.2, 'cine.line8', () => { ui.subtitle('cine.line8', 'crew.strong.name'); talk(drx, 'cine.line8'); });
     shotAt(S + 62.9, S + 65.8, {
-      enter: () => { lyr.setHold(null); nuv.setHold(null); lyr.setHairWeight(1); intr.mainLight.position.copy(lightWas); const p = drx.root.position; put(drx, p.x, p.z, -0.35); put(bol, p.x + 0.45, p.z - 0.2, -0.9); /* (where E1's slide left him, against Draxum) */ this.bolY0 = bol.root.position.y; this.drxGive = 0; }, // Bolzar has fallen against him
+      enter: () => { lyr.setHold(null); nuv.setHold(null); lyr.setHairWeight(1); intr.mainLight.position.copy(lightWas); const p = drx.root.position; put(drx, p.x, p.z, -0.35); put(bol, p.x + 0.45, p.z - 0.2, -0.9); /* (where E1's slide left him, against Draxum) */ this.bolY0 = bol.root.position.y; this.drxGive = 0; nuvE3.copy(nuv.root.position); }, // Bolzar has fallen against him
       update: (k, local) => {
         // (aft of him, not fore: from 0.7 fore Lyrra's and Nuvexa's heads were between the lens and his face, r2; and further aft
         // and tighter on the two of them, turned a little to Bolzar: from 0.3 at 35 mm Lyrra's hair filled the frame's left edge, r4)
         lens(60); const h = head(drx, -0.3); this.camera.position.copy(h).add(V(0.6, -0.2, 1.9)); /* (not further aft: from 1.2 the lens was behind the aft wall and the whole shot black on the GPU, a) */ this.lookTarget.copy(head(drx, 0.02)).lerp(head(bol, 0.02), 0.45); this.shake = 0.02;
         drx.setLimbs(mixLimbs(STANDING, { ...STANDING, legL: [0.45, -1, 0.1], shinL: [0.2, -1, 0], legR: [-0.4, -1, -0.15], shinR: [-0.2, -1, 0], armL: [1, -0.1, 0.35], foreL: [0.9, 0.2, 0.5] }, smoothstep(0, 0.8, local)));
         drx.setFace({ frown: 0.7, open: 0.2 }); drx.setLookTarget(head(bol));
+        // with the other answer Nuvexa, who slid into his side (the thud), comes off him the way she came and out of the frame's
+        // left: standing on at his shoulder with Skyvra behind her, E3 was a close knot of four heads round him (pods7 GPU)
+        if (this.answered('e1.reach') && !this.chose('e1.reach', 'nuvexa')) {
+          const off = smoothstep(0.0, 1.1, local);
+          nuv.root.position.set(nuvE3.x - 0.55 * off, nuvE3.y, nuvE3.z + 0.08 * off);
+          nuv.setLimbs(mixLimbs(STANDING, { ...FALL.spread }, 0.45)); nuv.setFace({ fear: 0.7, open: 0.5 }); nuv.setLookTarget(head(drx));
+        }
         bol.setLimbs(mixLimbs(STANDING, FALL.spread, 0.5)); bol.setFace({ fear: 0.6 }); bol.setLookTarget(head(drx));
         // the hold lost: his arm gives at the elbow and Bolzar's weight takes him down to one knee (eased in)
         if (this.answered('e1.hold') && !this.passed('e1.hold')) {

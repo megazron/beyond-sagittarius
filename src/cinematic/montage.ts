@@ -887,8 +887,10 @@ export class Montage {
     const headBone = this.cast[id]?.head, head = headBone && this.seen.has(id) ? headBone.getWorldPosition(new THREE.Vector3()) : o.clone().add(V(0, 0.2 + lift, 0));
     let cam: THREE.Camera;
     if (ph < 0) cam = this.lens(o.clone().add(V(9, 1.4, 16)), o.clone().add(V(-6, 5 + 2 * clamp((ph + 5) / 5, 0, 1), -40)), 53, 30, 0.001); // I1 extreme wide, low: the world
-    else if (ph < 4) cam = this.lens(o.clone().add(V(3.6, 0.7, 6.2)).add(shakeAt(b, 0.5 * after(b, imp, 1.0), this.tmp2)), o.clone().add(V(0, 0.8, 0)), 38, 7, 0.003); // I2 wide, low: the hit
-    else if (ph < 9) cam = this.lens(o.clone().add(V(1.7, 1.0, 2.6)), o.clone().add(V(0, 0.2 + lift, 0)), 30, 3.1, 0.006); // I3 medium, held: still, then a breath
+    // (I2 and I3 creep in on the body: the body lies still by design, and with the lens held too the picture was a still for
+    // about 7 s, Nuvexa's landing in glitch sweep G06. The body stays still; the lens does not)
+    else if (ph < 4) cam = this.lens(o.clone().add(V(3.6, 0.7, 6.2).multiplyScalar(1 - 0.1 * easeInOut(clamp(ph / 4, 0, 1)))).add(shakeAt(b, 0.5 * after(b, imp, 1.0), this.tmp2)), o.clone().add(V(0, 0.8, 0)), 38, 7, 0.003); // I2 wide, low: the hit
+    else if (ph < 9) { const u = clamp((ph - 4) / 5, 0, 1); cam = this.lens(o.clone().add(V(1.7 - 0.35 * u, 1.0 - 0.12 * u, 2.6 - 0.45 * u)), o.clone().add(V(0, 0.2 + lift, 0)), 30, 3.1 - 0.5 * u, 0.006); } // I3 medium, a slow push: still, then a breath
     else if (ph < 14) cam = this.lens(head.clone().add(V(0.45, 0.55, 0.85)), head.clone().add(V(0, -0.03, 0)), 24, 1.1, 0.01); // I4 close-up from above the face on the ground: eyes, then the check
     else if (ph < 19) { const u = easeInOut(clamp((ph - 14) / 5, 0, 1)); cam = this.lens(head.clone().add(V(sky0.x * 0.35, 0.12, sky0.z * 0.35 + 0.2)), head.clone().add(V(sky0.x * 10, lerp(0.5, sky0.y * 10, u), sky0.z * 10)), 53, 40, 0.001); } // I5 their eyeline up to the sky, from just in front of their eyes
     else cam = this.lens(head.clone().add(V(0.9, 0.5, 1.4)), head.clone().add(V(0, -0.05, 0)), 28, 1.8, 0.006); // I6 medium close: the look, then the line

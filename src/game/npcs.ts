@@ -379,8 +379,8 @@ export class Npcs {
    * back to roaming round `home` (or where they stand). */
   private pins = new Map<NpcId, { at: THREE.Vector3; yaw: number }>();
   pin(id: NpcId, at: THREE.Vector3 | null, yaw = 0, home?: THREE.Vector3) {
-    const n = this.list.find((x) => x.id === id);
     if (!this.built) this.build();
+    const n = this.list.find((x) => x.id === id);
     if (!at) { this.pins.delete(id); if (n && home) { n.home.copy(home); n.target.copy(home); } return; }
     this.pins.set(id, { at: at.clone(), yaw });
     if (n) {

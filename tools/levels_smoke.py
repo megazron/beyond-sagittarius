@@ -886,11 +886,26 @@ def main():
         log("npcs:", [n["id"] for n in npcs])
         if len(npcs) < 5:
             failures.append(f"expected five NPCs: {npcs}")
-        t = next(n for n in npcs if n["id"] == "trader")
-        ev(f"__bs.teleport({t['pos'][0] + 1}, {t['pos'][2]}, 0)")
-        ev("__bs.step(0.3)")
-        if ev("__bs.act()") != "npc-trader":
-            failures.append("could not talk to the trader")
+        # (he walks his rounds: read where he is again after each move, as for Oom-Sa below. CI on 3b656786 failed here once,
+        # "before trade: talk None", from one read of his place; a local run of the same build talked at once)
+        got = None
+        for _ in range(4):
+            t = next(n for n in ev("__bs.npcs") if n["id"] == "trader")
+            ev(f"__bs.teleport({t['pos'][0] + 1}, {t['pos'][2]}, 0)")
+            ev("__bs.step(0.3)")
+            got = ev("__bs.act()")
+            if got == "npc-trader":
+                break
+            log("trader not reached:", got, t["pos"], ev("({mode: __bs.mode, state: __bs.state, due: __bs.revealDue})"))
+            if ev("__bs.mode") == "talk":
+                page.keyboard.press("Escape"); ev("__bs.step(0.2)")
+            # (act() answers only in plain play: a scene or a move that started under him is waited out)
+            for _ in range(30):
+                if ev("__bs.mode") == "play":
+                    break
+                ev("__bs.step(1)")
+        if got != "npc-trader":
+            failures.append(f"could not talk to the trader ({got})")
         if not ev("__bs.talk") or ev("__bs.mode") != "talk":
             failures.append("trader did not open the dialogue panel")
         ev("__bs.save.inventory.branch = 2; __bs.save.inventory.flint = 0")

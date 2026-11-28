@@ -923,7 +923,11 @@ export class Episode2 {
       if (!this.pots.length) this.buildPots();
       const oom = this.oom();
       // she comes into the light if she trusts him, or for her people's whistle when she does not
-      const here = !!oom && !this.f('e2.kiln.decided') && (test(s, TRUSTS(1)) || (this.f('e2.oomsa.away') && this.f('e2.whistle')));
+      // (a night begun again from a save made after the choice, a Continue or a cheat jump into the fight, keeps who was there:
+      // her line's beat reads the flag, and with her not brought to the fire it played on a shot aimed at her 30 m off in the
+      // trees, nobody in it, GPU take pods7 b)
+      const decided = this.f('e2.kiln.decided');
+      const here = !!oom && (decided ? this.f('e2.oomsa.here') : (test(s, TRUSTS(1)) || (this.f('e2.oomsa.away') && this.f('e2.whistle'))));
       if (here) this.set('e2.oomsa.here');
       const me = this.settle(this.byFire(2.0), c, true, true);
       const her = c.clone().add(c.clone().sub(me).setY(0).normalize().multiplyScalar(2.0)); her.y = this.h(her.x, her.z);
