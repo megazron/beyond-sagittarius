@@ -63,6 +63,8 @@ interface Deps {
    *  again) while the black is still up; the fight's clock waits for it. Level 14's night: 30 programs, a 7.9 s freeze
    *  with the picture up as the fight began (GPU take pods8 a). */
   warm?: () => Promise<void>;
+  /** The world's programs compiled in the background, the page running on (a fight's light set, before it begins). */
+  warmBg?: () => Promise<void>;
 }
 
 const KEYS = { attack: ['Mouse0'], aim: ['Mouse2'], alt: ['KeyG'], block: ['KeyQ'], dodge: ['KeyV'], sneak: ['KeyX'], weapon: ['KeyR'], kit: ['KeyT'], back: ['KeyB'] };
@@ -242,6 +244,7 @@ export class Combat {
       if (trial) { s.stats.health = 100; s.stats.stamina = 100; }
       this.dropViews();
       this.encounter = run; this.sim = run.sim;
+      this.fx.fightLights(true); // before the warm-up below: the fight's light count is the one compiled
       document.body.classList.add('cb-encounter');
       D.ui.fade('black', 1, 0.01);
       const p = run.sim.player;
@@ -447,6 +450,7 @@ export class Combat {
   private endEncounterNow() {
     if (!this.encounter) return;
     const e = this.enc; this.enc = null;
+    this.fx.fightLights(false);
     this.finishRestore(e);
     e?.resolve(this.encounter.outcome ?? { id: this.encounter.id, result: 'left', flags: {}, companionLost: null, injuries: [], seconds: this.encounter.t, stats: this.encounter.sim.stats });
     this.encounter = null;
@@ -525,6 +529,12 @@ export class Combat {
 
   // ---------------- time ----------------
   /** Called with real frame time before the game steps: hit-stop and slow motion happen here. */
+  /**
+   * A fight that is coming (the story's night, before its scene plays): the world's programs for the fight's light set
+   * (the fire-light pool shown) compiled now and linked in the background while the scene plays, the pool hidden again
+   * at once (no frame is drawn with it). Then the fight's start finds them built (GPU take pods8 c: 2.1 s of black).
+   */
+  warmFight() { if (this.encounter || !this.d.warmBg) return; this.fx.fightLights(true); this.fx.group.visible = true; const p = this.d.warmBg(); this.fx.fightLights(false); void p.catch(() => {}); }
   /** The fight's start is being compiled under the black (begin, Deps.warm): the game stands still. */
   private warming = false;
   scaleTime(dt: number): number {

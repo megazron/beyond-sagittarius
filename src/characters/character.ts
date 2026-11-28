@@ -324,7 +324,7 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
   let hasUnits = false, filmed = false, trailed = false, act: Act | null = null, teethMat: THREE.MeshStandardMaterial | null = null; const visW: number[] = VIS_UNITS.map(() => 0);
   // kneeling (0 standing, 1 on both knees) eases to its goal; a prop held outside any task
   let kneel = 0, kneelGoal = 0, heels = 0, heelsGoal = 0, heldProp: PropKind | null = null, heldShown = false;
-  const kneelL: Limbs = {}, KD = new THREE.Vector3(), KQ = new THREE.Quaternion();
+  const KQ = new THREE.Quaternion(), KR = { c: new THREE.Quaternion(), q: new THREE.Quaternion(), f: new THREE.Vector3(), t: new THREE.Vector3() }, legRest = new Map<string, THREE.Quaternion>();
   // a task in the hands (doTask): time in, length, where the hand goes, which hands
   type TaskRun = { kind: TaskKind; t: number; dur: number; at: THREE.Vector3 | null; hands: 'L' | 'R' | 'both'; prop: PropKind | null; onContact?: (() => void) | null; clipOk?: boolean; /** The task's clip, chosen on its first frame (null: the procedural reach). */ clip?: string | null };
   let task: TaskRun | null = null;
@@ -485,6 +485,7 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     const M = asset.meta;
     const bs = bones(scene);
     B = bs; A = a; clipPose.clear();
+    legRest.clear(); for (const n of ['upperlegL', 'lowerlegL', 'upperlegR', 'lowerlegR']) { const b = bs.get(n); if (b) legRest.set(n, b.quaternion.clone()); }
     for (const sd of ['L', 'R']) twistAx[sd] = new THREE.Vector3(...M.pivots[`hand${sd}`]).sub(new THREE.Vector3(...M.pivots[`forearmtw${sd}`])).normalize();
     const piv = (n: string) => new THREE.Vector3(...M.pivots[n]);
     // creator build slider: move joints with the morphs, then rebind
@@ -1133,6 +1134,61 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
   // (a hold let go eases out from there), and the target's last position (a jump in it goes into the offset)
   type HoldState = { at: THREE.Vector3; fingers: THREE.Vector3; palm: THREE.Vector3; on: boolean; fresh?: boolean; off: THREE.Vector3; offV: THREE.Vector3; prev: THREE.Vector3; loc: THREE.Vector3; last: HoldSide };
   const holdS: { L?: HoldState; R?: HoldState } = {};
+  // ---- a hand held on his own hurt (game/injury.ts): the palm ON the body's surface, read off the torso's own measured
+  // section (torsoR, the skinned mesh), solved by the hold IK; eased in and out by its weight ----
+  // (owner: "his hand penetrating his body and touching his own shoulder": the rib hold was two fixed limb directions,
+  // and on a body wider or narrower than the one they were set on the hand went into the chest or up to the shoulder)
+  type SelfPart = 'ribsL' | 'ribsR' | 'shoulderL';
+  let selfPart: SelfPart | null = null, selfWant = 0, selfW = 0, selfPen = 0, selfGap = 0;
+  const selfHS: HoldSide = { at: new THREE.Vector3(), fingers: new THREE.Vector3(), palm: new THREE.Vector3() };
+  const selfE = () => selfW * selfW * (3 - 2 * selfW);
+  const SH = { h0: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), f: new THREE.Vector3(), l: new THREE.Vector3(), n: new THREE.Vector3(), up: new THREE.Vector3(), q: new THREE.Quaternion(), p: new THREE.Vector3() };
+  /** Where the palm goes (SH.p, on the skin) and the HoldSide for the wrist; the side that holds, or null. */
+  function selfHoldSide(bs: Map<string, THREE.Bone>): 'L' | 'R' | null {
+    if (!selfPart || !torsoR) return null;
+    root.updateWorldMatrix(true, true);
+    const sd0 = selfPart === 'ribsR' ? 'L' : 'R'; bs.get(`hand${sd0}`)!.getWorldPosition(SH.h0);
+    const fw = SH.f.set(0, 0, 1).applyQuaternion(root.getWorldQuaternion(SH.q));
+    const a = bs.get(TORSO[1][0])!.getWorldPosition(SH.a), b = bs.get(TORSO[1][1])!.getWorldPosition(SH.b);
+    const ax = SH.up.copy(b).sub(a); const len = ax.length(); if (len < 1e-4) return null; ax.divideScalar(len);
+    fw.addScaledVector(ax, -fw.dot(ax)); if (fw.lengthSq() < 1e-8) return null; fw.normalize();
+    const left = SH.l.crossVectors(ax, fw), sc = len / (torsoLen[1] || len);
+    if (selfPart === 'shoulderL') {
+      // the right hand cupped over the front of the left shoulder: palm on the deltoid, fingers over its top
+      const sh = bs.get('upperarmL')!.getWorldPosition(SH.c), n = SH.n.copy(fw).multiplyScalar(0.75).addScaledVector(ax, 0.45).addScaledVector(left, 0.5).normalize();
+      SH.p.copy(sh).addScaledVector(n, torsoR[2].f * sc * 0.55 + 0.02);
+      selfHS.fingers.copy(left).multiplyScalar(0.7).addScaledVector(ax, 0.55).addScaledVector(fw, -0.3).normalize();
+      selfHS.palm.copy(n).negate();
+      selfHS.at.copy(SH.p).addScaledVector(n, 0.022).addScaledVector(selfHS.fingers, -0.045);
+      selfHS.at.lerp(SH.h0, 1 - selfE());
+      return 'R';
+    }
+    // the lower ribs at the front of the side, on the section's ellipse (half way along the spine1 to chest line)
+    const side = selfPart === 'ribsL' ? 1 : -1, R = torsoR[1];
+    const c = SH.c.copy(a).addScaledVector(ax, len * 0.42), nx = 0.82, nf = 0.57;
+    const n = SH.n.copy(left).multiplyScalar(nx * side).addScaledVector(fw, nf).normalize();
+    const r = sc / Math.sqrt((nx / Math.max(0.03, R.x)) ** 2 + (nf / Math.max(0.03, R.f)) ** 2);
+    SH.p.copy(c).addScaledVector(n, r);
+    // fingers round the side towards the back and a little down, the palm flat on the ribs
+    selfHS.fingers.crossVectors(ax, n).multiplyScalar(side).addScaledVector(ax, -0.35).normalize();
+    selfHS.palm.copy(n).negate();
+    selfHS.at.copy(SH.p).addScaledVector(n, 0.04).addScaledVector(selfHS.fingers, -0.045);
+    // the hand travels from where the clip has it to the ribs and back (holdOut keeps that path outside the body): a
+    // blend of the arm's joint turns instead swung the forearm through the belly on the way (probe: 4.5 cm in at weight 0.7)
+    selfHS.at.lerp(SH.h0, 1 - selfE());
+    return side > 0 ? 'R' : 'L';
+  }
+  /** After the hold IK: how deep the holding hand and forearm are inside the torso (m), and how far the palm is off its
+   *  place on the skin (the pose probe: every frame it is held). */
+  function selfHoldCheck(bs: Map<string, THREE.Bone>, sd: 'L' | 'R') {
+    root.updateWorldMatrix(true, true);
+    const wp = (n: string) => new THREE.Vector3().setFromMatrixPosition(bs.get(n)!.matrixWorld);
+    const hd = wp(`hand${sd}`), lo = wp(`lowerarm${sd}`), f3 = bs.get(`finger3_2${sd}`) ? wp(`finger3_2${sd}`) : hd;
+    const pts = [hd, f3, lo.clone().lerp(hd, 0.5), lo.clone().lerp(hd, 0.8)];
+    let pen = 0;
+    for (let j = 0; j < TORSO.length; j++) { const A = wp(TORSO[j][0]), B = wp(TORSO[j][1]); for (const q of pts) pen = Math.max(pen, torsoIn(j, A, B, q, 0)); }
+    selfPen = pen; selfGap = hd.lerp(f3, 0.5).distanceTo(SH.p);
+  }
   const FA = { e: new THREE.Vector3(), w: new THREE.Vector3(), m: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), q: new THREE.Quaternion() };
   /** A hand target inside the torso (hips to neck capsules, plus a hand's thickness) is moved out to its surface. With
    *  `fingers` (the way the held hand's fingers point) and `reach` (wrist to fingertip, m), the middle of the fingers and
@@ -1381,19 +1437,29 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
    * hips drop until the knees touch it. Blended with whatever the clip does by how far down he is. */
   function kneelLegs(bs: Map<string, THREE.Bone>, hipsB: THREE.Bone) {
     root.updateWorldMatrix(true, true);
-    KQ.copy(root.getWorldQuaternion(KQ)).invert();
-    const dir = (a: string, b: string, want: Dir): Dir => {
-      KD.copy(bs.get(b)!.getWorldPosition(V1)).sub(bs.get(a)!.getWorldPosition(V2)).normalize().applyQuaternion(KQ);
-      KD.lerp(V3.set(want[0], want[1], want[2]).normalize(), kneel).normalize();
-      return [KD.x, KD.y, KD.z];
+    KQ.copy(root.getWorldQuaternion(KQ));
+    // Each leg bone is turned to the kneel's own pose, made the same way every frame (from the bone's rest pose, the
+    // shortest turn to the kneel's direction), and slerped to it from the clip's pose by how far down he is. It was the
+    // shortest turn from wherever the clip had the bone: the clip's leg moving (the walk's last step, a task's clip
+    // fading in or out) changed that turn's axis, and the shin rolled 50 to 83 degrees in one frame as he knelt and as
+    // he got up after a walk (glitch sweep G03, ~/bs-cap/pods8/craftprobe.py; stage log ~/bs-cap/pods9/legprobe.py)
+    // eased at both ends (the kneel's own approach is exponential: getting up began at full speed, the shin 22 degrees in
+    // the first frame at 30 fps, legprobe B1up)
+    const kw = kneel * kneel * (3 - 2 * kneel);
+    const pose = (a: string, b: string, want: Dir) => {
+      const bone = bs.get(a)!, child = bs.get(b)!, rest = legRest.get(a); if (!rest) return;
+      const clipQ = KR.c.copy(bone.quaternion);
+      bone.quaternion.copy(rest); bone.updateWorldMatrix(false, true);
+      const from = KR.f.copy(child.getWorldPosition(V1)).sub(bone.getWorldPosition(V2)).normalize();
+      const to = KR.t.set(want[0], want[1], want[2]).normalize().applyQuaternion(KQ);
+      worldRotate(bone, KR.q.setFromUnitVectors(from, to));
+      bone.quaternion.copy(clipQ.slerp(bone.quaternion, kw)); bone.updateWorldMatrix(false, true);
     };
     // upright on the knees, or (heels) sat back on them: the thighs come forward towards level, the hips drop (upright
     // under a long coat it read as standing)
     const ty = -1 + heels * 0.55, tz = 0.3 + heels * 0.6;
-    kneelL.legL = dir('upperlegL', 'lowerlegL', [0.13, ty, tz]); kneelL.legR = dir('upperlegR', 'lowerlegR', [-0.13, ty, tz]);
-    applyLimbs({ legL: kneelL.legL, legR: kneelL.legR }, bs);
-    kneelL.shinL = dir('lowerlegL', 'footL', [0.04, -0.12, -1]); kneelL.shinR = dir('lowerlegR', 'footR', [-0.04, -0.12, -1]);
-    applyLimbs({ shinL: kneelL.shinL, shinR: kneelL.shinR }, bs);
+    pose('upperlegL', 'lowerlegL', [0.13, ty, tz]); pose('upperlegR', 'lowerlegR', [-0.13, ty, tz]);
+    pose('lowerlegL', 'footL', [0.04, -0.12, -1]); pose('lowerlegR', 'footR', [-0.04, -0.12, -1]);
     root.updateWorldMatrix(true, true);
     const base = root.getWorldPosition(V1).y;
     const knee = Math.min(bs.get('lowerlegL')!.getWorldPosition(V2).y, bs.get('lowerlegR')!.getWorldPosition(V3).y);
@@ -2005,6 +2071,11 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     // 18 degrees), and a spear's grips in front of the body were 1.1 to 1.2 arm lengths from it: the hand stopped short
     // of the shaft. The chest turns towards the target (split with the spine below it) and then the collarbone brings
     // the shoulder on, each within what a body does and eased, as a person reaches
+    // his own hurt held (setSelfHold): the hold of that hand for this frame, unless something else is held in it
+    selfW += (selfWant - selfW) * (1 - Math.exp(-dt * 3.5));
+    if (selfWant === 0 && selfW < 0.01) { if (selfPart) { const sd0 = selfPart === 'ribsR' ? 'L' : 'R', q = holdS[sd0]; if (q && !hold?.[sd0]) { q.on = false; holdW[sd0] = 0; } } selfPart = null; selfW = 0; }
+    const holdOwn = hold, selfSd = selfW > 0 ? selfHoldSide(bs) : null, selfOn = !!selfSd && !hold?.[selfSd];
+    if (selfOn) hold = { ...(hold ?? {}), [selfSd!]: selfHS };
     if (RIG_OPTS.reach && (hold || RA.on)) reachFor(bs, spine1, chestB, dt);
     // ---- hands held on something: two-bone IK to the wrist point, then the hand turned so the fingers and the palm
     // face where they are told (the same frame the selfie reads from the skeleton) ----
@@ -2013,7 +2084,10 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
       // a task in the hands takes the arm: the hold eases out under it and back in after it (it was dropped in one
       // frame, and the arm jumped)
       holdW[sd] += ((h0 && !task ? 1 : 0) - holdW[sd]) * (1 - Math.exp(-dt * 5));
-      const hw = holdW[sd] * holdW[sd] * (3 - 2 * holdW[sd]);
+      // (his own hold: the arm is the IK's at once, the hand carried along its path by selfW; only its last fifth, where the
+      // goal is back at the clip's hand, eases the arm back to the clip)
+      if (selfOn && sd === selfSd) holdW[sd] = 1;
+      const hw = selfOn && sd === selfSd ? smooth01(selfW / 0.2) : holdW[sd] * holdW[sd] * (3 - 2 * holdW[sd]);
       const hs0 = holdS[sd];
       // let go (or taken by a task): the hand eases back to the clip from the last place it held, carried with the body
       // (the IK stopped the frame the hold was dropped, and the arm jumped to the clip's pose)
@@ -2083,6 +2157,7 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
       const ang = 2 * Math.acos(clamp(dq.w, -1, 1)), sn = Math.sqrt(Math.max(0, 1 - dq.w * dq.w));
       if (sn > 1e-6) hd.quaternion.premultiply(HT.d.setFromAxisAngle(HT.ax.set(dq.x / sn, dq.y / sn, dq.z / sn), ang * hw));
     }
+    if (selfOn) { hold = holdOwn; selfHoldCheck(bs, selfSd!); } else { selfPen = 0; selfGap = 0; }
     // head look-at, clamped and shared with the neck; the eyes lead
     // someone to look at: only within what a neck can do, otherwise ease back to the front
     let wantY = 0, wantX = 0;
@@ -2503,6 +2578,11 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     /** Hold on to something with one or both hands: live world points and directions (mutate them to move the hands
      *  with what they hold); null lets go. */
     setHold(h: { L?: HoldSide; R?: HoldSide } | null) { hold = h; },
+    /** A hand on his own hurt (game/injury.ts): 'ribsL' (right hand), 'ribsR' (left hand), 'shoulderL' (right hand on it);
+     *  `w` 0..1 how much (eased); null lets go, eased out. */
+    setSelfHold(part: 'ribsL' | 'ribsR' | 'shoulderL' | null, w = 1) { if (part) { if (part !== selfPart && selfW > 0.01) { selfWant = 0; return; } selfPart = part; selfWant = clamp(w, 0, 1); } else selfWant = 0; },
+    /** The probe of that hold: part, weight, the deepest point of hand or forearm inside the torso (m), the palm's distance from its place. */
+    get selfHold() { return { part: selfPart, w: +selfW.toFixed(3), pen: +selfPen.toFixed(3), gap: +selfGap.toFixed(3) }; },
     /** Per-hand finger control. side 'L', 'R' or 'both'; g null gives the hand back to the automatic shape (relaxed,
      *  or what the task or prop asks). Shapes: 'open', 'relaxed', 'grip' (radius: the held thing's radius in metres,
      *  0.002 a bow string or sling cord, 0.015 a spear shaft, 0.02 a yoke horn, 0.04 a club), 'pinch' (thumb to index:

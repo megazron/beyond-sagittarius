@@ -24,6 +24,8 @@ interface CombatLike {
   startEncounter(id: 'night.defence', o: { story?: Record<string, boolean>; hour?: number }): Promise<{ result: string; flags: Record<string, unknown>; stats: { taken: number } }>;
   holster?(): void;
   scatter?(): void;
+  /** The coming fight's programs compiled in the background (Combat.warmFight). */
+  warmFight?(): void;
 }
 
 const OOM = 'local' as Who;
@@ -928,6 +930,9 @@ export class Episode2 {
     const s = this.s, z = this.z, c = this.L.camp;
     this.passTime(19.7, false, s.branch?.log?.some((e) => e.id === 'e2.kiln') ? null : 'e2.nextday', () => {
       this.busy = true;
+      // the night fight after this scene: its light set compiled as the scene comes up out of the black (a tick in, with
+      // the pots and the people built), linked in the background while it plays
+      this.after(0.05, () => this.combat()?.warmFight?.());
       if (!this.pots.length) this.buildPots();
       const oom = this.oom();
       // she comes into the light if she trusts him, or for her people's whistle when she does not
@@ -954,10 +959,12 @@ export class Episode2 {
         // (from beside her and a little behind, on the dark's side, the fire beyond her: over his shoulder across the pit the
         // flames stood between the lens and her, GPU take pods8 a; from in front of her she turned her back on the lens to
         // look at the dark, take b)
-        { key: 'e2.fr.oom', who: OOM, if: { flag: 'e2.oomsa.here' }, shot: () => (oom ? this.beside(oom, 1.3, -1.1) : cover.mid(z)), run: () => oom?.setLookTarget(dark) },
+        // (now from in front of her on the fire's side, off to her side, the fire behind the lens lighting her face; she says
+        // it to him and looks out to the dark as the animal comes: from her dark side her hair hid her face, take c)
+        { key: 'e2.fr.oom', who: OOM, if: { flag: 'e2.oomsa.here' }, shot: () => (oom ? this.beside(oom, 1.05, 0.95) : cover.mid(z)), run: () => oom?.setLookTarget(this.head()) },
         // from the fire's side of it, low, four metres off, clear of Oom-Sa (GPU take: from over his head her hair filled the
         // foreground and the animal was a dark lump far out): firelight on it from the camp side
-        { hold: 4.6, shot: () => { const at = edge.clone().add(v3(0, 0.75, 0)), from = edge.clone().addScaledVector(away, -4.2).addScaledVector(this.side(away), 1.6); from.y = Math.max(this.h(from.x, from.z) + 0.6, at.y - 0.1); return { from, to: at, push: 0.03, fov: 34, lightAt: at, lightScale: 1.1 }; }, run: () => { beast = this.bigOne(outer, edge); audio.sample('cb_growl', 0.35); } },
+        { hold: 4.6, shot: () => { const at = edge.clone().add(v3(0, 0.75, 0)), from = edge.clone().addScaledVector(away, -4.2).addScaledVector(this.side(away), 1.6); from.y = Math.max(this.h(from.x, from.z) + 0.6, at.y - 0.1); return { from, to: at, push: 0.03, fov: 34, lightAt: at, lightScale: 1.1 }; }, run: () => { beast = this.bigOne(outer, edge); audio.sample('cb_growl', 0.35); oom?.setLookTarget(dark); } },
         { key: 'e2.fr.come', who: 'scientist', shot: () => cover.close(z, 0.35, 0.9, 0.24), run: () => { z.setFace({ frown: 0.4, squint: 0.3 }); z.setLookTarget(edge.clone().add(v3(0, 0.8, 0))); beast?.snarl(0.6); } },
         { choice: 'e2.kiln', shot: () => cover.close(z, -0.6, 1.2, 0.24) },
       ], () => {

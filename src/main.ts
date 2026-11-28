@@ -141,6 +141,7 @@ const cine = new Cinematic(ui, quality.name === 'mobile');
 const film = new Montage(cine, () => (worldReady ? world : null), (sc, cam, ao) => renderer.setScene(sc, cam, ao), () => pendingLook.glow, () => (player ? [player.model.root, ...(game?.story.npcs.roots() ?? [])] : []), ui);
 const vault = new Vault((k, sp) => ui.subtitle(k, sp), quality.name === 'mobile' ? 0.6 : 1);
 film.small = quality.name === 'mobile';
+film.onWarmWorld = () => film.warmWorld((sc, cam) => { void renderer.prewarm(sc, cam, undefined, 15000).catch(() => {}); });
 const world = new World(quality);
 // a stage left behind is freed on the GPU, except whatever the planet and the films still draw (core/disposeTree.ts)
 setDisposeKeep(() => [world.scene, cine.scene]);
@@ -612,6 +613,8 @@ function playFilm(replay = false) {
   ui.subtitle(null);
   void film.play(() => {
     ui.fade('black', 1, 0.2);
+    // nothing is drawn between the film's end and the wake-up: the world stood in the renderer with the deck's camera
+    if (!replay) warmHold = true;
     setTimeout(() => (replay ? (useSlot('main'), ui.show('cine', false), showTitle(), ui.fade('black', 0, 0.8)) : whenWorldReady(() => enterWorld(true))), 240);
   });
 }
@@ -659,7 +662,23 @@ function enterWorld(fresh: boolean) {
   // the wake-up keeps you hidden until you get up, so your look's programs (a new look from the creator) were compiled in
   // the first frame after a skip, in one long task: on CI's software GL it outlasted smoke's 30 s wait for play (the
   // "wake did not reach play" flake: the mode read 'play' right after). Compiled now, in the background, while the sky shows
-  if (fresh) { const fig = player.model; void fig.whenReady.then(() => { if (player.model !== fig || game.mode !== 'wake') return; const r = fig.root, was = r.visible; r.visible = true; void renderer.compileFor(world.scene, camera); r.visible = was; }); }
+  // The wake-up's own programs (his body, the people, the world from his place) are compiled under its first card, on
+  // black, with nothing drawn and the wake's clock held on the card (game.wakeHeld): GPU take pods8 a froze for 0.5 s in
+  // the wake's first frames, after 2.0 s at the title shot (the film now warms the world before its hit: montage warmWorld)
+  if (fresh) {
+    const fig = player.model;
+    warmHold = true; game.wakeHeld = true;
+    const go = () => { warmHold = false; game.wakeHeld = false; };
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      void Promise.race([fig.whenReady, new Promise((r) => setTimeout(r, 5000))]).then(() => {
+        if (player.model !== fig) return;
+        const r = fig.root, was = r.visible; r.visible = true;
+        const p = renderer.prewarm(world.scene, camera, undefined, 6000).catch(() => {});
+        r.visible = was;
+        return p;
+      }).then(go, go);
+    }));
+  }
   if (!fresh && replay) game.startTutorial();
   // ?combat=<encounter>: straight into a set piece once play begins (recordings, tests)
   { const want = new URLSearchParams(location.search).get('combat'); if (want) { const go = () => { if (game.mode === 'play' && combat && !combat.encounter) combat.trial(want as Parameters<Combat['trial']>[0]); else setTimeout(go, 500); }; setTimeout(go, 800); } }
@@ -986,7 +1005,7 @@ function hitchFrame(t0: number, t1: number) {
   // body's or an onBeforeCompile material's name is "": then the two ends of its cacheKey, which say what it was built from)
   const names = dp > 0 && ms > 90 ? (r.info.programs as unknown as { name: string; cacheKey?: string; usedTimes: number }[]).slice(-dp).map((p) => p.name || `key ${(p.cacheKey ?? '').slice(0, 80)} .. ${(p.cacheKey ?? '').slice(-80)}`).reduce((m, n) => { m[n] = (m[n] ?? 0) + 1; return m; }, {} as Record<string, number>) : undefined;
   hitchLast.programs = prog; hitchLast.geometries = mem.geometries; hitchLast.textures = mem.textures;
-  if (ms > 90 && hitches.length < 400) hitches.push({ t: +(now / 1000).toFixed(2), ms: Math.round(ms), tick: Math.round(t1 - t0), draw: Math.round(now - t1), programs: dp, geometries: dg, textures: dt, where: `${state}${state === 'game' ? ` ${game?.mode} L${game?.save?.level}${combat?.encounter ? ` fight ${combat.encounter.id}` : ''}` : ''}${state === 'cinematic' ? ` ${cine.time.toFixed(1)} ${cine.shotLabel}` : ''}`, ...(names ? { names } : {}) });
+  if (ms > 90 && hitches.length < 400) hitches.push({ t: +(now / 1000).toFixed(2), ms: Math.round(ms), tick: Math.round(t1 - t0), draw: Math.round(now - t1), programs: dp, geometries: dg, textures: dt, where: `${state}${state === 'game' ? ` ${game?.mode} L${game?.save?.level}${combat?.encounter ? ` fight ${combat.encounter.id}` : ''}` : ''}${state === 'cinematic' ? ` ${cine.time.toFixed(1)} ${cine.shotLabel}` : ''}${state === 'film' ? ` b${film.beat.toFixed(1)}${film.inWorld ? ' world' : ''}` : ''}${state === 'game' && game?.mode === 'wake' ? ` w${game.wakeClock.toFixed(1)}` : ''}`, ...(names ? { names } : {}) });
 }
 
 function frame() {
@@ -1251,7 +1270,8 @@ async function boot() {
   };
   combat = new Combat({ world, player, input, ui, save: () => game.save, settings: () => (settings.combat ??= defaultCombatSettings()), saveSettings: persistSettings,
     free: () => state === 'game' && game.mode === 'play' && !paused && !ui.modalOpen(), persist: () => game.persist(), home: () => game.mode !== 'away',
-    warm: async () => { warmHold = true; try { await renderer.prewarm(world.scene, camera, undefined, 9000); } catch { /* built on first draw */ } finally { warmHold = false; } } });
+    warm: async () => { warmHold = true; try { await renderer.prewarm(world.scene, camera, undefined, 9000); } catch { /* built on first draw */ } finally { warmHold = false; } },
+    warmBg: () => renderer.prewarm(world.scene, camera, undefined, 60000) });
   game.combat = combat;
   if (CHEAT_REC) game.afterUpdate = recSafe;
   { const d = new URLSearchParams(location.search).get('diff'); if (d === 'story' || d === 'normal' || d === 'hard') combat.setDifficulty(d); }
@@ -1457,6 +1477,10 @@ window.addEventListener('resize', () => {
   hold(on: boolean) { setHold(on); },
   /** How many shader programs the renderer holds (probes: a program built after a warm-up is a stall on the GPU). */
   get programs() { return (renderer.renderer.info.programs ?? []).length; },
+  /** Each program's cache key (probes: which part of a key a warm-up got wrong, against the draw that built it again). */
+  programKeys() { return ((renderer.renderer.info.programs ?? []) as unknown as { cacheKey: string; name: string }[]).map((p) => p.name + '|' + p.cacheKey); },
+  /** A fight's start held under the black for its warm-up (combat.warming). */
+  get fightWarming() { return !!(combat as unknown as { warming?: boolean } | null)?.warming; },
   /** Shader programs that did not link (needs ?shadercheck=1, which keeps three's diagnostics): their names. A body whose
    * merged shader fails is simply not drawn and nothing throws (7cda35d), so tools/perf_gate.py fails on any. */
   shaderErrors() { return ((renderer.renderer.info.programs ?? []) as unknown as { name: string; diagnostics?: { runnable: boolean } }[]).filter((p) => p.diagnostics && !p.diagnostics.runnable).map((p) => p.name); },
@@ -1852,8 +1876,18 @@ async function cheatJump(j: Jump) {
     else playOpening(false, false, 'films', OPEN_AT[part] ?? OPEN_AT.lounge);
     return;
   }
+  // beats no checkpoint can hold (reached only by a walk or a fight in play): a checkpoint, then the beat itself once play
+  // begins. L6.memory: the memory that follows level 5 (Episode One's fight on the deck); L8.fish and L8.hunt: the
+  // morning's spear fishing and hunt, started as pressing E at their place does (sweep G06, G07)
+  const EXTRA: Record<string, { from: string; go: () => void }> = {
+    'L6.memory': { from: 'L6.start', go: () => playFlashback(() => { backToWorld(); game.after(1.2, () => ui.say('fb.10', 'crew.scientist.name', 4)); }) },
+    'L8.fish': { from: 'L8.start', go: () => cheatFight('fish.spear') },
+    'L8.hunt': { from: 'L8.start', go: () => cheatFight('hunt.first') },
+  };
+  const extra = EXTRA[j.target];
   const data = await loadSnapshots();
-  const p = data.points.find((x) => x.id === j.target) ?? data.points.find((x) => x.id === `${j.target}.start`);
+  const want = extra?.from ?? j.target;
+  const p = data.points.find((x) => x.id === want) ?? data.points.find((x) => x.id === `${want}.start`);
   if (!p) { console.warn('cheat: no checkpoint', j.target); ui.toast(`No checkpoint ${j.target}`); return; }
   const s = JSON.parse(JSON.stringify(data.saves[p.save])) as SaveData;
   applyPreset(s, j.preset, j.picks, DECISIONS, QTES, j.preset === 'ask' ? Object.keys(j.picks) : openingIds);
@@ -1865,6 +1899,13 @@ async function cheatJump(j: Jump) {
   if (cd !== 'ask') { const S = (settings.combat ??= defaultCombatSettings()); if (cd === 'story' || cd === 'normal' || cd === 'hard') S.difficulty = cd; if (!S.asked || cd) { S.asked = true; combat?.applySettings(); } }
   useSlot('cheat'); clearSave(); writeSave(s);
   continueGame('cheat');
+  if (extra) { const t0 = performance.now(); const wait = () => { if (state === 'game' && game.mode === 'play' && !warmHold && !paused && !ui.modalOpen()) setTimeout(extra.go, 800); else if (performance.now() - t0 < 120000) setTimeout(wait, 200); }; setTimeout(wait, 500); }
+}
+/** A cheat jump's story fight at level 8: the spear flag set, the fight started as its own action starts it. */
+function cheatFight(id: string) {
+  game.save.flags.spear = true;
+  const a = game.fights.actions().find((x) => x.id === id);
+  if (a) a.run(); else ui.toast(`No fight ${id} here`);
 }
 // a jump in the URL starts once the title is up (with a click first unless cgo=1, so the page may play sound)
 if (cheatUrl.jump || cheatUrl.menu) {

@@ -42,6 +42,7 @@ import { apply, collectPayoffs, DECISIONS, isAlive, LINE_RULES, QTES, record, re
 /** Line of sight for cutscene cameras. */
 const SIGHT = new THREE.Raycaster();
 const WAKE_UP = new THREE.Vector3(0, 0.22, 0);
+const WAKE_Y = new THREE.Vector3(0, 1, 0), WAKE_DN = new THREE.Vector3(0, -1, 0);
 
 type Mode = 'wake' | 'play' | 'dead' | 'scene' | 'craft' | 'talk' | 'away';
 
@@ -500,6 +501,10 @@ export class Game {
 
   /** Zenvik's own wounds from the fall (game/injury.ts), healing as the day goes. */
   injuries: Injuries | null = null;
+  /** The world's clock (day * 24 + hour) at the wounds' last healing step. */
+  private injClock = -1;
+  /** Seconds he goes on holding his healing ribs after a run or a jump. */
+  private soreT = 0;
   private wakeBody: Arrival | null = null;
   private sprintSore = 0;
   private heldLimbs: import('../characters/character').Limbs | null = null;
@@ -511,7 +516,8 @@ export class Game {
     this.save = save;
     Game.migrateEp3(save);
     this.injuries?.quiet();
-    this.injuries = new Injuries('scientist', fresh ? undefined : save.wounds);
+    this.injuries = new Injuries('scientist', fresh ? undefined : save.wounds, save.level);
+    this.injClock = -1;
     this.cues = [];
     this.lastObjKey = '';
     this.syncItems();
@@ -640,6 +646,9 @@ export class Game {
 
   skipScene() { if (this.ui.choice.open) this.ui.choice.press(); else this.scene?.skip(); }
 
+  /** The wake-up waits on its first card (on black) while its world is compiled (main.ts enterWorld). */
+  wakeHeld = false;
+  get wakeClock() { return this.wakeT; }
   private wakeSkipped = false;
   /** natural: the wake played to its end (then 1.1's acted thirst scene follows; a skip goes straight to play). */
   skipWake(natural = false) {
@@ -686,7 +695,10 @@ export class Game {
     if (head.y < this.player.pos.y - 0.5 || head.y > this.player.pos.y + 2.2) head.set(this.player.pos.x, this.player.pos.y + 0.25, this.player.pos.z);
     // "two worlds in the sky": the giant sits in the lower middle of the frame (the old aim, a third of the way to
     // the moon, far across the sky, left both at the edges or behind the pines)
-    const lookSky = head.clone().addScaledVector(sky.giantDir.clone().add(WAKE_UP).normalize(), 50);
+    // his eyes travel slowly across the sky while he comes round (past the giant, about 35 degrees, and a little
+    // down towards the treetops): the owner's GPU take pods8 a held a sky that barely moved for 18 s under the lines
+    const pan = (smoothstep(1.5, 12.4, w) - 0.45) * 0.62;
+    const lookSky = head.clone().addScaledVector(sky.giantDir.clone().add(WAKE_UP).normalize().applyAxisAngle(WAKE_Y, pan).add(WAKE_DN.clone().multiplyScalar(smoothstep(4, 12.4, w) * 0.18)).normalize(), 50);
     const lookCreature = this.world.creature.position.clone();
     const lookA = lookSky.clone().lerp(lookCreature, smoothstep(11.5, 14.5, w));
     const scripted = new THREE.PerspectiveCamera();
@@ -738,7 +750,8 @@ export class Game {
     if (s.timeOfDay >= 24) { s.timeOfDay -= 24; s.day++; }
     if (Math.abs(s.timeOfDay - 19.2) < dt / 50 && !s.flags.nightMsg) { s.flags.nightMsg = true; this.ui.toast(t('msg.night')); }
 
-    if (this.mode === 'wake') { this.updateWake(dt * this.wakeRate); return; }
+    // (held on its first card, on black, while main.ts compiles the world for it: wakeHeld)
+    if (this.mode === 'wake') { this.updateWake(this.wakeHeld && this.wakeT >= 1.5 ? 0 : dt * this.wakeRate); return; }
     if (this.mode === 'dead') return;
     this.runCues(dt);
     // the stream is on Verdaxis: quiet while the game is on someone else's world
@@ -793,12 +806,18 @@ export class Game {
       if (!cur || cur === this.heldLimbs) {
         const pose = eff?.limbs ?? null, on = !!pose && !p.busy && !p.combat;
         if (pose) this.injPose = pose;
+        // the hand on the ribs, palm on the skin by IK (Character.setSelfHold). Badly hurt he holds them all the time; as
+        // they heal, only after it costs him (a run, a jump), for less time the better they are
+        const sw = eff?.self?.w ?? 0;
+        if (sw > 0 && (p.sprinting || !p.onGround)) this.soreT = 1.5 + 4 * sw;
+        this.soreT = Math.max(0, this.soreT - dt);
+        p.model.setSelfHold(eff?.self && (sw > 0.85 || this.soreT > 0) && !p.busy && !p.combat ? eff.self.part : null, 1);
         this.injW += ((on ? 1 : 0) - this.injW) * (1 - Math.exp(-dt * 6));
         if (!on && this.injW < 0.01) this.injW = 0;
         if (on && this.injW > 0.99) this.injW = 1;
         const P0 = this.injPose, want = this.injW > 0 && P0 ? { ...P0, bend: (P0.bend ?? 0) * this.injW, weight: this.injW } : null;
         p.model.setLimbs(want); this.heldLimbs = want;
-      } else this.injW = 0;
+      } else { this.injW = 0; p.model.setSelfHold(null); }
     }
     p.update(dt, this.input, true, st.stamina, (st.health < 25 ? 0.75 : 1) * hurt * (1 - 0.4 * fev));
     this.combat?.after(dt, time);
@@ -828,7 +847,10 @@ export class Game {
     if (st.hunger < 15 && time - this.lastHungerWarn > 50) { this.lastHungerWarn = time; this.ui.toast(t('msg.hungry')); }
     if (p.blockedDeep && !s.flags.deepWarn) { s.flags.deepWarn = true; this.ui.toast(t('msg.deep')); setTimeout(() => (s.flags.deepWarn = false), 8000); }
     if (st.health <= 0) { this.die(); return; }
-    inj?.update(dt, dt / 50, { resting: p.speedNow < 0.2, health: st.health });
+    // healed by the world's clock (play, and the hours and days the story passes between scenes: those were never counted)
+    const clock = (s.day ?? 1) * 24 + (s.timeOfDay ?? 12), hrs = this.injClock < 0 ? 0 : clamp(clock - this.injClock, 0, 72);
+    this.injClock = clock;
+    inj?.update(dt, Math.max(hrs, 0), { resting: p.speedNow < 0.2, health: st.health, level: s.level });
     if (inj) inj.write((s.wounds ??= {}));
 
     this.story.update(dt, time);
@@ -1176,8 +1198,12 @@ export class Game {
       s.stats = { health: 60, thirst: 50, hunger: 50, stamina: 100 };
       const camp = this.world.layout.camp;
       // wake up at camp once there is one
+      // the move to camp under full black (the death card's 0.6 left the 8.7 m jump to the fire in view: glitch sweep G07,
+      // w03 04:47), then up from it
+      this.ui.fade('black', 1, 0.01);
       if (s.flags.fire) this.player.spawn(camp.x + 2.5, camp.z + 1.5, 0.35); else this.player.spawn(0, 2, 0.35);
-      this.ui.fade('black', 0, 1.5);
+      this.player.snapCamera();
+      requestAnimationFrame(() => requestAnimationFrame(() => this.ui.fade('black', 0, 1.5)));
       this.mode = 'play';
       this.input.enabled = true;
       this.persist();

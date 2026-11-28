@@ -29,32 +29,50 @@ export const FIRST_AID: Record<string, { who: CrewId; part: Part }> = {
   strap: { who: 'builder', part: 'ankleR' }, ribs: { who: 'social', part: 'ribsR' },
 };
 
-/** Healing per game hour: untreated, treated; resting doubles it. */
+/** Healing per game hour: untreated, treated; resting doubles it. The hours are the world's clock (game.ts): the days the
+ *  story passes between scenes heal too (counted only in play seconds before, his ribs were still held at level 21,
+ *  day 80: owner, "why is Zenvik always injured"). */
 const HEAL: Record<Part, [number, number]> = {
-  head: [0.18, 0.18], eyes: [0.5, 0.5], ribsL: [0.05, 0.12], ribsR: [0.05, 0.12], shoulderL: [0.02, 0.15], armR: [0.04, 0.14],
-  ankleR: [0.07, 0.16], legL: [0.0, 0.05],
+  head: [0.2, 0.2], eyes: [0.5, 0.5], ribsL: [0.08, 0.14], ribsR: [0.06, 0.12], shoulderL: [0.02, 0.15], armR: [0.04, 0.14],
+  ankleR: [0.09, 0.16], legL: [0.0, 0.05],
 };
+/** Zenvik's own fall, by level: the most each wound can still be (a story that moves on has moved his body on with it).
+ *  The hand on the ribs (held above 0.22) is gone during level 3, the limp (above 0.22) by level 4, the concussion by 5. */
+const SCIENTIST_CAP: Partial<Record<Part, number[]>> = {
+  head: [0.8, 0.8, 0.45, 0.25, 0.1, 0],
+  ribsL: [0.7, 0.7, 0.36, 0.2, 0.12, 0.06, 0],
+  ankleR: [0.8, 0.8, 0.42, 0.26, 0.14, 0.06, 0],
+};
+const smooth = (a: number, b: number, x: number) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 
-// arms that hold the hurt, in the body's own space (+x left, +y up, +z forward)
+// arms that hold the hurt, in the body's own space (+x left, +y up, +z forward). The hand that rests ON the body (the
+// ribs, the hurt shoulder) is not here: Character.setSelfHold puts its palm on the measured skin with the hold IK. Here
+// only what is posed by direction: the hurt left arm kept in against the body, the hurt right arm carried bent.
 const HOLD: Partial<Record<Part, Limbs>> = {
-  ribsL: { armR: [0.05, -0.75, 0.66], foreR: [0.95, 0.15, 0.25] },
-  ribsR: { armL: [-0.05, -0.75, 0.66], foreL: [-0.95, 0.15, 0.25] },
-  shoulderL: { armL: [0.05, -0.95, 0.3], foreL: [-0.55, 0.05, 0.84], armR: [0, -0.7, 0.72], foreR: [0.92, 0.1, 0.38] },
+  shoulderL: { armL: [0.05, -0.95, 0.3], foreL: [-0.55, 0.05, 0.84] },
   armR: { armR: [-0.1, -0.85, 0.5], foreR: [0.5, 0.15, 0.85] },
 };
+/** The hurts a hand rests on (Character.setSelfHold). */
+const SELF: Partial<Record<Part, 'ribsL' | 'ribsR' | 'shoulderL'>> = { ribsL: 'ribsL', ribsR: 'ribsR', shoulderL: 'shoulderL' };
 
 export class Injuries {
   wounds: Wound[];
   private t = 0;
   private pulse = 0;
   private heardHeart = 0;
-  constructor(public who: CrewId, saved?: Record<string, number>) {
+  constructor(public who: CrewId, saved?: Record<string, number>, level?: number) {
     const fresh = START[who] ?? [];
     this.wounds = fresh.map((w) => {
       const s = saved?.[`${who}.${w.part}`];
       const tr = saved?.[`${who}.${w.part}.t`];
       return { part: w.part, sev: s === undefined ? w.sev : s, treated: !!tr };
     });
+    if (level !== undefined) this.cap(level);
+  }
+  /** Zenvik's wounds no worse than his level allows (SCIENTIST_CAP): a save or a checkpoint from an older build, a jump. */
+  cap(level: number) {
+    if (this.who !== 'scientist') return;
+    for (const w of this.wounds) { const c = SCIENTIST_CAP[w.part]; if (c) w.sev = Math.min(w.sev, c[Math.min(c.length - 1, Math.max(0, level))]); }
   }
   /** For the save. */
   write(into: Record<string, number>) { for (const w of this.wounds) { into[`${this.who}.${w.part}`] = Math.round(w.sev * 1000) / 1000; if (w.treated) into[`${this.who}.${w.part}.t`] = 1; } }
@@ -73,18 +91,24 @@ export class Injuries {
     const jump = Math.max(0.35, 1 - 0.6 * Math.min(1, leg) - 0.3 * ribs);
     const sprint = ribs < 0.4 && leg < 0.45 && s('shoulderL') < 0.6;
     const limp = leg > 0.22;
-    // which hurt the arms hold, most painful first
-    const holds = (['shoulderL', 'ribsL', 'ribsR', 'armR'] as Part[]).filter((p) => s(p) > 0.25).sort((a, b) => s(b) - s(a));
-    let limbs: Limbs | null = null;
-    for (const p of holds) { const h = HOLD[p]; if (!h) continue; limbs = { ...h, ...(limbs ?? {}) }; }
-    if (limbs) limbs.bend = 0.12 * Math.min(1, ribs + s('shoulderL'));
-    return { speed, jump, sprint, limp, limbs };
+    // which hurt the arms hold, most painful first; each held more lightly as it heals (from 0.42 down to nothing at 0.22)
+    const holds = (['shoulderL', 'ribsL', 'ribsR', 'armR'] as Part[]).filter((p) => s(p) > 0.22).sort((a, b) => s(b) - s(a));
+    let limbs: Limbs | null = null, self: { part: 'ribsL' | 'ribsR' | 'shoulderL'; w: number } | null = null;
+    for (const p of holds) {
+      const sp = SELF[p];
+      if (sp && !self) self = { part: sp, w: smooth(0.22, 0.42, s(p)) };
+      const h = HOLD[p]; if (h) limbs = { ...h, ...(limbs ?? {}) };
+    }
+    const bend = 0.12 * Math.min(1, ribs + s('shoulderL')) * smooth(0.22, 0.42, Math.max(ribs, s('shoulderL')));
+    if (limbs || bend > 0.005) limbs = { ...(limbs ?? {}), bend };
+    return { speed, jump, sprint, limp, limbs, self };
   }
 
   /** Time passes: heal, and show what hurts. `hours` of game time; `resting` when standing still. */
-  update(dt: number, hours: number, o: { resting: boolean; health?: number; hearHeart?: boolean }) {
+  update(dt: number, hours: number, o: { resting: boolean; health?: number; hearHeart?: boolean; level?: number }) {
     this.t += dt;
     for (const w of this.wounds) { const [u, tr] = HEAL[w.part]; w.sev = Math.max(0, w.sev - hours * (w.treated ? tr : u) * (o.resting ? 2 : 1)); }
+    if (o.level !== undefined) this.cap(o.level);
     const H = HURT.play;
     // a concussion comes in waves: every so often the picture swims for a moment
     const head = this.sev('head'), eyes = this.sev('eyes');

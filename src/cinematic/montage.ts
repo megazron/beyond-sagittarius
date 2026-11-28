@@ -549,6 +549,28 @@ export class Montage {
 
   private get crew() { const ids: CrewId[] = ['scientist', 'strong', 'medic', 'explorer', 'builder', 'social']; return Object.fromEntries(ids.map((id, i) => [id, this.set.interior.crew[i]])) as Record<CrewId, Character>; }
 
+  /** Set by main: compiles the world as the title shot and the wake-up show it (warmWorld), some beats before the hit. */
+  onWarmWorld: (() => void) | null = null;
+  private worldWarmed = false;
+  /**
+   * The world as the title shot and the wake-up after it draw it: the six in it, the play's own bodies (the player, the
+   * people, the explorer's stand-in) shown, for one compile of every program its first draw would build. All put back
+   * at once (no frame is drawn in between). GPU take pods8 a: the title shot, the first draw of the world in a New Game,
+   * froze for 2.0 s building 43 programs, and the wake-up's first frames for 0.5 s more.
+   */
+  warmWorld(compile: (scene: THREE.Scene, cam: THREE.PerspectiveCamera) => void) {
+    const w = this.world(); if (!w) return;
+    const cast = this.crew;
+    const saved = ORDER.map((id) => { const c = cast[id]; return { c, parent: c.root.parent, v: c.root.visible }; });
+    const shown = [...this.extras(), w.explorer.root].map((o) => [o, o.visible] as const);
+    for (const id of ORDER) { const c = cast[id]; w.scene.add(c.root); c.root.visible = true; }
+    for (const [o] of shown) o.visible = true;
+    try { compile(w.scene, this.wcam); } finally {
+      for (const x of saved) { if (x.parent) x.parent.add(x.c.root); else x.c.root.removeFromParent(); x.c.root.visible = x.v; }
+      for (const [o, v] of shown) o.visible = v;
+    }
+  }
+
   /** Rolls the sequence; `done` fires at the end or on a skip. */
   async play(done: () => void) {
     this.onDone = done;
@@ -558,6 +580,7 @@ export class Montage {
     this.cues.forEach((c) => (c.done = false));
     this.trails[5].color = this.playerGlow();
     this.time = 0; this.lag = 0; this.cur = null; this.inWorld = false; this.lastCue = -1;
+    this.worldWarmed = false;
     this.el.root.classList.remove('hidden');
     this.el.card.style.opacity = '0'; this.el.title.style.opacity = '0';
     // the rendered film if there is one; test runs on a held clock always use the real-time scene
@@ -1495,6 +1518,8 @@ export class Montage {
     // never leave on a line still being said
     if (b >= S.end) { if (voice.remaining() > 0) { this.time = (S.end - 0.02) * BEAT; return; } this.finish(); return; }
     const land = !!this.world();
+    // the world's programs, linked in the background while the last landings play (before its first draw at the hit)
+    if (land && !this.worldWarmed && b >= S.hit - 16 && b < S.hit) { this.worldWarmed = true; this.onWarmWorld?.(); }
     const bb = !land && b >= S.landing - 2 ? S.end - 0.01 : b;
     if (bb !== b) { this.finish(); return; }
     const shot = this.shots.find((s) => b >= s.from && b < s.to) ?? null;
