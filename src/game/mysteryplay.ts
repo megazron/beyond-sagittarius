@@ -285,10 +285,9 @@ export class MysteryPlay {
     const x = this.finds[f.id]; if (!x) return;
     const s = this.h.save, at = x.g.position.clone();
     const m = this.h.player.model, d = this.head().sub(at).setY(0).normalize();
-    this.playing = true;
-    this.h.playScene([{ hold: 1.2, shot: () => ({ from: at.clone().addScaledVector(d, 0.7).add(V(0, 0.55, 0)), to: at.clone().add(V(0, 0.08, 0)), push: 0.08, fov: 32, lightAt: at, lightScale: 0.5 }) },
-      { key: f.line, who: 'scientist', shot: () => ({ from: at.clone().addScaledVector(d, 0.6).add(V(0, 0.5, 0)), to: at.clone().add(V(0, 0.08, 0)), push: 0.05, fov: 32, lightAt: at, lightScale: 0.5 }) },
-      { hold: 0.3, shot: () => cover.close(m) }], () => {
+    this.playing = true; x.glint.visible = false;
+    this.h.playScene([{ hold: 1.6, shot: () => ({ from: at.clone().addScaledVector(d, 0.7).add(V(0, 0.55, 0)), to: at.clone().add(V(0, 0.08, 0)), push: 0.08, fov: 32, lightAt: at, lightScale: 0.5 }) },
+      { key: f.line, who: 'scientist', shot: () => cover.mid(m) }], () => {
       this.playing = false;
       pickFind(f.id, s); this.h.persist();
       this.findsKey = ''; this.props.remove(x.g); delete this.finds[f.id];
