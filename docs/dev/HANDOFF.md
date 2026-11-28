@@ -8,6 +8,12 @@ Read first: `MECHANICS_NOTES.md` (why the rules are what they are), then `src/co
 
 ## 2026-11-28 evening: lounge freeze, E2/E3, glitch sweep (pods agent 7: worktree ~/bs-pods9, branch pods9 from main 397f9c95; captures ~/bs-cap/pods7 a, b)
 NOT signed off (only the owner does that). What I changed, what the checks say, what still looks wrong.
+- LANDED: main 0122c14d by fast-forward (CI run 46162309534 green on that exact sha, no reruns). After it on branch
+  pods9, NOT landed: 637351d1 (level 21's first harvest wide nearer and higher: the bough is gone in SwiftShader stills
+  ~/bs-cap/pods7/l21e; not yet seen on the GPU) and this note. Land it when its CI is green.
+- GPU take c (0122c14d, ~/bs-cap/pods7/c): the pull from its start and the run to the pods have no stall over 150 ms
+  (were D1 0.8 s and G6b 4.6 s). Sent: pods_continuity/AFTER7_* + NOTES_7_lounge_E2_E3_sweep_GPU.md, glitch_sweep/H3_*
+  + NOTES_H3_lounge_grass_geometry.md.
 - LOUNGE FIRST-SHOT FREEZE, at the cause: Cinematic.warmDeck(compile, states) shows the deck as each part of the opening
   really shows it (depart: interior + Earth + ring; deck: interior alone (pull, level 6 memory); run: interior with the
   passage shown; cockpit) and calls renderer.prewarm for each (sync compile, background link), then puts every group
@@ -41,8 +47,14 @@ NOT signed off (only the owner does that). What I changed, what the checks say, 
   vs. the shot); the L14.fight1 jump stops on "How hard should fights be?" (cheat jumps should answer it); level 20's
   night scene is still not reached by a jump (L20.scene1 stands at the fire for 30 s). E3 with the other answer reads
   (Draxum's face, Bolzar, Nuvexa at his side) but is still a close cluster.
-- CI on 3b656786: levels_smoke failed at the trader after level 22 ("before trade: talk None"); a local repro on the
-  same build (L21.dec4 -> 22 -> trader, ~/bs-cap/pods7/trader) talks fine. combat bow-arms failed (known flake).
+- CI on 3b656786: levels_smoke failed at the trader after level 22 ("before trade: talk None": act() found no trader);
+  a local repro on the same build (L21.dec4 -> 22 -> trader, ~/bs-cap/pods7/trader) talks fine, and the next sha's
+  levels_smoke passed. Watch for it: it may be a new flake of the whole-game path. combat bow-arms failed (known flake).
+- NEXT (in order): the L14 Oom-Sa over-the-shoulder shot with nobody in it; cheat jumps should answer the difficulty
+  question; level 20's night scene (find its trigger, then a jump that reaches it); G03 leg snaps at walk and craft
+  start (a stage log like ~/bs-cap/pods6/armdbg for the shin at p.act('fix')); G06 still shots and the night fight's
+  motionless body; the Vault's 1.9 s and 2.6 s stalls (narrator files are frozen: warm the vault from main.ts only);
+  the Mobile preset pass over levels 14 to 21; leak probe longer runs (leak_on.log vs leak_off.log were both short).
 
 ## 2026-11-28 later: pods leftovers, sixth pass (pods agent 6: worktree ~/bs-podsw, branch pods8 = pods7 + my work, rebased on main; captures ~/bs-cap/pods6 r1, r2)
 NOT signed off (only the owner does that). What I changed, what the checks say, what still looks wrong.
