@@ -2,7 +2,8 @@
 """Each of the six arrivals plays from its first frame to control, with no page errors (game/arrival.ts).
 Zenvik's is the wake-up: it is played through, not skipped. Each friend's plays the first time they are taken to
 their own world; the test steps it on the game clock, then checks that the body is theirs to move, that it is hurt
-(slower, a limp or a held arm) and that the first-aid task is the first thing to do.
+(slower, a limp or a held arm) and that the first-aid task is the first thing to do. Zenvik heals himself: after his
+wake-up he walks with no limp, no held arm and nothing slower.
   python tools/landing_smoke.py [--quality web|mobile] [--shots DIR]"""
 import argparse, pathlib, sys, time
 from playwright.sync_api import sync_playwright
@@ -47,9 +48,15 @@ with sync_playwright() as pw:
         try: page.wait_for_function("__bs.mode === 'play'", timeout=30000)
         except Exception: fails.append(f'wake: did not reach play ({t:.0f} s played)')
         log('wake played', t, 's; mode', ev('__bs.mode'))
-        w = ev('__bs.wounds')
-        if not w or w['who'] != 'scientist': fails.append(f'wake: no wounds after the fall: {w}')
-        elif not w['effects']['limp']: fails.append(f"wake: not limping on day one: {w['effects']}")
+        # Zenvik heals himself (owner 2026-11-28): the fall is acted in the wake, and play begins with no limp, no held
+        # arm, nothing slower. A few seconds of walking to be sure nothing comes back
+        page.keyboard.down('KeyW')
+        for _ in range(4): n = ev('__bs.frames'); ev('__bs.advance(0.5)'); page.wait_for_function(f'__bs.frames > {n}', timeout=120000)
+        page.keyboard.up('KeyW')
+        z = ev("JSON.stringify({wounds: __bs.wounds, hurt: __bs.game.player.hurt, limp: __bs.game.player.model.limping, limbs: __bs.game.player.model.limbsNow || null, self: __bs.game.player.model.selfHold})")
+        log('after the wake', z)
+        import json as _j; z = _j.loads(z)
+        if z['wounds'] or z['hurt'] or z['limp'] or z['limbs'] or (z['self'] and z['self']['w'] > 0): fails.append(f'wake: Zenvik still hurt in play (he heals himself): {z}')
     for who, loc in STAGE.items():
         ev(f"__bs.goAway('{who}', '{loc}')")
         try: page.wait_for_function("__bs.mode === 'away' && !!__bs.away", timeout=60000)

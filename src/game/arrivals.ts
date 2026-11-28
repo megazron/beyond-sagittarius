@@ -81,6 +81,8 @@ const UP: K = {
 const RIBS_L: L = { armR: [-0.05, -0.75, 0.66], foreR: [-0.95, 0.15, 0.25] };
 const RIBS_R: L = mir(RIBS_L);
 const HOLD_ARM_L: L = { armL: [-0.05, -0.95, 0.3], foreL: [0.55, 0.05, 0.84], armR: [0.0, -0.7, 0.72], foreR: [-0.92, 0.1, 0.38] };
+/** Both arms hanging easy beside him (standing, nothing held). */
+const ARMS_DOWN: L = { armL: [-0.15, -0.98, 0.1], foreL: [-0.1, -0.95, 0.25], armR: [0.15, -0.98, 0.1], foreR: [0.1, -0.95, 0.25] };
 const BROW_L: L = { armL: [-0.35, 0.1, 0.93], foreL: [0.5, 0.85, -0.15] };
 
 const ROT: V3 = [0, 0, 0];
@@ -489,21 +491,28 @@ const scientist: ArrivalDef = {
     key(16.9, SITUP, { limbs: { ...RIBS_L } }),
     key(17.8, KNEEL, { limbs: { ...RIBS_L, armR: [-0.05, -0.75, 0.66], foreR: [-0.95, 0.15, 0.25], armL: [-0.12, -0.62, 0.78], foreL: [-0.02, -0.55, 0.84], legL: [-0.12, 0.02, 1], shinL: [0, -1, 0.05], legR: [0.07, -1, 0.06], shinR: [0, -0.07, -1] } }),
     key(19.0, UP, { limbs: RIBS_L, bend: 0.35 }),
-    key(22.2, UP, { limbs: RIBS_L, bend: 0.22, face: { squint: 0.4, frown: 0.4 } }),
+    // and then his own body heals him (owner 2026-11-28: "He has alien species, he can heal himself"): the hand comes off
+    // the ribs with a long breath in, the chest lifts, a roll of the right shoulder, and he stands straight. Play begins
+    // healed: no limp, no hold, nothing slower (game/injury.ts)
+    key(20.1, UP, { limbs: { ...ARMS_DOWN }, bend: 0.12, chest: [0, 0.1, 0.99], head: [0, 1, -0.05], face: { squint: 0.25, open: 0.25 }, look: [0, 0.3] }),
+    key(20.9, UP, { limbs: { ...ARMS_DOWN, armR: [0.2, -0.88, -0.42], foreR: [0.12, -0.95, -0.2] }, bend: 0.04, twist: -0.1, chest: [0.06, 0.1, 0.99], face: { squint: 0.1 }, look: [0.1, 0.1] }),
+    key(21.6, UP, { limbs: { ...ARMS_DOWN }, bend: 0, face: { squint: 0.05 }, look: [0, 0.05] }),
+    key(22.2, UP, { limbs: { ...ARMS_DOWN }, bend: 0, face: {}, look: [0, 0] }),
   ],
   shots: [{ t0: 0, t1: 99, from: [0, 1.5, -3], to: [0, 0.5, 0], fov: 50 }],
   fx: [
     { t: 0, blur: 1, double: 0.02, muffle: 1, ring: 1, black: 0.3 }, { t: 1.6, blur: 0.8, double: 0.015, muffle: 0.95, ring: 0.9 }, { t: 4, blur: 0.45, double: 0.008, muffle: 0.8, ring: 0.7 },
     { t: 7.6, blur: 0.3, double: 0.004, muffle: 0.6, ring: 0.5 }, { t: 8.2, blur: 0.35, tunnel: 0.35, red: 0.25, muffle: 0.55, ring: 0.5 }, { t: 9.4, blur: 0.15, tunnel: 0.1, muffle: 0.45, ring: 0.4 },
     { t: 13.5, blur: 0.2, muffle: 0.35, ring: 0.3 }, { t: 15.2, blur: 0.7, double: 0.012, tunnel: 0.4, muffle: 0.4, ring: 0.4 }, { t: 16.2, blur: 0.25, tunnel: 0.15, muffle: 0.25, ring: 0.2 },
-    { t: 19, blur: 0.05, muffle: 0.1, ring: 0.05 }, { t: 22.2 },
+    { t: 19, blur: 0.05, muffle: 0.1, ring: 0.05 }, { t: 20.4 }, { t: 22.2 },
   ],
-  heart: [[0, 88, 0.45], [8.2, 118, 0.5], [13.4, 128, 0.5], [17, 112, 0.4], [20.5, 0, 0]],
+  heart: [[0, 88, 0.45], [8.2, 118, 0.5], [13.4, 128, 0.5], [17, 112, 0.4], [20.3, 0, 0]],
   cues: [
     { t: 1.0, run: sound('breath', 0.45) },
     { t: 8.2, run: sound('gasp', 0.5) },
     { t: 15.25, run: sound('grunt', 0.5) },
     { t: 17.9, run: sound('breath', 0.45) },
+    { t: 19.9, run: sound('breath', 0.55, 0.9) },
   ],
 };
 

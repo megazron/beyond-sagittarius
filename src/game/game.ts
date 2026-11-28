@@ -31,7 +31,6 @@ import { FireDrill } from './drill';
 import { LeanTo } from './lean';
 import { FirstNight } from './night';
 import { Arrival } from './arrival';
-import { Injuries } from './injury';
 import { Cutscene, Beat, SceneBranch } from '../cinematic/cutscene';
 import { MomentBranch } from './moments';
 import './branch/moments';
@@ -76,7 +75,6 @@ export class Game {
     const first = !this.save.flags[`played.${id}`];
     const jobKey = `job.${id}.${this.save.level}`, job = !first && !this.save.flags[jobKey] ? this.save.level : 0;
     this.away.wounds = (this.save.wounds ??= {});
-    this.injuries?.quiet();
     this.away.enter(id, location, () => {
       this.mode = 'play';
       this.save.flags[`played.${id}`] = true;
@@ -512,25 +510,17 @@ export class Game {
     this.camShake = Math.max(this.camShake, 0.14);
   }
 
-  /** Zenvik's own wounds from the fall (game/injury.ts), healing as the day goes. */
-  injuries: Injuries | null = null;
-  /** The world's clock (day * 24 + hour) at the wounds' last healing step. */
-  private injClock = -1;
-  /** Seconds he goes on holding his healing ribs after a run or a jump. */
-  private soreT = 0;
+  // Zenvik heals himself (owner 2026-11-28: "That injured walk is very annoying, make him walk properly. He has alien
+  // species, he can heal himself"): the fall's hurt is acted in the wake-up (game/arrivals.ts, up to the breath and the
+  // shoulder roll as he straightens) and play has no wounds of his: no limp, no hand on the ribs, nothing slower. The
+  // crew's own wounds are on their stages (game/away, game/injury.ts)
   private wakeBody: Arrival | null = null;
-  private sprintSore = 0;
-  private heldLimbs: import('../characters/character').Limbs | null = null;
-  /** How much of the injury's held pose (the hand on the ribs) is on, eased; the last pose it eased from. */
-  private injW = 0;
-  private injPose: import('../characters/character').Limbs | null = null;
 
   start(save: SaveData, fresh: boolean) {
     this.save = save;
     Game.migrateEp3(save);
-    this.injuries?.quiet();
-    this.injuries = new Injuries('scientist', fresh ? undefined : save.wounds, save.level);
-    this.injClock = -1;
+    // an older save's wounds of his are healed (his own keys only: the crew's share the record)
+    if (save.wounds) for (const k of Object.keys(save.wounds)) if (k.startsWith('scientist.')) delete save.wounds[k];
     this.cues = [];
     this.lastObjKey = '';
     this.syncItems();
@@ -800,40 +790,13 @@ export class Game {
     // (after the level's card) and never breaks into a scene (GPU takes EP3B: Bolzar's cut into 16, Lyrra's into 21)
     const between = !!who && !!this.ep3?.holdsFor(s.level);
     if (who && this.sinceLevel > (between ? 2 : 15) && !this.story.busy && !this.ui.modalOpen() && !this.mystery?.holding) { this.goAway(who.id, who.location!); return; }
-    // the crash isn't forgotten by the next cutscene: the fall's wounds (game/injury.ts) heal by the hour; never slower
-    // than the old day-one pace (0.45 on day one, 0.72 on day two)
-    const inj = this.injuries, eff = inj?.effects();
-    const hurt = Math.max(s.level <= 1 ? 0.45 : s.level === 2 ? 0.72 : 1, eff?.speed ?? 1);
-    // he can run on cracked ribs: it costs him (the picture tightens, he grunts) and his breath
     // the fever (Episode Three, level 18): a slow walk, no run, and the breath goes quickly and comes back slowly
+    // (his fall's wounds are healed by his own body: no limp or hold for them, nothing slower; see wakeBody above)
     const fev = this.ep3?.feverAmount ?? 0;
-    p.hurt = eff || fev > 0 ? { speed: 1, jump: eff?.jump ?? 1, sprint: fev < 0.5 } : null;
-    p.model.setLimp(s.level <= 1 || !!eff?.limp || fev > 0.5);
-    if (inj && p.sprinting && inj.sev('ribsL') > 0.3 && (this.sprintSore -= dt) <= 0) { this.sprintSore = 2.6; audio.human('grunt', 0.35); st.stamina = Math.max(0, st.stamina - 6); }
+    p.hurt = fev > 0 ? { speed: 1, jump: 1, sprint: fev < 0.5 } : null;
+    p.model.setLimp(fev > 0.5);
     this.combat?.before(dt, time);
-    // the hand on the ribs, unless a weapon or a fight has the arms (combat sets them first, every frame)
-    // eased in and out (weight, and the bend with it): given up in one frame as a job began (and taken back as it ended),
-    // the arm swung 116 to 124 degrees in a frame between the hand on the ribs and the clip (glitch_ep2 / glitch_ep3,
-    // the upperarmR snaps 'doing pickup' and 'drink', found by logging the arm after each stage of Character.animate)
-    {
-      const cur = p.model.limbsNow;
-      if (!cur || cur === this.heldLimbs) {
-        const pose = eff?.limbs ?? null, on = !!pose && !p.busy && !p.combat;
-        if (pose) this.injPose = pose;
-        // the hand on the ribs, palm on the skin by IK (Character.setSelfHold). Badly hurt he holds them all the time; as
-        // they heal, only after it costs him (a run, a jump), for less time the better they are
-        const sw = eff?.self?.w ?? 0;
-        if (sw > 0 && (p.sprinting || !p.onGround)) this.soreT = 1.5 + 4 * sw;
-        this.soreT = Math.max(0, this.soreT - dt);
-        p.model.setSelfHold(eff?.self && (sw > 0.85 || this.soreT > 0) && !p.busy && !p.combat ? eff.self.part : null, 1);
-        this.injW += ((on ? 1 : 0) - this.injW) * (1 - Math.exp(-dt * 6));
-        if (!on && this.injW < 0.01) this.injW = 0;
-        if (on && this.injW > 0.99) this.injW = 1;
-        const P0 = this.injPose, want = this.injW > 0 && P0 ? { ...P0, bend: (P0.bend ?? 0) * this.injW, weight: this.injW } : null;
-        p.model.setLimbs(want); this.heldLimbs = want;
-      } else { this.injW = 0; p.model.setSelfHold(null); }
-    }
-    p.update(dt, this.input, true, st.stamina, (st.health < 25 ? 0.75 : 1) * hurt * (1 - 0.4 * fev));
+    p.update(dt, this.input, true, st.stamina, (st.health < 25 ? 0.75 : 1) * (1 - 0.4 * fev));
     this.combat?.after(dt, time);
     if (this.camShake > 0) {
       p.camera.position.x += (Math.random() - 0.5) * this.camShake;
@@ -861,11 +824,6 @@ export class Game {
     if (st.hunger < 15 && time - this.lastHungerWarn > 50) { this.lastHungerWarn = time; this.ui.toast(t('msg.hungry')); }
     if (p.blockedDeep && !s.flags.deepWarn) { s.flags.deepWarn = true; this.ui.toast(t('msg.deep')); setTimeout(() => (s.flags.deepWarn = false), 8000); }
     if (st.health <= 0) { this.die(); return; }
-    // healed by the world's clock (play, and the hours and days the story passes between scenes: those were never counted)
-    const clock = (s.day ?? 1) * 24 + (s.timeOfDay ?? 12), hrs = this.injClock < 0 ? 0 : clamp(clock - this.injClock, 0, 72);
-    this.injClock = clock;
-    inj?.update(dt, Math.max(hrs, 0), { resting: p.speedNow < 0.2, health: st.health, level: s.level });
-    if (inj) inj.write((s.wounds ??= {}));
 
     this.story.update(dt, time);
     if (this.mode !== 'play') return; // the story can kill the player (predator)

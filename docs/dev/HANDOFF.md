@@ -6,17 +6,23 @@ and owns scenes, dialogue, choices, cutscenes and voices; I do not edit its file
 
 Read first: `MECHANICS_NOTES.md` (why the rules are what they are), then `src/combat/index.ts` (the API).
 
-## 2026-11-28 late: glitch sweep, ninth pass (pods agent 9: worktree ~/bs-pods11, branch pods11 from main 1f666304; probes ~/bs-cap/pods9)
-NOT signed off, NOT landed, NOT yet seen on the GPU. Work in progress, committed on pods11 only (not pushed).
-- ZENVIK ALWAYS INJURED (owner, top priority): his wounds healed only by play seconds (dt/50 h), never by the days the
-  story passes, so the checkpoints show ribsL 0.70 at L1 and still 0.35 at L21 (day 80): the hand on the ribs and the
-  limp all game. Now: healed by the world clock (day*24+hour, play and skips), faster rates, and a cap per level
-  (injury.ts SCIENTIST_CAP): ribs hold gone during L3, limp by L4, head by L5 (simulated over the checkpoints' clocks).
-  The hand rests ON the ribs: Character.setSelfHold (hold IK to a point on the measured torso section, palm on the skin,
-  path from the clip's hand so the forearm does not swing through the belly, probe getter selfHold {pen, gap}); while
-  healing he holds them only after a run or a jump. Crew: ribsR (left hand), shoulderL (right hand on the shoulder),
-  armR stays a limbs pose. First probe (old blend): 4.5 cm inside at weight 0.7: changed since, re-measure (chain2).
-  In play the hold is off whenever combat is engaged (animals within 30 m), as before.
+## 2026-11-28 late: glitch sweep, ninth pass (pods agents 9 and 10: worktree ~/bs-pods11, branch pods11 pushed as-is, then pods12 rebased on main 734cc7c9; probes ~/bs-cap/pods9)
+NOT signed off. What changed, what the checks say, what still looks wrong (GPU notes: see the end of this section).
+- ZENVIK HEALS HIMSELF (owner 2026-11-28, verbatim: "That injured walk is very annoying, make him walk properly. He has
+  alien species, he can heal himself"; before that: "Why is Zenvik's character always injured and his hand penetrating
+  his body and touching his own shoulder"). His wounds healed only by play seconds, so the checkpoints had him holding his
+  ribs and limping at level 21; and the hold was two fixed limb directions (armR/foreR) that put the hand into the chest
+  or up at the shoulder on some bodies. Now: the fall is acted in the wake-up only (game/arrivals.ts: he gets up holding
+  his ribs, stiff; at 20.1 s a long breath, the hand comes off, a roll of the right shoulder, straight by 21.6 s; the
+  blur and the heartbeat end by 20.4 s). Play has NO wounds of his: game.ts no longer makes Injuries for him (no limp, no
+  held arm or hand, no slower walk, jump or run, no grunt on a run, no level-1 limp and 0.45 speed); START.scientist is
+  empty; an older save's scientist.* wound keys are dropped on load. The fever (level 18) still slows him and uses the
+  limp clip; a fight's sprain (low health, combat) still limps: both are their own mechanics, not the fall.
+  tools/landing_smoke.py now FAILS if he is hurt, limping, posed or holding after the wake (was: failed if NOT limping).
+- CREW HOLDS (their own worlds, kept): Character.setSelfHold puts the palm on the measured torso surface by the hold IK
+  with a per-frame check (selfHold.pen: deepest hand/forearm point inside the torso, .gap: palm off its place): ribsR
+  (Nuvexa, left hand), shoulderL (Draxum, right hand on the hurt left shoulder), and now armR (Lyrra's hurt arm carried,
+  its hand on the belly; was the fixed limb pose). Measured: injprobe inj3 (see below).
 - LEG SNAPS: kneelLegs now slerps each leg bone from the clip to a kneel pose built from the bone's rest pose (was the
   shortest turn from wherever the clip had it: 50-83 degree shin rolls). legprobe on build 1: none of the big snaps,
   22 degrees at the first frame of getting up, now eased (smoothstep). Re-measure: chain2 leg2.

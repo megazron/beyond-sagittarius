@@ -1647,7 +1647,7 @@ window.addEventListener('resize', () => {
   awayMarkDone(...ids: string[]) { for (const id of ids) game?.away?.done.add(id); },
   /** The arrival on someone's own world (game/arrival.ts): who, how far in, how long, and the body's wounds after. */
   get arrival() { const a = game?.away?.arrival; return a?.active ? { id: a.def.id, t: a.t, dur: a.def.dur } : null; },
-  get wounds() { const i = game?.mode === 'away' ? game?.away?.injuries : game?.injuries; return i ? { who: i.who, wounds: i.wounds.map((w) => ({ ...w })), effects: i.effects() } : null; },
+  get wounds() { const i = game?.mode === 'away' ? game?.away?.injuries : null; return i ? { who: i.who, wounds: i.wounds.map((w) => ({ ...w })), effects: i.effects() } : null; },
   awayGoNext() { const k = game?.away?.next; if (k) game!.away!.teleport(k.pos.x, k.pos.z); },
   awayTeleport(x: number, z: number, yaw = 0) { game?.away?.teleport(x, z, yaw); },
   /** Test: what the stage's collision does to a body of radius r standing at (x, z): where it is pushed to (null off a stage). */

@@ -14,7 +14,9 @@ export interface Wound { part: Part; sev: number; treated?: boolean }
 
 /** How each arrives (defaulted, owner to confirm: DECISIONS.md L1 to L8). */
 export const START: Record<CrewId, Wound[]> = {
-  scientist: [{ part: 'head', sev: 0.8 }, { part: 'ribsL', sev: 0.7 }, { part: 'ankleR', sev: 0.8 }],
+  // Zenvik heals himself (owner 2026-11-28, "He has alien species, he can heal himself"): his fall is acted in the
+  // wake-up (game/arrivals.ts) and he has no wounds in play
+  scientist: [],
   explorer: [{ part: 'legL', sev: 1 }, { part: 'head', sev: 0.3 }],
   strong: [{ part: 'shoulderL', sev: 1 }, { part: 'head', sev: 0.4 }],
   medic: [{ part: 'armR', sev: 0.8 }, { part: 'head', sev: 0.3 }],
@@ -29,19 +31,10 @@ export const FIRST_AID: Record<string, { who: CrewId; part: Part }> = {
   strap: { who: 'builder', part: 'ankleR' }, ribs: { who: 'social', part: 'ribsR' },
 };
 
-/** Healing per game hour: untreated, treated; resting doubles it. The hours are the world's clock (game.ts): the days the
- *  story passes between scenes heal too (counted only in play seconds before, his ribs were still held at level 21,
- *  day 80: owner, "why is Zenvik always injured"). */
+/** Healing per game hour: untreated, treated; resting doubles it. */
 const HEAL: Record<Part, [number, number]> = {
   head: [0.2, 0.2], eyes: [0.5, 0.5], ribsL: [0.08, 0.14], ribsR: [0.06, 0.12], shoulderL: [0.02, 0.15], armR: [0.04, 0.14],
   ankleR: [0.09, 0.16], legL: [0.0, 0.05],
-};
-/** Zenvik's own fall, by level: the most each wound can still be (a story that moves on has moved his body on with it).
- *  The hand on the ribs (held above 0.22) is gone during level 3, the limp (above 0.22) by level 4, the concussion by 5. */
-const SCIENTIST_CAP: Partial<Record<Part, number[]>> = {
-  head: [0.8, 0.8, 0.45, 0.25, 0.1, 0],
-  ribsL: [0.7, 0.7, 0.36, 0.2, 0.12, 0.06, 0],
-  ankleR: [0.8, 0.8, 0.42, 0.26, 0.14, 0.06, 0],
 };
 const smooth = (a: number, b: number, x: number) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 
@@ -53,7 +46,7 @@ const HOLD: Partial<Record<Part, Limbs>> = {
   shoulderL: { armL: [0.05, -0.95, 0.3], foreL: [-0.55, 0.05, 0.84] },
 };
 /** The hurts a hand rests on (Character.setSelfHold). */
-const SELF: Partial<Record<Part, SelfPart>> = { ribsL: 'ribsL', ribsR: 'ribsR', shoulderL: 'shoulderL', armR: 'armR' };
+const SELF: Partial<Record<Part, SelfPart>> = { ribsR: 'ribsR', shoulderL: 'shoulderL', armR: 'armR' };
 type SelfPart = 'ribsL' | 'ribsR' | 'shoulderL' | 'armR';
 
 export class Injuries {
@@ -61,19 +54,13 @@ export class Injuries {
   private t = 0;
   private pulse = 0;
   private heardHeart = 0;
-  constructor(public who: CrewId, saved?: Record<string, number>, level?: number) {
+  constructor(public who: CrewId, saved?: Record<string, number>) {
     const fresh = START[who] ?? [];
     this.wounds = fresh.map((w) => {
       const s = saved?.[`${who}.${w.part}`];
       const tr = saved?.[`${who}.${w.part}.t`];
       return { part: w.part, sev: s === undefined ? w.sev : s, treated: !!tr };
     });
-    if (level !== undefined) this.cap(level);
-  }
-  /** Zenvik's wounds no worse than his level allows (SCIENTIST_CAP): a save or a checkpoint from an older build, a jump. */
-  cap(level: number) {
-    if (this.who !== 'scientist') return;
-    for (const w of this.wounds) { const c = SCIENTIST_CAP[w.part]; if (c) w.sev = Math.min(w.sev, c[Math.min(c.length - 1, Math.max(0, level))]); }
   }
   /** For the save. */
   write(into: Record<string, number>) { for (const w of this.wounds) { into[`${this.who}.${w.part}`] = Math.round(w.sev * 1000) / 1000; if (w.treated) into[`${this.who}.${w.part}.t`] = 1; } }
@@ -106,10 +93,9 @@ export class Injuries {
   }
 
   /** Time passes: heal, and show what hurts. `hours` of game time; `resting` when standing still. */
-  update(dt: number, hours: number, o: { resting: boolean; health?: number; hearHeart?: boolean; level?: number }) {
+  update(dt: number, hours: number, o: { resting: boolean; health?: number; hearHeart?: boolean }) {
     this.t += dt;
     for (const w of this.wounds) { const [u, tr] = HEAL[w.part]; w.sev = Math.max(0, w.sev - hours * (w.treated ? tr : u) * (o.resting ? 2 : 1)); }
-    if (o.level !== undefined) this.cap(o.level);
     const H = HURT.play;
     // a concussion comes in waves: every so often the picture swims for a moment
     const head = this.sev('head'), eyes = this.sev('eyes');
