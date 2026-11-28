@@ -1,5 +1,5 @@
 {
- "note": "tools/anim_qa.py --write-budget [--ratchet]; lower these as fixes land. Target: arm and hand penetration 0, jerk under 4 cm, holdErr under 2 cm, pixels near 0. 2026-11-23 ~09:00 (life-wip after the hold, reach, elbow and clip-pose fixes, lavapipe, every 0): armPen/handPen are now the rig's elliptic torso (Character.torsoDepth) and holdErr is gated on grasp targets, so those three were reset; meshIn (the skinned torso surface) is new. Every other metric kept the lower of old and new, except where still above the old budget: stone_carry_walk jerkCm 4.9->6.7; drill jerkCm 6.1->12.0; reach_across jerkCm 5.1->8.8; hold_jump jerkCm 13.0->15.5; x_arms_across jerkCm 9.0->32.7 (hold starts while kneeling and an extreme setLimbs after other scenarios in one page). Pixels unchanged (no rebuilt bodies in public/ yet). Slack: cm x1.1 + 1.0, pixels x1.25 + 30. 2026-11-23 ~09:30: task clips (pick up, plant, eat, drink play authored Quaternius clips): lowered 50 lines; raised task_plant arm/hand (rig measure; the real surface went 4.5 to 4.1 cm), sit_eat arm/hand and argue jerk by under 1 cm (run to run).",
+ "note": "tools/anim_qa.py --write-budget [--ratchet]; lower these as fixes land. Target: arm and hand penetration 0, jerk under 4 cm, holdErr under 2 cm, pixels near 0. 2026-11-23 ~09:00 (life-wip after the hold, reach, elbow and clip-pose fixes, lavapipe, every 0): armPen/handPen are now the rig's elliptic torso (Character.torsoDepth) and holdErr is gated on grasp targets, so those three were reset; meshIn (the skinned torso surface) is new. Every other metric kept the lower of old and new, except where still above the old budget: stone_carry_walk jerkCm 4.9->6.7; drill jerkCm 6.1->12.0; reach_across jerkCm 5.1->8.8; hold_jump jerkCm 13.0->15.5; x_arms_across jerkCm 9.0->32.7 (hold starts while kneeling and an extreme setLimbs after other scenarios in one page). Pixels unchanged (no rebuilt bodies in public/ yet). Slack: cm x1.1 + 1.0, pixels x1.25 + 30. 2026-11-23 ~09:30: task clips (pick up, plant, eat, drink play authored Quaternius clips): lowered 50 lines; raised task_plant arm/hand (rig measure; the real surface went 4.5 to 4.1 cm), sit_eat arm/hand and argue jerk by under 1 cm (run to run). 2026-11-28: e2_clay jerkCm 4.9->5.5 (CI read 5.0, MegaZroN's lower left arm at frame 11, after the kneel became a slerp from each leg bone's rest pose to fix the 50 to 83 degree shin snaps; CI plus 0.5).",
  "every": 0,
  "scenarios": {
   "stand": {
@@ -757,7 +757,7 @@
    "armPenCm": 4.3,
    "handPenCm": 1.8,
    "meshInCm": 4.0,
-   "jerkCm": 4.9,
+   "jerkCm": 5.5,
    "holdErrCm": 2.3,
    "propGapCm": 1.0,
    "mouthCm": 1.0
