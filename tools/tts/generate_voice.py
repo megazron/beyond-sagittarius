@@ -465,8 +465,9 @@ def publish(lang, jobs, out_root, prune):
         parts.sort(key=lambda j: j['part'])
         if len(parts) == parts[0]['parts'] and all(Path(p['meta']).exists() for p in parts):
             index[vkey] = join_parts(parts, d / f'{vkey}.ogg')
+    own = set(load_json(HERE / 'narrator_keys.json')) if (HERE / 'narrator_keys.json').exists() else set()  # narrator_takes.py's
     for j in jobs:
-        if 'part_of' in j:
+        if 'part_of' in j or j['key'] in own:
             continue
         if Path(j['meta']).exists():
             opus(j['mp3'], d / f"{j['key']}.ogg")
