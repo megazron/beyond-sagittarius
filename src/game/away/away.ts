@@ -176,7 +176,7 @@ export class Away {
     this.ui.setStageObjective(t(`away.${this.location}.place`), this.next?.label ?? null);
     const inj = this.injuries, eff = inj?.effects();
     p.hurt = eff ? { speed: eff.speed, jump: eff.jump, sprint: eff.sprint } : null;
-    if (eff) { p.model.setLimp(eff.limp); p.model.setLimbs(this.busy ? null : eff.limbs); }
+    if (eff) { p.model.setLimp(eff.limp); p.model.setLimbs(this.busy ? null : eff.limbs); p.model.setSelfHold(eff.self && eff.self.w > 0.5 && !this.busy ? eff.self.part : null, 1); }
     this.air(dt, p);
     if (this.approach) this.walkUp(dt, p);
     p.update(dt, this.input, canMove && (!this.busy || !!this.approach), this.stamina, this.pace);

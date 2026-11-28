@@ -156,6 +156,8 @@ export class Episode3 extends Episode2 {
     // what Episode Two left in the world (after a reload the Episode Two controller no longer builds it)
     if (!this.restored3) { this.restored3 = true; this.buildShelter(); if (this.f('e2.cairnDone')) this.buildCairn(true); }
     this.restoreHouse();
+    // a level begun inside the house (a Continue or a cheat jump: level 16 ends with him in it) starts outside its door
+    if (!this.outChecked && !this.busy) { this.outChecked = true; if (s.level >= 17 && this.houseG) this.outOfHouse(); }
     this.restoreField();
     this.updateFolk(dt);
     this.updateBand(dt);
@@ -560,6 +562,18 @@ export class Episode3 extends Episode2 {
   private wallCount() { let n = 0; for (const a of this.world.forest.obstacles.values()) for (const o of a) if (o.tag === 'e3.house') n++; return n; }
   private meshCount(o: THREE.Object3D) { let n = 0; o.traverse((c) => { if ((c as THREE.Mesh).isMesh && c.visible) n++; }); return n; }
   private houseG: THREE.Group | null = null;
+  private outChecked = false;
+  /** Out through the doorway, facing out, the camera behind him: begun inside the walls the follow camera stood against
+   *  the wattle behind him for the seconds before level 17's first scene (mobile pass, pods agent 8). Under the Continue's
+   *  black: nothing is seen to move. */
+  private outOfHouse() {
+    const H = this.house(), p = this.player.pos, d = p.clone().sub(H.at).setY(0);
+    if (Math.abs(d.dot(H.a)) > 1.9 || Math.abs(d.dot(H.b)) > 1.6) return;
+    const side = this.doorSide() || 'b+', n = (side[0] === 'a' ? H.a : H.b).clone().multiplyScalar(side[1] === '+' ? 1 : -1).setY(0).normalize();
+    const out = H.at.clone().addScaledVector(n, (side[0] === 'a' ? 1.6 : 1.3) + 1.3);
+    this.settle(out, out.clone().addScaledVector(n, 4), false);
+    this.player.snapCamera();
+  }
   private frameG: THREE.Group | null = null;
   private thatchRows: THREE.Object3D[] = [];
   private houseKey = '';
@@ -1305,9 +1319,10 @@ export class Episode3 extends Episode2 {
       const off = (i - (n - 1) / 2) * 0.55, p = at.clone().addScaledVector(H.b, off);
       const fur = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.03, len), soil);
       fur.position.set(p.x, this.h(p.x, p.z) + 0.01, p.z); fur.rotation.y = Math.atan2(H.a.x, H.a.z); g.add(fur);
-      const rd = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, len, 6, 1), ridge);
-      const rp = p.clone().addScaledVector(H.b, 0.27); rd.position.set(rp.x, this.h(rp.x, rp.z) + 0.03, rp.z); rd.rotation.set(Math.PI / 2, 0, 0); rd.rotation.y = 0;
-      rd.quaternion.setFromUnitVectors(UP, H.a); g.add(rd);
+      // the ridge of turned earth beside each furrow: a low flat hump (a round 20 cm cylinder lay across the close harvest
+      // shots of level 21 like a log, GPU takes pods8 a to c)
+      const rd = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, len, 8, 1).rotateX(Math.PI / 2).scale(1.3, 0.3, 1), ridge);
+      const rp = p.clone().addScaledVector(H.b, 0.27); rd.position.set(rp.x, this.h(rp.x, rp.z) + 0.005, rp.z); rd.rotation.y = Math.atan2(H.a.x, H.a.z); g.add(rd);
       if (st >= 2) this.fieldRows.push(fur);
     }
     // a peg and a cord along the first row (he sowed to a line)

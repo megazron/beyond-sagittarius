@@ -55,7 +55,18 @@ export class CombatFx {
   private emberT = 0;
   private bedT = { value: 0 }; private beds: THREE.Mesh[] = [];
   showNumbers = false;
+  /**
+   * The fight's fire light: a fixed pool of point lights, shown for the whole of an encounter (fightLights) and lent to
+   * the burning fires each frame. A fire's own light, made as the sim lit it and dropped as it went out, changed the
+   * world's light count (three's program key, "1,1,3" to "1,1,7") and every material in view was built again: 7.9 s at
+   * the night fight's start (GPU take pods8 a), and again mid-fight as fires were lit and went out.
+   */
+  private pool: THREE.PointLight[] = [];
+  private poolG = new THREE.Group();
+  static readonly POOL = 4;
 
+  /** The fire-light pool shown (an encounter is on: Combat.begin, before its warm-up) or hidden (dark: intensity 0). */
+  fightLights(on: boolean) { this.poolG.visible = on && this.pool.length > 0; if (!on) for (const l of this.pool) l.intensity = 0; }
   constructor(private height: (x: number, z: number) => number, private lights: boolean) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
@@ -70,6 +81,8 @@ export class CombatFx {
           gl_PointSize = min(aSize * uScale / d, 0.18 * uScale); vCol.a *= smoothstep(0.7, 2.8, d); }`,
       fragmentShader: `varying vec4 vCol; void main() { float d = length(gl_PointCoord - 0.5) * 2.0; float a = smoothstep(1.0, 0.2, d) * vCol.a; if (a < 0.01) discard; gl_FragColor = vec4(vCol.rgb, a); }`,
     });
+    if (lights) for (let i = 0; i < CombatFx.POOL; i++) { const l = new THREE.PointLight(0xff9a45, 0, 22, 0.9); this.pool.push(l); this.poolG.add(l); }
+    this.poolG.visible = false; this.group.add(this.poolG);
     this.points = new THREE.Points(g, m);
     this.points.frustumCulled = false; this.points.renderOrder = 4;
     this.group.add(this.points);
@@ -196,7 +209,8 @@ export class CombatFx {
     // (the camp fire's light, against the sun's 4.6 at noon: at 70 with a fall-off of 1.7 (and the story's own camp-fire
     // light, 16, on top) a white coat a metre from the fire took about ten times full daylight and burned out to flat
     // orange-white (v16, v25, v26). Now 7 at a metre (with the eye adapted, about daylight), falling off gently: 2.6 at 3 m, 1.4 at 6 m; at 5 the take was too dark round him)
-    const fire = makeFire({ size: big ? 1 : 0.6, tongues: big ? 8 : 4, embers: big ? 40 : 12, seed: id + 1, light: this.lights ? [0xff9a45, big ? 22 : 9, big ? 0.9 : 1.7] : null });
+    // (no light of its own: the fight's fires are lit by the fixed pool, fightLights)
+    const fire = makeFire({ size: big ? 1 : 0.6, tongues: big ? 8 : 4, embers: big ? 40 : 12, seed: id + 1, light: null });
     const g = fire.group;
     if (big) { const logs = new THREE.MeshStandardMaterial({ color: 0x2b211b, roughness: 1 }); for (let i = 0; i < 4; i++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 1, 5), logs); l.rotation.set(Math.PI / 2, i * 0.8, 0.35); l.position.y = 0.12; g.add(l); } }
     return { o: g, id, light: fire.light, fire };
@@ -350,6 +364,18 @@ export class CombatFx {
       }
     }
     for (let i = this.flames.length - 1; i >= 0; i--) if (!sim.fires.some((f) => f.id === this.flames[i].id)) { this.group.remove(this.flames[i].o); this.flames.splice(i, 1); }
+    // the pool's lights to the burning fires, the big ones first (their flicker: world/flame.ts)
+    if (this.pool.length) {
+      const lit = sim.fires.filter((f) => !f.torch && f.fuel > 0).sort((a, b) => Number(a.burnsOut) - Number(b.burnsOut));
+      const tt = performance.now() / 1000;
+      this.pool.forEach((l, i) => {
+        const f = lit[i]; if (!f) { l.intensity = 0; return; }
+        const k = Math.max(0, f.fuel / f.max), big = !f.burnsOut, size = big ? 1 : 0.6, t = tt + f.id * 1.7;
+        const fl = 0.82 + 0.08 * Math.sin(t * 11.3) + 0.06 * Math.sin(t * 23.7 + 1.3) + 0.05 * Math.sin(t * 4.1 + 0.4) + 0.04 * Math.sin(t * 37.1);
+        l.distance = big ? 22 : 9; l.decay = big ? 0.9 : 1.7; l.intensity = (big ? 16 : 7) * Math.sqrt(k) * fl;
+        l.position.set(f.x + Math.sin(t * 5.3) * 0.04 * size, this.height(f.x, f.z) + 0.9 * size * (0.6 + 0.4 * k) + Math.sin(t * 7.9) * 0.05 * size, f.z + Math.cos(t * 4.7) * 0.04 * size);
+      });
+    }
     if (this.emberT <= 0) this.emberT = 0.18;
     // spore clouds keep breathing while they hang
     for (const c of sim.clouds) if (Math.random() < dt * 5) this.puff('spore', c.x + (Math.random() - 0.5) * c.r, this.height(c.x, c.z) + 0.6, c.z + (Math.random() - 0.5) * c.r, 0, 0, 0.15);

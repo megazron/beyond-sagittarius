@@ -12,6 +12,8 @@
 # PLAN.json: {"port": 9334, "size": [1280, 720], "steps": [
 #   {"eval": "js"}, {"wait": "js condition", "secs": 60}, {"sleep": 2},
 #   {"rec": "name", "secs": 20, "eval": "js at the start", "keys": [["KeyW", 0, 6]], "until": "js condition"}]}
+#   touch: top-level "touch": true (a phone: touch points, mobile viewport); in a rec "touch": [{"t": 2, "x": 120,
+#   "y": 300, "dx": 0, "dy": -60, "dur": 1.5, "id": 0}] (real touch events); a step {"tap": {...}} or {"cdp": method, "params": {}}
 # keys: [code, start second, length]. A recording also stops early when `until` turns true.
 import base64, json, os, queue, socket, struct, subprocess, sys, threading, time, urllib.request, glob
 
@@ -214,7 +216,11 @@ def on_event(r):
 w.on_event = on_event
 w.call('Page.enable'); w.call('Runtime.enable')
 W, H = PLAN.get('size', [1280, 720])
-w.call('Emulation.setDeviceMetricsOverride', width=W, height=H, deviceScaleFactor=1, mobile=False)
+# "touch": true: a phone's screen (touch points, mobile viewport); gestures are real touch events (Input.dispatchTouchEvent)
+TOUCH = bool(PLAN.get('touch'))
+w.call('Emulation.setDeviceMetricsOverride', width=W, height=H, deviceScaleFactor=1, mobile=TOUCH)
+if TOUCH:
+    w.call('Emulation.setTouchEmulationEnabled', enabled=True, maxTouchPoints=5)
 
 
 def ev(x, aw=False):
@@ -239,6 +245,18 @@ def wait(x, sec):
 
 KEYS = {'KeyW': ('w', 87), 'KeyA': ('a', 65), 'KeyS': ('s', 83), 'KeyD': ('d', 68), 'KeyE': ('e', 69), 'Space': (' ', 32),
         'ShiftLeft': ('Shift', 16), 'Escape': ('Escape', 27), 'Enter': ('Enter', 13), 'KeyF': ('f', 70), 'KeyQ': ('q', 81)}
+
+
+def gesture(g):
+    """A finger: down at (x, y), moved by (dx, dy) over `dur` seconds, lifted. Coordinates in CSS pixels; id for two at once."""
+    x, y, dx, dy, dur, i = g['x'], g['y'], g.get('dx', 0), g.get('dy', 0), g.get('dur', 0.12), g.get('id', 0)
+    pt = lambda k: [{'x': x + dx * k, 'y': y + dy * k, 'id': i, 'radiusX': 6, 'radiusY': 6, 'force': 1}]
+    w.call('Input.dispatchTouchEvent', type='touchStart', touchPoints=pt(0))
+    n = max(1, int(dur / 0.033))
+    for j in range(1, n + 1):
+        time.sleep(dur / n)
+        w.call('Input.dispatchTouchEvent', type='touchMove', touchPoints=pt(j / n))
+    w.call('Input.dispatchTouchEvent', type='touchEnd', touchPoints=[])
 
 
 def key(code, down):
@@ -283,6 +301,10 @@ for st in PLAN['steps']:
             el = time.time() - t0
             while pend and pend[0][0] <= el:
                 _, kind, c = pend.pop(0); key(c, kind == 'down')
+            for g in st.get('touch', []):
+                if not g.get('done') and el >= g['t']:
+                    g['done'] = True
+                    threading.Thread(target=gesture, args=(g,), daemon=True).start()
             for e in st.get('at', []):
                 if not e.get('done') and el >= e['t']:
                     e['done'] = True
@@ -320,6 +342,10 @@ for st in PLAN['steps']:
                 with open(os.path.join(OUT, 'evals.txt'), 'a') as fh: fh.write(res + '\n')
         except RuntimeError as x:
             print('eval error', x, flush=True)
+    elif 'cdp' in st:
+        print('cdp', st['cdp'], str(w.call(st['cdp'], **st.get('params', {})))[:200], flush=True)
+    elif 'tap' in st:
+        gesture(st['tap'])
     elif 'wait' in st:
         wait(st['wait'], st.get('secs', 60))
     elif 'sleep' in st:

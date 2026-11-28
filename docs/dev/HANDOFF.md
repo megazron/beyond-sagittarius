@@ -6,6 +6,31 @@ and owns scenes, dialogue, choices, cutscenes and voices; I do not edit its file
 
 Read first: `MECHANICS_NOTES.md` (why the rules are what they are), then `src/combat/index.ts` (the API).
 
+## 2026-11-28 late: glitch sweep, ninth pass (pods agent 9: worktree ~/bs-pods11, branch pods11 from main 1f666304; probes ~/bs-cap/pods9)
+NOT signed off, NOT landed, NOT yet seen on the GPU. Work in progress, committed on pods11 only (not pushed).
+- ZENVIK ALWAYS INJURED (owner, top priority): his wounds healed only by play seconds (dt/50 h), never by the days the
+  story passes, so the checkpoints show ribsL 0.70 at L1 and still 0.35 at L21 (day 80): the hand on the ribs and the
+  limp all game. Now: healed by the world clock (day*24+hour, play and skips), faster rates, and a cap per level
+  (injury.ts SCIENTIST_CAP): ribs hold gone during L3, limp by L4, head by L5 (simulated over the checkpoints' clocks).
+  The hand rests ON the ribs: Character.setSelfHold (hold IK to a point on the measured torso section, palm on the skin,
+  path from the clip's hand so the forearm does not swing through the belly, probe getter selfHold {pen, gap}); while
+  healing he holds them only after a run or a jump. Crew: ribsR (left hand), shoulderL (right hand on the shoulder),
+  armR stays a limbs pose. First probe (old blend): 4.5 cm inside at weight 0.7: changed since, re-measure (chain2).
+  In play the hold is off whenever combat is engaged (animals within 30 m), as before.
+- LEG SNAPS: kneelLegs now slerps each leg bone from the clip to a kneel pose built from the bone's rest pose (was the
+  shortest turn from wherever the clip had it: 50-83 degree shin rolls). legprobe on build 1: none of the big snaps,
+  22 degrees at the first frame of getting up, now eased (smoothstep). Re-measure: chain2 leg2.
+- NIGHT FIGHT: progprobe (SwiftShader) shows the recompiles are numPointLights (key index 37) changes. The fight's fire
+  lights are now a fixed pool of 4 in CombatFx, shown for the whole encounter before the warm-up; Combat.warmFight
+  compiles that light set in the background when the night scene starts (episode2 night). Not measured on the GPU.
+- FILM END: the world is warmed with the cast in it 16 beats before the hit (Montage.warmWorld), nothing drawn between
+  the film's end and the wake, the wake held on its first card while its world compiles; the wake's sky pans slowly.
+- Also: Oom-Sa's L14 line from in front of her (fire behind the lens); L21 field ridges flattened (the "log"); L17 begun
+  inside the house starts outside the door; E3 other answer at 72 mm; respawn under full black (G07 L10 8.7 m);
+  cheat points L6.memory, L8.fish, L8.hunt; tools/gpu_capture.py real touch ("touch": true, rec "touch" gestures).
+- NEXT: read ~/bs-cap/pods9/{inj2f,inj2,prog2,leg2}.log (chain2), GPU takes plan_b0.json (before, dist-p10a) and
+  plan_b1.json (after) with run.sh, then plan_m.json (mobile touch), CI, land. Full playthrough kit: ~/bs-cap/pods9/play.
+
 ## 2026-11-28 the Ledger's questions (mystery agent: worktree ~/bs-myst2, branch myst2 from main 397f9c95)
 Owner: the game had "no mysteries or something that will excite the user to play it continuously"; plan answered "All
 yes". NOT signed off (only the owner does that). The text of every entry, beat and line is sealed; this section names

@@ -978,7 +978,7 @@ export class Cinematic {
       update: (k, local) => {
         // (aft of him, not fore: from 0.7 fore Lyrra's and Nuvexa's heads were between the lens and his face, r2; and further aft
         // and tighter on the two of them, turned a little to Bolzar: from 0.3 at 35 mm Lyrra's hair filled the frame's left edge, r4)
-        lens(60); const h = head(drx, -0.3); this.camera.position.copy(h).add(V(0.6, -0.2, 1.9)); /* (not further aft: from 1.2 the lens was behind the aft wall and the whole shot black on the GPU, a) */ this.lookTarget.copy(head(drx, 0.02)).lerp(head(bol, 0.02), 0.45); this.shake = 0.02;
+        const other = this.answered('e1.reach') && !this.chose('e1.reach', 'nuvexa'); /* (the other answer: tighter on Draxum, Bolzar's head at the edge: at 60 mm Skyvra's crest and Nuvexa's hair made three heads in a knot, pods8 GPU a) */ lens(other ? 72 : 60); const h = head(drx, -0.3); this.camera.position.copy(h).add(V(0.6, -0.2, 1.9)); /* (not further aft: from 1.2 the lens was behind the aft wall and the whole shot black on the GPU, a) */ this.lookTarget.copy(head(drx, 0.02)).lerp(head(bol, 0.02), other ? 0.3 : 0.45); this.shake = 0.02;
         drx.setLimbs(mixLimbs(STANDING, { ...STANDING, legL: [0.45, -1, 0.1], shinL: [0.2, -1, 0], legR: [-0.4, -1, -0.15], shinR: [-0.2, -1, 0], armL: [1, -0.1, 0.35], foreL: [0.9, 0.2, 0.5] }, smoothstep(0, 0.8, local)));
         drx.setFace({ frown: 0.7, open: 0.2 }); drx.setLookTarget(head(bol));
         // with the other answer Nuvexa, who slid into his side (the thud), comes off him the way she came and out of the frame's
