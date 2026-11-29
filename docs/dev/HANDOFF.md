@@ -37,8 +37,10 @@ NOT signed off. Batch 1 = commit "Glitch sweep, tenth pass" on pods13 (CI run 46
   Lyrra, first 3 to 4 frames: the hips sink slower). Ease-out on both (local anim_qa aqa1): worse first-frame jerks.
   kneel4 (all seven bodies, full sequence, fresh page each): legs 0.5 mix + raw drop: e2_vine jerk 5.3 > 5.2; legs eased
   + drop half way: e2_coil handPen 6.4 > 6.3 (e2_clay 4.4); legs 0.5 + drop eased: both. kneel5 (drop 0.3, 0.2, legs 0.75 +
-  drop 0.4) no better: the variants differ by the measures' own run-to-run noise (0.1 cm). Chosen: legs eased (the snap
-  fix whole), hips by (kneel + kw) / 2. If CI's anim_qa misses by 0.1, the other candidate is legs half eased + raw drop.
+  drop 0.4) no better: the variants differ by the measures' own run-to-run noise (0.1 cm). Half way (kneel + kw) / 2 on
+  CI (run 46234767946): only e2_coil handPen 6.4 > 6.3 (Draxum f3), as the probe said. Now: the drop's weight is the raw
+  kneel early and the legs' eased weight from half way (blend 0.3 to 0.7): early frames as main had (e2_coil passed
+  there), frame 11 matched to the legs (e2_clay). On CI as pods13c.
 - NIGHT FIGHT LIGHT COUNT: Combat.warmFight leaves the fire-light pool shown (dark) from the night's warm-up to the
   fight's end (hidden again after the compile, the scene drew 5 lights and the fight 9). GPU c1 (batch 1): the fight's
   start then built 3 programs (was 30), BUT the warm-up a tick into the scene built 34 programs IN VIEW: 7.7 s frozen.

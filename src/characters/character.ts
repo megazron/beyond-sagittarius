@@ -1506,12 +1506,13 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     const base = root.getWorldPosition(V1).y;
     const knee = Math.min(bs.get('lowerlegL')!.getWorldPosition(V2).y, bs.get('lowerlegR')!.getWorldPosition(V3).y);
     // the knee joint sits about 6 cm above the ground it rests on
-    // by a weight half way between the raw kneel and the legs' eased one: by the raw kneel the hips sank ahead of the legs
-    // and then slowed differently, and the arms held in body space jerked (anim_qa e2_clay, MegaZroN's lower left arm 5.0
-    // cm at frame 11 in the full sequence); by the eased one they sank so slowly at first that reaches for low holds put
-    // the fingers into the body in the first frames (e2_bark, e2_coil). Half way: e2_clay 4.4 (probes ~/bs-cap/pods13
-    // kneel4, kneel5)
-    const drop = Math.max(0, knee - base - 0.06) * (kneel + kw) * 0.5;
+    // by the raw kneel at first and the legs' eased weight from half way down, blended smoothly between: by the raw kneel
+    // throughout the hips sank ahead of the legs and then slowed differently, and the arms held in body space jerked
+    // (anim_qa e2_clay, MegaZroN's lower left arm 5.0 cm at frame 11); by the eased weight throughout they sank so slowly
+    // at first that reaches for low holds put the fingers into the body in the first frames (e2_bark, e2_coil, frame 3;
+    // half way between was still 0.1 cm over there: CI run 46234767946, probes ~/bs-cap/pods13 kneel4, kneel5)
+    const dw = kneel + (kw - kneel) * smooth01((kneel - 0.3) / 0.4);
+    const drop = Math.max(0, knee - base - 0.06) * dw;
     hipsB.position.y -= drop / fig.scale.y;
     fig.updateWorldMatrix(true, true);
   }
