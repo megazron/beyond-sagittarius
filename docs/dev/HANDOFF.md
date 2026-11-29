@@ -179,6 +179,32 @@ like a door. If you move the camera angle you can see/pass through buildings: ve
   before2: c3 square and c6 only; before4 queued) and after (after3 on an earlier build: the camera inside his head when
   backed to walls, now fixed by hiding the body at the lens; after4 queued on dist after build5). Plan and runner:
   ~/bs-cap/cityfix/mkplan.py, run.sh, wait_then.sh. Clips go to Downloads/BS_Game_v1.1/city_fix/ with honest notes.
+- 2026-11-29 afternoon (second city agent): (1) HANDS: a contact move with `palm` set (TaskStep.palm, fingers, radius)
+  is no longer a task's reach: away.ts startStep lays the right hand on the thing with the rig's hold (setHold, grasp:
+  the hand turned so the palm faces the thing, the fingers along it; a flat hand gets setGrip 'open', a glass or the
+  ring's tube is held round its radius), Player.faceTo turns him, letGo gives the hand back. The reach had brought the
+  WRIST within 2 cm of its goal and left the hand turned as the arm had it (palm 5 to 11 cm off). Handlog's palm is now
+  the palm's skin (bone line + 0.16 of the palm's length along the hand's -y); city_layout allows 2 cm (was 12).
+  Glass: held round its side, palm in; ring: by the top of its hoop; locker screen and tram door: palm flat on them.
+  (2) CARS: they also look along their own path 1 to 15 m ahead (LOOP.at) and stop with the nose 3.4 m of path short
+  of where it comes within 1.9 m of you (2.5 m round the circles); before, only straight ahead of their heading, so
+  round a turning circle they came on. (3) ROOMS: each walk-in shop has its own wall colour, floor (planks, concrete,
+  tiles) and a dado band with a rail (phones: one shared look); every room material's indirect light (hemisphere, sky
+  map) is turned to a warm lamp white at the same brightness (warmRoom), which is what made them lilac. (4) hi/ur
+  `g.f.city.done.paratha` still said the old word: fixed before the voice2 re-render (its ~f takes read g.f.).
+  (5) THE SQUARE'S ROUTE: the GPS router's road crossing needs a clear strip across the street; in the square none
+  exists (tram, fountain, benches, bollards), so from the tram to the ring it sent the walker north into the turning
+  circle among the cars (GPU take after4). squareRoute: a 0.4 m grid search over the square, pulled straight; into or
+  out of it along your own pavement to its edge. (6) WARM-UP: after the city's black arrival warm-up, its hidden
+  materials too (renderer.prewarm(..., all)), their programs made while still black and linked in the background (the
+  glitch agent's New Game froze 5.4 s and 4.4 s walking the jobs and 7.2 s as the take-off began; NOT measured on the
+  GPU since). (7) perf_gate's bazaar spot looks south at fixed people (6, 26): looking north from z 46 it saw only the
+  two seeded walkers, which the layout's random draws moved (mobile: 1 body, under the floor).
+  Measured (city_layout, SwiftShader, test6): palm's skin to the touch at contact 0.1 to 2.4 mm on paratha, pack (3),
+  locker screen, chai, tram; ring 1.6 cm; the parcel in its cell 2.7 cm (touch moved 3 cm nearer since); the phone 11 cm
+  only because the test started it right after a 20 m teleport with the last hold still easing off (it now waits 1.5 s
+  as the walk would; best 4 mm). A walked probe (~/bs-cap/cityfix/jobwalk.py: the GPS walker and E) did paratha and pack
+  and set off for the phone shop (SwiftShader is too slow to walk them all in 7 minutes).
 - SEEN ON THE GPU (after3) and not yet fixed: the shop rooms read flat and lilac under the street's violet sky light
   (warm emissive and textures added since, not yet seen); a car rounding the turning circle passes very close to a
   player walking in the road; the hand stops a few cm above the thing at counters (the reach's end).
