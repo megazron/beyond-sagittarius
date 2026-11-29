@@ -2442,7 +2442,9 @@ export class Episode3 extends Episode2 {
       const arms = sheaf(); arms.visible = false; this.group.add(arms);
       const stone = this.mesh(new THREE.CylinderGeometry(0.34, 0.38, 0.12, 9), std(0x6e6862, { roughness: 0.9, flatShading: true }), thresh.clone().addScaledVector(f, 0.55).add(v3(0, 0.06, 0)));
       const grains: THREE.Mesh[] = [];
-      const grainPot = this.mesh(new THREE.CylinderGeometry(0.11, 0.08, 0.2, 14, 1, true), std(0x8a5a3a, { roughness: 0.85, side: THREE.DoubleSide }), thresh.clone().addScaledVector(r, 0.6).addScaledVector(f, 0.2).add(v3(0, 0.1, 0)));
+      // (on its own ground: set from the stone's height, on a slope it sank and the grain fell onto bare earth, GPU take pods14 d1)
+      const potAt = thresh.clone().addScaledVector(r, 0.6).addScaledVector(f, 0.2); potAt.y = this.h(potAt.x, potAt.z) + 0.1;
+      const grainPot = this.mesh(new THREE.CylinderGeometry(0.11, 0.08, 0.2, 14, 1, true), std(0x8a5a3a, { roughness: 0.85, side: THREE.DoubleSide }), potAt);
       const fill = this.mesh(new THREE.CircleGeometry(0.1, 14), std(0xc8a860, { roughness: 0.95 }), grainPot.position.clone().add(v3(0, -0.08, 0))); fill.rotation.x = -Math.PI / 2;
       // the wide: the first of these places with nothing near the lens or across the first metres of the view (a dark
       // trunk or the house's edge stood at the right of the old one, GPU takes pods9 b1 and pods13 c1)
@@ -2494,7 +2496,7 @@ export class Episode3 extends Episode2 {
           });
         } },
         // insert: the clean grain poured into a pot, the level coming up
-        { hold: 2.6, shot: () => ({ from: grainPot.position.clone().addScaledVector(r, -0.3).add(v3(0, 0.62, 0)), to: grainPot.position.clone().add(v3(0, 0.03, 0)), fov: 34, push: 0.006, aperture: 0.004, lightAt: grainPot.position.clone().add(v3(0, 0.2, 0)) }), run: () => {
+        { hold: 2.6, shot: () => ({ from: grainPot.position.clone().addScaledVector(r, 0.4).addScaledVector(f, 0.25).add(v3(0, 0.55, 0)), /* (from the far side of the pot: from his side the lens was 0.3 m from him and his coat filled half the frame, GPU takes pods13 c1, pods14 d1) */ to: grainPot.position.clone().add(v3(0, 0.03, 0)), fov: 34, push: 0.006, aperture: 0.004, lightAt: grainPot.position.clone().add(v3(0, 0.2, 0)) }), run: () => {
           const top = grainPot.position.clone().add(v3(0, 0.22, 0));
           grains.forEach((g0) => { g0.visible = true; });
           S.anim(2.6, (k) => { fill.position.y = grainPot.position.y - 0.08 + Math.min(1, k / 2.4) * 0.13; grains.forEach((g0, i) => { const w = ((k * 1.2 + i / 26) % 1); g0.position.copy(top).add(v3(Math.sin(i) * 0.015, -w * (0.22 - (fill.position.y - grainPot.position.y + 0.08)), Math.cos(i) * 0.015)); }); });
