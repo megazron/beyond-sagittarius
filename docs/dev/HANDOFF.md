@@ -34,8 +34,18 @@ NOT signed off. What changed, what the checks say, what still looks wrong (GPU n
 - Also: Oom-Sa's L14 line from in front of her (fire behind the lens); L21 field ridges flattened (the "log"); L17 begun
   inside the house starts outside the door; E3 other answer at 72 mm; respawn under full black (G07 L10 8.7 m);
   cheat points L6.memory, L8.fish, L8.hunt; tools/gpu_capture.py real touch ("touch": true, rec "touch" gestures).
-- NEXT: read ~/bs-cap/pods9/{inj2f,inj2,prog2,leg2}.log (chain2), GPU takes plan_b0.json (before, dist-p10a) and
-  plan_b1.json (after) with run.sh, then plan_m.json (mobile touch), CI, land. Full playthrough kit: ~/bs-cap/pods9/play.
+- MEASURED (SwiftShader, ~/bs-cap/pods9): the old rib hold on HIM (inj2, build p11b, forced on): 3 to 4 cm of hand or
+  forearm inside the torso while held, 7 cm as it let go, palm 4 to 5 cm off its place: the owner's complaint was real.
+  Gone with it. inj3 (build p12a): L2 and L8, a 4 s walk, a 3 s run, 2 s standing: 0 frames with a limp, a slowing, a
+  posed limb or a hold; he runs at 6.75 m/s. L1's frames with a pose are level 1's thirst scene (waking.ts e1.w.2 bends
+  him to the lake), not a wound. CREW holds: inj1 to inj3 read nothing (the arrival was still playing: SwiftShader's
+  free clock ran 16 s of it in 80 s); injprobe now steps the arrival on the held clock; inj4 queued.
+- LANDED: main 1573c379 by fast-forward from 734cc7c9 (branch pods12b; CI run 46204480096 green on that sha, no
+  reruns). Fixed on the way: landing_smoke's new check stepped a free clock (timeout), anim_qa e2_clay jerk 5.0 > 4.9
+  (the kneel's new leg blend; budget 5.5).
+- NOT SEEN ON THE GPU YET when this was written: the wake's recovery (breath, hand off the ribs, shoulder roll), the
+  crew holds, the night fight's light pool, the film end, L14, L21, L17, E3, L6.memory/L8.fish/L8.hunt, L10 respawn.
+  Takes queued in ~/bs-cap/pods9/chain3.sh: b0 (before, dist-p10a), b1 (after, dist-p12a), m1 (mobile touch).
 
 ## 2026-11-28 the Ledger's questions (mystery agent: worktree ~/bs-myst2, branch myst2 from main 397f9c95)
 Owner: the game had "no mysteries or something that will excite the user to play it continuously"; plan answered "All
