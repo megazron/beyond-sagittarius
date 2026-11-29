@@ -1,3 +1,4 @@
+import { DRILL, drillPasses, handDrill } from '../characters/work';
 import * as THREE from 'three';
 import { audio } from '../core/audio';
 import { t } from '../i18n';
@@ -47,9 +48,9 @@ export class FireDrill {
     const d = new THREE.Vector3(p.x - camp.x, 0, p.z - camp.z);
     if (d.lengthSq() < 0.01) d.set(0, 0, 1);
     d.setLength(0.95);
-    // the board 30 cm in front of his knees: kneeling back on his heels his hands reach 20 to 45 cm over it there
-    // (studio probe); at 55 cm, as before, they stopped short and the drill was never in his hands (owner, L4 clip)
-    const kneel = camp.clone().add(d.clone().setLength(1.25)); kneel.y = this.world.terrain.height(kneel.x, kneel.z);
+    // the board DRILL.out in front of his knees, his back bent over it: at 30 cm (the hands 20 to 45 cm over it) he
+    // rubbed the spindle in his lap; at 55 cm, as before that, they stopped short (owner, L4 clip)
+    const kneel = camp.clone().add(d.clone().setLength(0.95 + DRILL.out)); kneel.y = this.world.terrain.height(kneel.x, kneel.z);
     const at = camp.clone().add(d); at.y = this.world.terrain.height(at.x, at.z) + 0.02;
     // facing the pit (Player.facing points away from where he looks)
     return { kneel, at, facing: Math.atan2(d.x, d.z) };
@@ -72,10 +73,11 @@ export class FireDrill {
    */
   private drillShot(b: { kneel: THREE.Vector3; at: THREE.Vector3 }, dist = 0.85, side = 1): Shot {
     const f = this.dir(b), r = new THREE.Vector3(f.z, 0, -f.x).multiplyScalar(side);
-    // far enough out that the board, the spindle, both palms and his face all fit (at 1 m it framed his coat)
-    const to = b.at.clone().addScaledVector(f, -0.2).add(new THREE.Vector3(0, 0.42, 0));
-    // GPU ep1B: from his side (r 1.5, f 0.35) his arm and coat hid both palms; now beyond the board, to one side, facing him
-    return { from: b.at.clone().addScaledVector(r, dist * 0.8).addScaledVector(f, 0.8 * dist).add(new THREE.Vector3(0, 0.3 + dist * 0.1, 0)), to: b.at.clone().addScaledVector(f, -0.1).add(new THREE.Vector3(0, 0.28, 0)), push: 0.02 }; // low: from 0.7 m up his bowed head hid his hands
+    // beyond the board, to one side, facing him, from over his shoulders' height looking down along his arms to the
+    // notch: his face, both arms, the spindle and the board in one frame. (From 0.3 m up, level with the hands, the
+    // frame was his hands at his lap: the owner's complaint; from his side, GPU ep1B, his arm and coat hid the palms.)
+    const from = b.at.clone().addScaledVector(r, dist * 0.85).addScaledVector(f, 0.95 * dist).add(new THREE.Vector3(0, 0.75 + dist * 0.25, 0));
+    return { from, to: b.at.clone().addScaledVector(f, -0.22).add(new THREE.Vector3(0, 0.36, 0)), push: 0.02 }; // low: from 0.7 m up his bowed head hid his hands
   }
   /** Extreme close on the notch in the board: the dust, the smoke, the ember. */
   private notchShot(b: { kneel: THREE.Vector3; at: THREE.Vector3 }): Shot {
@@ -93,16 +95,18 @@ export class FireDrill {
     const sh = this.drillShot(b, dist); this.player.workShot = { from: sh.from.clone(), to: sh.to.clone() };
   }
 
-  /** Palms flat either side of the spindle, rubbing in opposite directions, working down it and back to the top. */
+  /** Palms flat either side of the spindle, rubbing in opposite directions, working down it in uneven passes and
+   *  back to the top with a breath between (src/characters/work.ts handDrill: anim_qa's drill runs the same path). */
   private rub(b: { kneel: THREE.Vector3; at: THREE.Vector3 }, sec: number, speed = 1) {
     const at = b.at, z = this.z, f = this.dir(b), r = new THREE.Vector3(f.z, 0, -f.x), t0 = performance.now();
     // the spindle stands upright in the board's notch, in the world, between his palms (parented to a hand it pointed
     // sideways out of his fist); it turns back and forth with the rub
     z.setProp(null);
-    const sp = this.stick(at), run = ++this.rubN;
+    const sp = this.stick(at), run = ++this.rubN, passes = drillPasses(this.rubN * 0.137 + speed * 0.31);
     const step = () => {
       const k = (performance.now() - t0) / 1000;
       if (k > sec || run !== this.rubN || !sp.parent) return;
+      const H = handDrill(k, at, f, r, passes, speed);
       // it leans to run between his palms (the arms do not always reach the notch exactly): base in the notch, the
       // shaft through the middle of his two hands, turned back and forth by the rub
       const hb = this.handBones();
@@ -110,24 +114,14 @@ export class FireDrill {
         const m = hb[0].getWorldPosition(new THREE.Vector3()).add(hb[1].getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5).addScaledVector(f, 0.05);
         const dir = m.sub(sp.position); if (dir.y < 0.1) dir.y = 0.1;
         sp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-        sp.rotateY(Math.cos(k * 22 * speed) * 7.5);
-      } else sp.rotation.y = Math.cos(k * 22 * speed) * 7.5;
-      // a pass: the palms rub hard and fast down the spindle (pressing down), then flick back to the top (the last
-      // eighth of the cycle, no rub); about 3.5 rubs a second, 9 cm of travel each way between the palms
-      const cyc = (k * 0.62 * speed) % 1, back = cyc > 0.88, down = back ? 1 - (cyc - 0.88) / 0.12 : cyc / 0.88;
-      const h = 0.44 - down * 0.24, w = back ? 0 : Math.sin(k * 22 * speed) * 0.045;
-      const c = at.clone().add(new THREE.Vector3(0, h, 0));
-      z.setHold({
-        // grasps: both palms closed on the spindle's line at c (wrist points 3.5 cm out left the stem between the wrists)
-        R: { at: c.clone().addScaledVector(f, w), fingers: f.clone().add(new THREE.Vector3(0, 0.6, 0)).normalize(), palm: r.clone().negate(), radius: 0.008, along: 0.5, grasp: true },
-        L: { at: c.clone().addScaledVector(f, -w), fingers: f.clone().add(new THREE.Vector3(0, 0.6, 0)).normalize(), palm: r.clone(), radius: 0.008, along: 0.5, grasp: true },
-      });
-      if (Math.random() < 0.08 * speed) audio.sample('wood', 0.12, { rate: 1.6 + Math.random() * 0.3 });
+        sp.rotateY(H.turn);
+      } else sp.rotation.y = H.turn;
+      z.setHold({ R: H.R, L: H.L });
+      if (H.rub && Math.random() < 0.08 * speed) audio.sample('wood', 0.12, { rate: 1.6 + Math.random() * 0.3 });
       requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
   }
-
   private rubN = 0;
   private hands: [THREE.Object3D, THREE.Object3D] | null = null;
   private handBones() {
@@ -143,7 +137,7 @@ export class FireDrill {
   private stick(at: THREE.Vector3 | null): THREE.Mesh {
     if (!this.spindle) {
       // bark left on in strips along it (pale wood between), so the back-and-forth turn reads on screen
-      const g = new THREE.CylinderGeometry(0.0075, 0.0085, 0.5, 10, 1).toNonIndexed(); g.translate(0, 0.25, 0);
+      const g = new THREE.CylinderGeometry(0.0075, 0.0085, DRILL.len, 10, 1).toNonIndexed(); g.translate(0, DRILL.len / 2, 0);
       const P = g.getAttribute('position'), C = new Float32Array(P.count * 3);
       for (let i = 0; i < P.count; i += 3) {
         const a = Math.atan2(P.getZ(i) + P.getZ(i + 1) + P.getZ(i + 2), P.getX(i) + P.getX(i + 1) + P.getX(i + 2));

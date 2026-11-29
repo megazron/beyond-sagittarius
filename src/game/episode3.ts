@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { strokeAt, strokePlan, thatchLay } from '../characters/work';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { audio } from '../core/audio';
 import { t } from '../i18n';
@@ -930,7 +931,9 @@ export class Episode3 extends Episode2 {
     const eave = H.at.clone().addScaledVector(H.b, 1.75).setY(y0 + 1.55);
     this.settle(eave.clone().addScaledVector(H.b, 0.5).setY(0), eave, false);
     const f = this.fwd(), r = this.right(f);
-    const reach = (k: number) => { const u = Math.sin(k * 2.2) * 0.4; z.setHold({ L: { at: eave.clone().addScaledVector(H.a, u - 0.2).addScaledVector(f, -0.05), fingers: f.clone(), palm: UP.clone().negate(), radius: 0.03 }, R: { at: eave.clone().addScaledVector(H.a, u + 0.2).addScaledVector(f, -0.05), fingers: f.clone(), palm: UP.clone().negate(), radius: 0.03 } }); };
+    // bundle by bundle along the eave: the hands go to the next place together, press it down and tuck it, go on (was a
+    // steady sweep side to side, 0.35 Hz)
+    const reach = (k: number) => { const { along: u, press: p } = thatchLay(k), dn = v3(0, -0.04 * p, 0); z.setHold({ L: { at: eave.clone().addScaledVector(H.a, u - 0.2).addScaledVector(f, -0.05 + 0.04 * p).add(dn), fingers: f.clone(), palm: UP.clone().negate(), radius: 0.03 }, R: { at: eave.clone().addScaledVector(H.a, u + 0.2).addScaledVector(f, -0.05 + 0.04 * p).add(dn), fingers: f.clone(), palm: UP.clone().negate(), radius: 0.03 } }); };
     const rows = (k: number, n0: number, n1: number, sec: number) => { const n = Math.floor(n0 + (n1 - n0) * Math.min(1, k / sec)); this.thatchRows.forEach((m, i) => { m.visible = i < n; }); };
     const low = (): Shot => ({ from: H.at.clone().addScaledVector(H.b, 5.0).addScaledVector(H.a, 2.2).add(v3(0, 0.5, 0)), to: H.at.clone().addScaledVector(H.b, 1.0).add(v3(0, 2.0, 0)), fov: 40, push: 0.02 });
     const cut = !this.f('e2.bitten');
@@ -939,8 +942,8 @@ export class Episode3 extends Episode2 {
     const reeds = this.siteAt('reeds');
     const beats: Beat[] = [
       { hold: 3.6, shot: low, run: () => { z.setLookTarget(eave); S.anim(3.6, (k) => { reach(k); rows(k, 0, 4, 3.6); if (Math.random() < 0.03) audio.sample('leather', 0.25); }); } },
-      { key: 'e3.fr.thatch', who: 'scientist', shot: () => cover.mid(z, 0.55, 2.3), run: () => { S.anim(4, (k) => { reach(k + 2); rows(k, 4, 8, 4); }); } },
-      { hold: 2.6, shot: low, run: () => S.anim(2.6, (k) => { reach(k + 4); rows(k, 8, 11, 2.4); }) },
+      { key: 'e3.fr.thatch', who: 'scientist', shot: () => cover.mid(z, 0.55, 2.3), run: () => { S.anim(4, (k) => { reach(k + 3.6); rows(k, 4, 8, 4); }); } },
+      { hold: 2.6, shot: low, run: () => S.anim(2.6, (k) => { reach(k + 7.6); rows(k, 8, 11, 2.4); }) },
     ];
     if (cut) {
       // splitting a pole for the last rafter, the axe glances off a knot into his forearm
@@ -1433,7 +1436,10 @@ export class Episode3 extends Episode2 {
     beats.push(
       { hold: 2.4, shot: () => ({ from: hm.clone().addScaledVector(d, 1.3).addScaledVector(tn, 0.7).add(v3(0, 1.25, 0)), to: q.clone().add(v3(0, 0.25, 0)).lerp(hm.clone().add(v3(0, 0.7, 0)), 0.5), fov: 35, push: 0.02, lightAt: q.clone().add(v3(0, 0.3, 0)) }), run: () => {
         F.wenka.setHold(null); F.wenka.setLookTarget(q);
-        const hand = F.hohma; this.anim(2.4, (k) => { const w = Math.sin(k * 5) * 0.08; const at = q.clone().add(v3(0, 0.22, 0)).addScaledVector(d, -0.05 + w); hand.setHold({ L: { at: at.clone().addScaledVector(tn, -0.07), fingers: d.clone(), palm: UP.clone().negate(), radius: 0.03 }, R: { at: at.clone().addScaledVector(tn, 0.07), fingers: d.clone(), palm: UP.clone().negate(), radius: 0.03 } }); });
+        // the hand stone pushed down the hollow and drawn back, strokes of their own lengths with a pause to look (was an
+        // 8 cm jiggle at 0.8 Hz)
+        const grind = strokePlan(0.61, { t0: 0.2, push: [0.65, 0.9], back: [0.45, 0.6], gap: [0.1, 0.3] });
+        const hand = F.hohma; this.anim(2.4, (k) => { const w = -0.1 + 0.2 * strokeAt(k, grind).out; const at = q.clone().add(v3(0, 0.22, 0)).addScaledVector(d, -0.05 + w); hand.setHold({ L: { at: at.clone().addScaledVector(tn, -0.07), fingers: d.clone(), palm: UP.clone().negate(), radius: 0.03 }, R: { at: at.clone().addScaledVector(tn, 0.07), fingers: d.clone(), palm: UP.clone().negate(), radius: 0.03 } }); });
         audio.sample('stone', 0.15, { rate: 0.5 });
       } },
       { key: this.f('fire.high') ? 'e3.hm.1h' : 'e3.hm.1', who: 'hohma' as Who, shot: () => this.hohmaClose(F.hohma, 1), run: () => { F.hohma.setHold(null); F.hohma.setLookTarget(this.head()); } },
@@ -1481,8 +1487,11 @@ export class Episode3 extends Episode2 {
     const f = this.fwd(), r = this.right(f);
     const hs = this.fennG?.getObjectByName('handstone') as THREE.Mesh | undefined; const hs0 = hs?.position.clone();
     const top = q.clone().add(v3(0, 0.21, 0));
+    // the hand stone pushed away down the hollow with his weight behind it and drawn back, strokes of their own lengths
+    // and a pause now and then (was a 10 cm sine at 0.6 Hz)
+    const grind = strokePlan(0.23, { t0: 0.35, push: [0.75, 1.0], back: [0.5, 0.65], gap: [0.12, 0.3] });
     const grip = (k: number) => {
-      const w = Math.sin(k * 3.6) * 0.1, at = top.clone().addScaledVector(f, w);
+      const w = -0.1 + 0.2 * strokeAt(k, grind).out, at = top.clone().addScaledVector(f, w);
       if (hs) hs.position.copy(at);
       z.setHold({ L: { at: at.clone().addScaledVector(r, -0.08).add(v3(0, 0.04, 0)), fingers: f.clone(), palm: UP.clone().negate(), radius: 0.03, grasp: true }, R: { at: at.clone().addScaledVector(r, 0.08).add(v3(0, 0.04, 0)), fingers: f.clone(), palm: UP.clone().negate(), radius: 0.03, grasp: true } });
     };
@@ -1690,7 +1699,10 @@ export class Episode3 extends Episode2 {
             this.settle(stand, post.clone().setY(stand.y), false);
             crust = this.mesh(new THREE.SphereGeometry(0.05, 8, 6), std(0x9a4a70, { roughness: 1 }), post.clone()); crust.scale.set(1, 1.6, 0.35);
             const ff = this.fwd();
-            S.anim(3, (k) => { z.setHold({ R: { at: post.clone().addScaledVector(ff, -0.04).add(v3(0, 0.06 - (k % 0.8) * 0.12, 0)), fingers: ff.clone(), palm: ff.clone().negate(), radius: 0.015 }, L: { at: post.clone().addScaledVector(ff, -0.07).add(v3(0, -0.12, 0)), fingers: ff.clone(), palm: UP.clone(), radius: 0.03 } }); if (crust) crust.scale.y = 1.6 * Math.max(0.2, 1 - k / 3); });
+            // scraped down with the thumbnail, the hand off the post on the way back up (it was a saw tooth: down 12 cm and
+            // back up in one frame, every 0.8 s)
+            const scrape = strokePlan(0.47, { t0: 0.35, push: [0.45, 0.6], back: [0.3, 0.4], gap: [0.12, 0.3] });
+            S.anim(3, (k) => { const sc = strokeAt(k, scrape); z.setHold({ R: { at: post.clone().addScaledVector(ff, -0.04 - 0.035 * sc.lift).add(v3(0, 0.06 - sc.out * 0.12, 0)), fingers: ff.clone(), palm: ff.clone().negate(), radius: 0.015 }, L: { at: post.clone().addScaledVector(ff, -0.07).add(v3(0, -0.12, 0)), fingers: ff.clone(), palm: UP.clone(), radius: 0.03 } }); if (crust) crust.scale.y = 1.6 * Math.max(0.2, 1 - k / 3); });
             audio.sample('leather', 0.15, { rate: 2 });
           } },
         );
@@ -1765,7 +1777,9 @@ export class Episode3 extends Episode2 {
     const comb = honeycomb(); comb.position.copy(held).add(v3(0, 0.016, 0)); comb.rotation.y = leaf.rotation.y + 0.2; this.group.add(comb);
     const holdComb = () => F.hohma.setHold({ L: { at: held.clone().addScaledVector(r, -0.07).add(v3(0, -0.01, 0)), fingers: r.clone(), palm: UP.clone(), radius: 0.03 }, R: { at: held.clone().addScaledVector(r, 0.07).add(v3(0, -0.01, 0)), fingers: r.clone().negate(), palm: UP.clone(), radius: 0.03 } });
     const boy = (): THREE.Vector3 => F.wenka.head.getWorldPosition(new THREE.Vector3());
-    const clean = (k: number, at: THREE.Vector3) => { const u = Math.sin(k * 3) * 0.04; z.setHold({ R: { at: at.clone().addScaledVector(r, u).add(v3(0, 0.03, 0)), fingers: f.clone(), palm: UP.clone().negate(), radius: 0.02 }, L: { at: at.clone().addScaledVector(r, -0.09).add(v3(0, 0.02, 0)), fingers: f.clone(), palm: UP.clone().negate(), radius: 0.03 } }); };
+    // wiped across with his fingers and lifted on the way back, wipe by wipe (was a 4 cm rub side to side at 0.5 Hz)
+    const wipe = strokePlan(0.83, { t0: 0.4, push: [0.4, 0.55], back: [0.35, 0.45], gap: [0.15, 0.35] });
+    const clean = (k: number, at: THREE.Vector3) => { const w = strokeAt(k, wipe), u = -0.045 + 0.09 * w.out; z.setHold({ R: { at: at.clone().addScaledVector(r, u).add(v3(0, 0.03 + 0.03 * w.lift, 0)), fingers: f.clone(), palm: UP.clone().negate(), radius: 0.02 }, L: { at: at.clone().addScaledVector(r, -0.09).add(v3(0, 0.02, 0)), fingers: f.clone(), palm: UP.clone().negate(), radius: 0.03 } }); };
     const beats: Beat[] = [
       // (GPU take EP3B A: from the camp side a reed roof filled half the frame; now from the open side, over the three of them)
       { hold: 3.2, shot: () => ({ from: mat.clone().addScaledVector(out, 3.3).addScaledVector(d, 0.9).add(v3(0, 1.45, 0)), to: mat.clone().addScaledVector(out, 0.35).add(v3(0, 0.3, 0)), fov: 42, push: 0.02 }), run: () => {

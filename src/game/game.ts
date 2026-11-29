@@ -994,7 +994,7 @@ export class Game {
     const target = this.interactTarget;
     if (!target || this.mode !== 'play') return;
     const s = this.save, st = s.stats;
-    if (target.kind === 'strike') { this.player.act('fix', this.world.layout?.camp ?? null, 1.2); this.story.strike(); return; }
+    if (target.kind === 'strike') { this.player.act('fix', this.world.layout?.camp ?? null, 1.8); this.story.strike(); return; }
     if (target.kind === 'action') {
       const a = target.action;
       if (a.missing?.length) { this.ui.toast(t('msg.need', { list: a.missing.join(', ') })); audio.uiClick(); return; }
