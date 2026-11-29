@@ -960,7 +960,6 @@ function padFrame() {
 
 window.addEventListener('beforeunload', () => { if (state === 'game' && game?.mode === 'play') game.persist(); });
 document.addEventListener('visibilitychange', () => {
-  appHidden = document.hidden;
   if (document.hidden && state === 'game' && game?.mode === 'play') game.persist();
   audio.sleep(document.hidden); // phones keep a page's sound playing behind other apps otherwise
 });
@@ -974,8 +973,8 @@ void initAndroid({
     if (state === 'game') { openPause(); return true; }
     return false;
   },
-  hidden() { appHidden = true; if (state === 'game' && game?.mode === 'play') game.persist(); openPause(); },
-  shown() { appHidden = document.hidden; },
+  hidden() { if (state === 'game' && game?.mode === 'play') game.persist(); openPause(); },
+  shown() { lastDrawAt = 0; },
   exitQuestion: () => t('app.exit'),
 });
 
@@ -1055,14 +1054,15 @@ function hitchFrame(t0: number, t1: number) {
   if (ms > 90 && hitches.length < 400) hitches.push({ cover: +fadeCover().toFixed(2), t: +(now / 1000).toFixed(2), ms: Math.round(ms), tick: Math.round(t1 - t0), draw: Math.round(now - t1), programs: dp, geometries: dg, textures: dt, where: `${state}${state === 'game' ? ` ${game?.mode} L${game?.save?.level}${combat?.encounter ? ` fight ${combat.encounter.id}` : ''}` : ''}${state === 'cinematic' ? ` ${cine.time.toFixed(1)} ${cine.shotLabel}` : ''}${state === 'film' ? ` b${film.beat.toFixed(1)}${film.inWorld ? ' world' : ''}` : ''}${state === 'game' && game?.mode === 'wake' ? ` w${game.wakeClock.toFixed(1)}` : ''}`, ...(names ? { names } : {}) });
 }
 
-// ---- battery and heat: nothing is drawn while the page or the app is out of sight (the Android app's WebView can keep
-// its frame callbacks going behind other apps), phones draw at most their preset's frame rate (Settings: frame rate),
+// ---- battery and heat: nothing is drawn while the page is out of sight (read every frame: the Android app's WebView can
+// keep its frame callbacks going behind other apps; the app's own pause event alone is not enough, a test fires it
+// without a resume), phones draw at most their preset's frame rate (Settings: frame rate),
 // and behind the pause menu a phone draws 15 frames a second (the world stands still there)
-let appHidden = document.hidden, lastDrawAt = 0;
+let lastDrawAt = 0;
 const fpsCap = () => { if (hold.on || navigator.webdriver && !new URLSearchParams(location.search).has('fpscap')) return 0; const c = settings.fpsCap ?? 0; const cap = c > 0 ? c : quality.fpsCap; return cap && paused && state === 'game' && quality.name === 'mobile' ? Math.min(cap, 15) : cap; };
 function frame() {
   requestAnimationFrame(frame);
-  if (appHidden) return;
+  if (document.hidden) return;
   { const cap = fpsCap(), now = performance.now(); renderer.holdAdapt = cap > 0 && cap < quality.fpsTarget - 1; if (cap > 0 && now - lastDrawAt < 1000 / cap - 2.5) return; lastDrawAt = now; }
   frameCount++;
   memoryGuard(performance.now());
