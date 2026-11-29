@@ -218,6 +218,8 @@ export class Game {
       actorsNow: () => ({ ...this.ep2?.actors, ...this.ep3?.actors }),
       storyBusy: () => this.story.busy || !!this.ep3?.isBusy,
       fighting: () => !!this.combat?.encounter || !!this.combat?.threatened,
+      inFight: () => !!this.combat?.encounter,
+      calm: () => this.combat?.scatter(),
     });
     this.ep3.awayCut = (from, to, secs, fov) => { if (this.away) this.away.cut = { from, to, t: secs, fov }; };
     // the dead stop talking, wherever the line comes from

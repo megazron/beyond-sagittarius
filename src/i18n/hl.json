@@ -23,5 +23,10 @@
   "mz.v3.4": "Mujhe pata hai yeh kaise khatam hota hai. Ek se zyada tarah se padha hai.",
   "mz.v3.5": "Zyaadatar mein, koi aisa jo tumhe pasand hai, ghar wapas nahi aata.",
   "mz.v3.6": "Kaun, yeh main decide nahi karta. Main bas likh leta hoon.",
-  "mz.v3.7": "Decide tum karoge. Koshish karna ki maza na aaye."
+  "mz.v3.7": "Decide tum karoge. Koshish karna ki maza na aaye.",
+  "settings.recap": "Pichhli baar",
+  "settings.recapAlways": "Hamesha",
+  "settings.recapBreak": "Break ke baad",
+  "settings.recapNever": "Kabhi nahi",
+  "settings.recapNote": "Continue par, jahan chhoda tha uski chhoti si yaad. Break ke baad: jab last save 20 minute ya usse purana ho."
 }

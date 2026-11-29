@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { unseal } from '../src/game/branch/sealed.ts';
 import { setMystery, type MyData } from '../src/game/branch/mysterydata.ts';
-import { board, hookBeats, hookFor, hookPlayed, markSeen, recapDue, recapLines, findsOpen, pickFind } from '../src/game/mystery.ts';
+import { board, hookBeats, hookFor, hookOwe, hookPlayed, hooksOwed, markSeen, recapDue, recapLines, findsOpen, pickFind } from '../src/game/mystery.ts';
 import { emptyBranch } from '../src/game/branch/engine.ts';
 import type { SaveData } from '../src/core/save.ts';
 import { PROP_KINDS } from '../src/world/finds.ts';
@@ -34,6 +34,23 @@ for (let n = 0; n <= 21; n++) ok(hookFor(n, s) === null, `level ${n}: still not 
 
 // never on a replay
 const r = save(); r.replay = 2; r.completed = [11]; ok(hookFor(11, r) === null, 'no beat on a replay slot');
+
+// a beat that had to wait is owed, kept in the save, offered again, and cleared only by playing it
+const o = save(); o.completed = [1, 2, 3, 4, 5, 6, 7]; o.level = 8;
+hookOwe(7, o); hookOwe(3, o);
+ok(JSON.stringify(hooksOwed(o)) === '[3,7]', 'owed beats listed oldest first');
+const o2 = JSON.parse(JSON.stringify(o)) as SaveData;
+ok(JSON.stringify(hooksOwed(o2)) === '[3,7]' && !!hookFor(7, o2), 'an owed beat survives a save and a Continue, and is still due');
+hookPlayed(7, o2); ok(JSON.stringify(hooksOwed(o2)) === '[3]' && hookFor(7, o2) === null, 'playing an owed beat clears it, once only');
+hookOwe(7, o2); ok(!hooksOwed(o2).includes(7), 'a played beat is never owed again');
+const or = JSON.parse(JSON.stringify(o)) as SaveData; or.replay = 1; ok(hooksOwed(or).length === 0, 'nothing owed on a replay slot');
+// the key beats are 12 to 25 s long (a line's take is counted at 2 s when the length is not known here)
+for (const h of d.hooks) {
+  const t = h.beats.filter((b) => !(b.if && 'not' in b.if)).reduce((a, b) => a + (b.hold ?? (b.key ? 2 : 0)) + (b.after ?? 0), 0);
+  ok(t >= 10 && t <= 26, `level ${h.level}: its beat runs about ${t.toFixed(1)} s with its takes (10 to 26)`);
+  const last = h.beats[h.beats.length - 1];
+  ok(!last.key, `level ${h.level}: it ends on a held image, not on a line`);
+}
 
 // the board follows the save
 const b0 = board(save());

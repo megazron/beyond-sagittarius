@@ -65,18 +65,35 @@ body.lang-ur .my-letter { left: auto; right: 14px; }
 }
 body.mo-contrast .my-q, body.mo-contrast .my-c { background: rgba(0, 0, 0, .82); border-color: rgba(255, 255, 255, .6); }
 
-/* "previously": over the black, before the world fades in */
-#my-recap { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; pointer-events: auto; cursor: pointer;
-  background: radial-gradient(ellipse 60% 50% at 50% 50%, rgba(0, 0, 0, .25), transparent); animation: mo-fade .4s both; }
-#my-recap.out { opacity: 0; transition: opacity .4s; }
-.my-rc { width: min(760px, 88vw); text-align: center; display: flex; flex-direction: column; gap: 14px; }
-.my-rc .eyebrow { color: var(--mo-dim); letter-spacing: .3em; }
-.my-rl, .my-now { margin: 0; font: 300 calc(clamp(19px, 1.7vw, 26px) * var(--mo-k))/var(--mo-lh) var(--mo-sans); color: var(--mo-text); text-shadow: var(--mo-shadow); text-wrap: balance;
-  opacity: 0; clip-path: inset(0 100% 0 0); }
+/* "previously": a still of where he is, dim and slowly moving, the lines large over it, one at a time */
+#my-recap { position: fixed; inset: 0; z-index: 70; pointer-events: auto; cursor: pointer; background: #000; overflow: hidden; }
+#my-recap.out { opacity: 0; transition: opacity .9s ease; }
+#my-recap .my-still { position: absolute; inset: -4%; background: #000 center / cover no-repeat; opacity: 0; filter: brightness(.5) saturate(.75) blur(1.2px);
+  transform: scale(1.02) translate3d(0, 0, 0); transition: opacity 1.4s ease; animation: my-drift 40s linear both; }
+#my-recap.up .my-still { opacity: 1; }
+#my-recap.out .my-still { filter: none; transition: filter .9s ease; }
+#my-recap .my-still.none { background: radial-gradient(ellipse 80% 70% at 50% 60%, #1a1d24, #000); }
+@keyframes my-drift { from { transform: scale(1.03) translate3d(-1.2%, .6%, 0); } to { transform: scale(1.13) translate3d(1.4%, -.8%, 0); } }
+#my-recap .my-veil { position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 75% 65% at 50% 45%, transparent 35%, rgba(0, 0, 0, .62) 100%), linear-gradient(to top, rgba(0, 0, 0, .55), transparent 45%); }
+.my-rc { position: absolute; left: 50%; bottom: calc(var(--safe-b, 0px) + 13vh); transform: translateX(-50%); width: min(1180px, 88vw); text-align: center; }
+.my-rc .eyebrow { font: 400 calc(14px * var(--mo-k))/1 var(--mo-label); color: var(--mo-dim); letter-spacing: .42em; text-transform: uppercase; text-shadow: var(--mo-shadow);
+  margin-bottom: 3.2vh; opacity: 0; animation: mo-fade 1s .5s both; }
+body.lang-hi .my-rc .eyebrow, body.lang-ur .my-rc .eyebrow { letter-spacing: 0; text-transform: none; font-size: calc(17px * var(--mo-k)); }
+.my-lines { position: relative; min-height: 2.8em; display: grid; font-size: calc(clamp(28px, 3.3vw, 54px) * var(--mo-k)); }
+.my-rl, .my-now { grid-area: 1 / 1; align-self: center; margin: 0; font: var(--mo-w) 1em/var(--mo-lh) var(--mo-sans); color: var(--mo-text); text-shadow: var(--mo-shadow), 0 0 40px rgba(0, 0, 0, .5);
+  text-wrap: balance; letter-spacing: .005em; opacity: 0; clip-path: inset(0 100% 0 0); }
 body.lang-ur .my-rl, body.lang-ur .my-now { clip-path: inset(0 0 0 100%); }
-.my-rl.in, .my-now.in { opacity: 1; clip-path: inset(0 0 0 0); transition: clip-path 1.1s var(--mo-ease), opacity .3s; }
-.my-now { font-size: calc(15px * var(--mo-k)); letter-spacing: .08em; color: var(--mo-dim); margin-top: 10px; }
-body.mo-still .my-rl.in, body.mo-still .my-now.in { transition: opacity .3s; }
+.my-rl.in, .my-now.in { opacity: 1; clip-path: inset(0 0 0 0); transition: clip-path 1.5s var(--mo-ease), opacity .5s; }
+.my-rl.past { opacity: 0; transform: translateY(-.35em); clip-path: inset(0 0 0 0); transition: opacity .7s ease, transform .9s var(--mo-ease); }
+.my-now { font: 400 calc(.5em) / 1.3 var(--mo-label); letter-spacing: .2em; text-transform: uppercase; color: var(--mo-text); }
+body.lang-hi .my-now, body.lang-ur .my-now { letter-spacing: 0; text-transform: none; font-family: var(--mo-sans); }
+.my-skip { position: absolute; right: calc(var(--safe-r, 0px) + 3vw); bottom: calc(var(--safe-b, 0px) + 4vh); font: 400 calc(13px * var(--mo-k))/1 var(--mo-label);
+  letter-spacing: .3em; text-transform: uppercase; color: var(--mo-dim); opacity: 0; animation: mo-fade 1s 1.6s both; }
+body.lang-ur .my-skip { right: auto; left: calc(var(--safe-l, 0px) + 3vw); }
+body.mo-still #my-recap .my-still { animation: none; transform: scale(1.04); }
+body.mo-still .my-rl.in, body.mo-still .my-now.in { transition: opacity .5s; }
+body.mo-contrast #my-recap .my-still { filter: brightness(.32) saturate(.6) blur(1.2px); }
 
 /* a premonition: the frame's edges go white for its few seconds */
 body.my-dream::after { content: ''; position: fixed; inset: 0; z-index: 31; pointer-events: none;

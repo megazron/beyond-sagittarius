@@ -82,6 +82,32 @@ mechanisms only. Private master and design: ~/bs-story/MYSTERY.md, ~/bs-story/my
   (75 s); beats run 8 to 14 s; no find and no level 19 beat recorded yet.
 - CI: levels_smoke and mobile_smoke wait out a closing beat before their next panel; a hand-written save (savedAt 1) gets
   no recap.
+- SECOND PASS (2026-11-28 late, branch myst6 from main 734cc7c9; owner: "Do anything you want dont ask me", so every call
+  here is mine, noted). NOT signed off.
+  - WAITING, NEVER DROPPED: a due beat waits for a safe moment (play, no panel, no scene, no fight, nothing hostile within
+    30 m) and then two calm seconds. Something hostile hanging about (not an encounter) is sent off after 6 s
+    (combat.scatter, host `calm`). Held over 45 s by anything but the level's own Vault or memory, the next level goes on
+    and the beat stays OWED: `hookdue-N` in the save (mystery.ts hookOwe / hooksOwed; hookPlayed clears it), offered again
+    at the next safe moment, also after a Continue. The 75 s give-up is gone. `__bs.mystery.why.on` names what it waits on.
+  - THINGS IN THE WORLD FROM THE LEVEL'S START: mysteryplay FIXED table (levels 2, 3, 6, 7, 10, 11, 13, 15, 20: angle and
+    metres from the camp fire, or the lake shore), placed while that level and the next are played, then removed. When the
+    beat starts and he is far from it (over 18 m; 9 m for the rings at the camp), he is placed beside it facing it (the
+    first shot is a cut). Things only seen in the moment (levels 1, 4, 14, 16) still appear with the beat. Level 16's are
+    watched from the lake's near shore (he is moved there: take 1's face shot was inside a house behind a post).
+  - LOOKS (world/finds.ts): the sky shape is the films' ship (same lathe profile, ring, wings, bells, dome; numbers copied,
+    cinematic/ship.ts not imported or touched), soft-lit and faintly translucent with lit windows and a haze, drifting in
+    two shots (dream, dream2); level 16's lights are real small fires (core, flame, two glows, flicker) on the far shore,
+    spread to be counted, lit one by one in the first shot (the shot used to aim at the world origin); level 7's prints are
+    pressed-in tracks (wet dark bed with a sheen, toe pits, pushed-out soil, polygon offset), left/right strides in three
+    rings, each set on the ground, a high shot over the camp and a low close-up on one print.
+  - LENGTHS: every closing beat now opens on where he is or the thing, gives each line a breath (`after`), and ends on a
+    held image; 12 to 22 s with the takes (mystery_test checks 10 to 26 s with a take counted at 2 s, and no beat ends on a
+    line). Level 19's stage beat times each line by its take. New shot names: wide, dream2.
+  - PREVIOUSLY: a still of where he is (main.ts grabStill: one frame drawn and read in the same task) dimmed, blurred a
+    little and drifting (40 s), lines in large type one at a time over it (moment.css tokens), "Now:" last, Skip at the
+    corner; the black goes at once behind it, so its fade-out lands on the live world. Settings > System: "Previously"
+    Always / After a break / Never (settings.recap; strings in en/hi/ur/hl, mine, no native check).
+  - GPU clips MYST2_* in Downloads/BS_Game_v1.1/mystery with NOTES_MYSTERY_2.md (kit ~/bs-cap/myst2: mkplan.py, run.sh).
 
 ## 2026-11-28 night: glitch sweep, eighth pass (pods agent 8: worktree ~/bs-pods10, branch pods10 from pods9 fd7e8ec8; captures ~/bs-cap/pods8)
 NOT signed off (only the owner does that). What I changed, what the checks say, what still looks wrong. Owner: "Do anything

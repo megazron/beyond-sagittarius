@@ -133,17 +133,21 @@ export function dotTab(s: SaveData | null) {
 // ---------------------------------------------------------------- "previously"
 let recapEl: HTMLElement | null = null;
 /**
- * Three lines over the black before the world fades in, written one after another, MegaZroN's voice where a take
- * exists; then "Now: <objective>". Any key, click or tap skips. `done` runs once, at the end or on the skip.
+ * "Previously": a still of where he is, dimmed and drifting slowly, and over it three lines in large type, one at a time,
+ * MegaZroN's voice where a take exists; then "Now: <objective>". Any key, click or tap skips. `shown` runs once the picture
+ * is up (main.ts takes the black away behind it), `done` once, at the end or on the skip, as the picture fades into play.
  */
-export function playRecap(s: SaveData, objective: string, done: () => void): boolean {
+export function playRecap(s: SaveData, objective: string, still: string | null, shown: () => void, done: () => void): boolean {
   const r = recapLines(s);
   if (!r) return false;
   recapEl?.remove();
   const el = recapEl = document.createElement('div');
   el.id = 'my-recap';
   const words = (k: string) => escapeHtml(t(k, { d: r.days }));
-  el.innerHTML = `<div class="my-rc"><div class="eyebrow">${escapeHtml(t('my.ui.prev'))}</div>${r.lines.map((k, i) => `<p class="my-rl" style="--i:${i}">${words(k)}</p>`).join('')}<p class="my-now">${escapeHtml(t('my.ui.now', { o: objective }))}</p></div>`;
+  el.innerHTML = `<div class="my-still${still ? '' : ' none'}"${still ? ` style="background-image:url(${still})"` : ''}></div><div class="my-veil"></div>
+    <div class="my-rc"><div class="eyebrow">${escapeHtml(t('my.ui.prev'))}</div>
+    <div class="my-lines">${r.lines.map((k, i) => `<p class="my-rl" style="--i:${i}">${words(k)}</p>`).join('')}<p class="my-now">${escapeHtml(t('my.ui.now', { o: objective }))}</p></div></div>
+    <div class="my-skip">${escapeHtml(t('cine.skip'))}</div>`;
   document.body.appendChild(el);
   let finished = false, timer = 0;
   const lines = Array.from(el.querySelectorAll<HTMLElement>('.my-rl')), now = el.querySelector<HTMLElement>('.my-now')!;
@@ -152,19 +156,22 @@ export function playRecap(s: SaveData, objective: string, done: () => void): boo
     window.clearTimeout(timer); voice.stop();
     window.removeEventListener('keydown', key, true); el.removeEventListener('pointerdown', end);
     el.classList.add('out');
-    window.setTimeout(() => { el.remove(); if (recapEl === el) recapEl = null; }, 450);
+    window.setTimeout(() => { el.remove(); if (recapEl === el) recapEl = null; }, 1000);
     done();
   };
   const key = (e: KeyboardEvent) => { e.preventDefault(); e.stopPropagation(); end(); };
   window.addEventListener('keydown', key, true); el.addEventListener('pointerdown', end);
+  // one line at a time: the one before steps back and goes as the next is written in
   const step = (i: number) => {
     if (finished) return;
-    if (i >= lines.length) { now.classList.add('in'); timer = window.setTimeout(end, 2600); return; }
+    lines.forEach((x, j) => x.classList.toggle('past', j < i));
+    if (i >= lines.length) { now.classList.add('in'); timer = window.setTimeout(end, 3200); return; }
     lines[i].classList.add('in');
     const sec = voice.duration(r.lines[i]) !== null ? voice.play(r.lines[i]) ?? null : null;
-    timer = window.setTimeout(() => step(i + 1), Math.max(3.2, (sec ?? 0) + 0.6, 1.2 + t(r.lines[i]).length * 0.045) * 1000);
+    timer = window.setTimeout(() => step(i + 1), Math.max(3.6, (sec ?? 0) + 1.0, 1.6 + t(r.lines[i]).length * 0.05) * 1000);
   };
-  timer = window.setTimeout(() => step(0), 500);
+  requestAnimationFrame(() => { el.classList.add('up'); shown(); });
+  timer = window.setTimeout(() => step(0), 1100);
   return true;
 }
 export const recapShowing = () => !!recapEl;

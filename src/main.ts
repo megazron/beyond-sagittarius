@@ -702,7 +702,9 @@ function enterWorld(fresh: boolean) {
         if (recapDue(save, mode) && !save.replay) {
           freeze(); paused = true;
           const obj = save.level <= 21 ? t(`level.${save.level}.title`) : t('level.arc.title');
-          if (playRecap(save, obj, () => { resume(); fade(); })) return;
+          // the recap plays over a still of where he is (this frame, drawn now and read in the same task), dimmed and drifting;
+          // the black goes at once behind it, so when it fades out the picture comes alive
+          if (playRecap(save, obj, grabStill(), () => ui.fade('black', 0, 0.01), () => { resume(); })) return;
           resume();
         }
       }
@@ -710,6 +712,17 @@ function enterWorld(fresh: boolean) {
     };
     requestAnimationFrame(() => requestAnimationFrame(() => { void renderer.prewarm(world.scene, camera, undefined, 8000).catch(() => {}).then(go); }));
   }
+}
+
+/** A still of the world as it stands (for the recap): drawn now and read before the browser shows the frame. */
+function grabStill(): string | null {
+  try {
+    renderer.render(0, elapsed);
+    const c = document.createElement('canvas'), w = Math.min(1280, canvas.width);
+    c.width = w; c.height = Math.max(1, Math.round((w * canvas.height) / Math.max(1, canvas.width)));
+    c.getContext('2d')!.drawImage(canvas, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.85);
+  } catch { return null; }
 }
 
 document.getElementById('btn-new')!.addEventListener('click', () => {
@@ -1534,7 +1547,7 @@ window.addEventListener('resize', () => {
   get away() { const a = game?.away; return a?.active ? { who: a.who, next: a.next?.id ?? null, done: [...a.done], pos: a.position?.toArray() } : null; },
   get revealDue() { return !!game?.revealDue; },
   /** The Ledger's questions (tests): the board as the save has it, open the Ledger, play a level's closing beat. */
-  mystery: { board: () => board(game.save), ledger: () => openPanel('ledger'), hook: (n: number) => game.mystery?.force(n), get holding() { return !!game?.mystery?.holding; }, get why() { return { state, paused, modal: ui.modalOpen(), beat: levelBeatDue }; }, get playing() { return !!game?.mystery?.playing; } },
+  mystery: { board: () => board(game.save), ledger: () => openPanel('ledger'), hook: (n: number) => game.mystery?.force(n), get holding() { return !!game?.mystery?.holding; }, get why() { return { state, paused, modal: ui.modalOpen(), beat: levelBeatDue, on: game?.mystery?.waitingOn ?? '' }; }, get playing() { return !!game?.mystery?.playing; } },
   /** Ground truth for tests: the drawn surface under the feet and under the camera, by ray, against what is drawn. */
   groundProbe() {
     const a = game?.away, on = a?.active && a.stage;

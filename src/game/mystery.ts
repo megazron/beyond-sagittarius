@@ -5,6 +5,7 @@ import { MYSTERY, type From, type MyBeat, type MyClue, type MyHook } from './bra
 /**
  * The Ledger's questions, worked out from the save (no state of their own beyond save.flags, so a save carries them):
  *   flags['hook-N']     the beat at the end of level N has played (or was skipped): it never plays twice
+ *   flags['hookdue-N']  level N's beat is owed (due, not yet seen): offered again at the next safe moment
  *   flags['find-Fn']    a small thing off the path was picked up
  *   flags['my.seen.ID'] the board has shown that entry (the soft dot goes)
  * A level's own entry counts as found once the level is complete, whether or not its beat was seen (a quit in between
@@ -100,7 +101,16 @@ export function hookBeats(h: MyHook, s: SaveData): MyBeat[] {
 }
 
 /** Mark a hook as played (once only: the flag is in the save). */
-export function hookPlayed(n: number, s: SaveData) { s.flags[`hook-${n}`] = true; }
+export function hookPlayed(n: number, s: SaveData) { s.flags[`hook-${n}`] = true; delete s.flags[`hookdue-${n}`]; }
+/** Level n's beat is owed: due and not yet seen. Kept in the save, so a beat that had to wait (a threat, a quit) is
+ *  offered again at the next safe moment, on this run or after a Continue, and never silently lost. */
+export function hookOwe(n: number, s: SaveData) { if (!s.flags[`hook-${n}`]) s.flags[`hookdue-${n}`] = true; }
+/** The owed beats, oldest first (never on a replay). */
+export function hooksOwed(s: SaveData): number[] {
+  if (s.replay) return [];
+  return Object.keys(s.flags).map((k) => /^hookdue-(\d+)$/.exec(k)).filter((m): m is RegExpExecArray => !!m && !!s.flags[m[0]])
+    .map((m) => Number(m[1])).filter((n) => !s.flags[`hook-${n}`]).sort((a, b) => a - b);
+}
 
 /** The small things off the path that can be picked up now (the level is under way or done, not yet found). */
 export function findsOpen(s: SaveData) {

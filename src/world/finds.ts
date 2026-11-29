@@ -12,18 +12,22 @@ function mat(k: string): THREE.Material {
     stone: [0x8a857c, 0.95], pale: [0xd8d2c4, 0.85], dark: [0x2a2520, 1], wood: [0x6b4c33, 0.9], bark: [0x4a3a2c, 1], sap: [0xe8dcc0, 0.6],
     fruit: [0x6b3a22, 0.7], cord: [0xb89a6a, 0.9], metal: [0x9aa3ab, 0.4, 0.8], paint: [0xd8c040, 0.6, 0.2], blue: [0x3a5a8c, 0.9],
     clay: [0xa4532e, 0.85], ash: [0x3b3733, 1], fur: [0x5b4a3a, 1], glass: [0x5fb07a, 0.15], card: [0xe8e0cc, 0.8], ink: [0x2a2a3a, 0.8],
-    soil: [0x4d3b2a, 1], grass: [0x5d6b35, 1],
+    soil: [0x4d3b2a, 1], grass: [0x5d6b35, 1], mud: [0x1a130d, 0.6], wet: [0x110c08, 0.1], spoil: [0x3f3426, 1],
   };
   const [color, roughness, metalness] = c[k] ?? [0x888888, 0.9];
-  return (M[k] = new THREE.MeshStandardMaterial({ color, roughness, metalness: metalness ?? 0 }));
+  const m = new THREE.MeshStandardMaterial({ color, roughness, metalness: metalness ?? 0 });
+  // the prints lie flat on the ground: drawn just in front of it, never through it
+  if (k === 'mud' || k === 'wet' || k === 'spoil') { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; }
+  return (M[k] = m);
 }
 /** A glowing point (no light): a fire or a lamp seen far off. */
 const GLOW: Record<string, THREE.Material> = {};
 function glow(c: number) { return (GLOW[c] ??= new THREE.MeshBasicMaterial({ color: c, fog: false, toneMapped: false })); }
 
-/** Unfogged pale for a shape far up in the sky (fog washed it out to nothing, GPU take r1). */
-let SKY: THREE.Material | null = null;
-const sky = () => (SKY ??= new THREE.MeshBasicMaterial({ color: 0xe9ecf2, fog: false }));
+/** Unfogged pale for the shape far up in the sky (fog washed it out to nothing, GPU take r1): soft-lit so its form reads, lit
+ *  from within a little, faintly see-through. `dim`: the darker parts (wings, bells, spokes). */
+const DREAM: THREE.Material[] = [];
+const dream = (dim = false) => (DREAM[+dim] ??= new THREE.MeshLambertMaterial({ color: dim ? 0x9aa6b8 : 0xe4e9f1, emissive: dim ? 0x2a3140 : 0x5a6270, fog: false, transparent: true, opacity: 0.88, depthWrite: true }));
 const box = (w: number, h: number, d: number, m: string) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(m));
 const ball = (r: number, m: string, seg = 10) => new THREE.Mesh(new THREE.SphereGeometry(r, seg, Math.max(6, seg - 3)), mat(m));
 
@@ -54,7 +58,8 @@ export function buildProp(kind: string): THREE.Group {
     }
     case 'glowpoint': { const p = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 6), glow(0xffc070)); add(p, 0, 0, 0); break; }
     case 'glowfield': {
-      for (let i = 0; i < 12; i++) add(new THREE.Mesh(new THREE.SphereGeometry(i === 11 ? 0.9 : 0.55, 8, 6), glow(0xffb060)));
+      // a row of small fires (mysteryplay spreads them round the group's centre) and one bigger one set apart
+      for (let i = 0; i < 12; i++) add(fire(i === 11));
       break;
     }
     case 'trunkmarks': {
@@ -63,9 +68,16 @@ export function buildProp(kind: string): THREE.Group {
       break;
     }
     case 'dotrings': {
+      // prints in three rings: one every stride, left and right either side of the line, each ring a little wider, each
+      // print pointing along its ring (mysteryplay sets each on the ground's height)
       for (let r = 0; r < 3; r++) {
-        const R = 3.4 + r * 0.8, n = 16 + r * 4;
-        for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + r * 0.3, p = new THREE.Mesh(new THREE.CircleGeometry(0.13, 7), mat('sap')); p.rotation.x = -Math.PI / 2; p.scale.set(1, 1.4, 1); add(p, Math.cos(a) * R, 0.03, Math.sin(a) * R); }
+        const R = 3.6 + r * 1.0, n = Math.round((2 * Math.PI * R) / 0.95);
+        for (let i = 0; i < n; i++) {
+          const a = (i / n) * Math.PI * 2 + r * 0.4, side = i % 2 ? 0.17 : -0.17, q = print();
+          q.position.set(Math.cos(a) * (R + side), 0, Math.sin(a) * (R + side));
+          q.rotation.y = -a; q.scale.setScalar(1.15);
+          g.add(q);
+        }
       }
       break;
     }
@@ -95,8 +107,29 @@ export function buildProp(kind: string): THREE.Group {
       break;
     }
     case 'skyform': {
-      const b = new THREE.Mesh(new THREE.CapsuleGeometry(6, 60, 4, 12), sky()); b.rotation.z = Math.PI / 2; add(b);
-      const r = new THREE.Mesh(new THREE.TorusGeometry(10, 1.2, 6, 20), sky()); r.rotation.y = Math.PI / 2; add(r, -14, 0, 0);
+      // drawn on the films' ship (cinematic/ship.ts: the same lathe profile, ring, wings, bells and dome, in its own units,
+      // nose along +z), large and far up: pale and soft-lit, a little translucent, a warm line of windows round the ring
+      // and a haze behind it, so it reads as that ship seen in a half-light, not as a toy
+      const S = 5, P = [[0, 0], [0.5, 0.2], [0.9, 1.2], [1.0, 3], [0.8, 4], [0.85, 6], [0.6, 7.5], [0.7, 9], [1.1, 10], [1.1, 11], [0.5, 11.6]];
+      const ship = new THREE.Group(); ship.scale.setScalar(S); g.add(ship);
+      const spine = new THREE.LatheGeometry(P.map(([r, y]) => new THREE.Vector2(r, y)), 40); spine.rotateX(-Math.PI / 2); spine.translate(0, 0, 6);
+      ship.add(new THREE.Mesh(spine, dream()));
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.32, 12, 72), dream()); ring.position.z = 1.2; ship.add(ring); ring.name = 'ring';
+      for (let i = 0; i < 4; i++) { const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 6.4, 6), dream(true)); sp.rotation.z = (i / 4) * Math.PI; ring.add(sp); }
+      for (let i = 0; i < 48; i++) { const a = (i / 48) * Math.PI * 2, w = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.05), glow(0xffd49a)); w.position.set(Math.cos(a) * 3.2, Math.sin(a) * 3.2, 0.34); w.rotation.z = a; ring.add(w); }
+      for (const sx of [-1, 1]) {
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.05, 1.4), dream(true)); wing.position.set(sx * 3.4, 0, -2.6); ship.add(wing);
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.4, 6), dream(true)); arm.rotation.z = Math.PI / 2; arm.position.set(sx * 1.1, 0, -2.6); ship.add(arm);
+      }
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + Math.PI / 4, bell = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.5, 0.9, 14, 1, true), dream(true));
+        (bell.material as THREE.Material).side = THREE.DoubleSide; bell.rotation.x = Math.PI / 2; bell.position.set(Math.cos(a) * 0.65, Math.sin(a) * 0.65, -6.0); ship.add(bell);
+      }
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.7, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), glow(0xbfe0ff)); dome.position.set(0, 0.55, 4.2); dome.scale.set(1, 0.6, 1.4); ship.add(dome);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(1.02, 1.02, 0.25, 24, 1, true), glow(0xf2d9a8)); band.rotation.x = Math.PI / 2; band.position.z = 3; ship.add(band);
+      // a soft haze round it
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glintMap(), color: 0xdfe9ff, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+      halo.scale.set(95, 60, 1); halo.position.set(0, 0, 0); halo.renderOrder = -1; g.add(halo);
       break;
     }
     case 'groundline': {
@@ -116,13 +149,13 @@ export function buildProp(kind: string): THREE.Group {
     case 'notchstick': { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.32, 6), mat('wood')); s.rotation.z = Math.PI / 2; add(s, 0, 0.02, 0); for (let i = 0; i < 10; i++) add(box(0.003, 0.026, 0.026, 'dark'), -0.13 + i * 0.024 + Math.floor(i / 5) * 0.03, 0.02, 0); break; }
     default: add(ball(0.05, 'pale'));
   }
-  g.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = kind !== 'skyform' && kind !== 'glowpoint' && kind !== 'glowfield'; o.receiveShadow = true; } });
+  g.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = kind !== 'skyform' && kind !== 'glowpoint' && kind !== 'glowfield' && kind !== 'dotrings'; o.receiveShadow = true; } });
   return g;
 }
 
-/** A soft glint over a thing off the path (seen within a few metres): a small additive sprite that breathes. */
+/** A soft round light (a radial gradient), shared by the glints, the fires' glow and the dream's haze. */
 let glintTex: THREE.Texture | null = null;
-export function buildGlint(): THREE.Sprite {
+function glintMap(): THREE.Texture {
   if (!glintTex) {
     const c = document.createElement('canvas'); c.width = c.height = 64;
     const x = c.getContext('2d')!, g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -130,7 +163,51 @@ export function buildGlint(): THREE.Sprite {
     x.fillStyle = g; x.fillRect(0, 0, 64, 64);
     glintTex = new THREE.CanvasTexture(c);
   }
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glintTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
+  return glintTex;
+}
+/** A soft glint over a thing off the path (seen within a few metres): a small additive sprite that breathes. */
+export function buildGlint(): THREE.Sprite {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glintMap(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
   s.scale.setScalar(0.35); s.name = 'my.glint';
   return s;
+}
+
+/** A small fire seen far off at night: a hot core, a flame, and a wide warm glow, big enough to count from far away. */
+const FIRE_GLOW: THREE.SpriteMaterial[] = [];
+function fireGlow(k: number) { return (FIRE_GLOW[k] ??= new THREE.SpriteMaterial({ map: glintMap(), color: k ? 0xffa040 : 0xffe0a0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: k ? 0.7 : 0.95, fog: false })); }
+function fire(big: boolean): THREE.Group {
+  const f = new THREE.Group(), s = big ? 2.4 : 1.5;
+  const core = new THREE.Mesh(new THREE.SphereGeometry(0.22 * s, 8, 6), glow(0xffd890)); core.position.y = 0.25 * s; f.add(core);
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.26 * s, 0.9 * s, 7, 1, true), glow(0xff9a3a)); flame.position.y = 0.6 * s; f.add(flame);
+  const near = new THREE.Sprite(fireGlow(0)); near.scale.set(1.6 * s, 2.0 * s, 1); near.position.y = 0.55 * s; f.add(near);
+  const far = new THREE.Sprite(fireGlow(1)); far.scale.set(4 * s, 3.4 * s, 1); far.position.y = 0.6 * s; f.add(far);
+  // the faint lit ground and stones round it
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.3 * s, 0.55 * s, 9), mat('ash')); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; f.add(ring);
+  f.userData.flame = flame; f.userData.glow = far;
+  return f;
+}
+/** Each fire's flame and glow breathe a little, out of step with the others (a scene's tick calls this). */
+export function flicker(g: THREE.Object3D, t: number) {
+  g.children.forEach((f, i) => {
+    const fl = f.userData.flame as THREE.Object3D | undefined, gl = f.userData.glow as THREE.Object3D | undefined;
+    if (!fl || !gl) return;
+    const k = 1 + 0.12 * Math.sin(t * 7.3 + i * 1.9) + 0.07 * Math.sin(t * 13.1 + i * 0.7);
+    fl.scale.set(1, k, 1); gl.scale.setScalar(1); gl.scale.multiplyScalar(0.92 + 0.1 * k);
+  });
+}
+
+/** One print in soft ground: pressed in (a dark wet bed with a sheen), four toe pits ahead of it, the soil it pushed out
+ *  heaped at the back and sides. Its foot at y 0, pointing along +z. */
+function print(): THREE.Group {
+  const p = new THREE.Group();
+  // the pushed-out lip low and the soil's own colour (take MYST2 a: a round orange rim read as a rubber ring)
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.03, 4, 14), mat('spoil')); rim.rotation.x = -Math.PI / 2; rim.scale.set(1, 1.4, 0.22); rim.position.y = 0.004; p.add(rim);
+  const heap = ball(0.08, 'spoil', 7); heap.scale.set(1.5, 0.18, 0.8); heap.position.set(0, 0.004, -0.25); p.add(heap);
+  const bed = new THREE.Mesh(new THREE.CircleGeometry(0.15, 14), mat('mud')); bed.rotation.x = -Math.PI / 2; bed.scale.set(1, 1.35, 1); bed.position.y = 0.006; p.add(bed);
+  const wet = new THREE.Mesh(new THREE.RingGeometry(0.11, 0.15, 14), mat('wet')); wet.rotation.x = -Math.PI / 2; wet.scale.set(1, 1.35, 1); wet.position.y = 0.008; p.add(wet);
+  for (let i = 0; i < 4; i++) {
+    const a = -0.75 + i * 0.5, toe = new THREE.Mesh(new THREE.CircleGeometry(0.045, 8), mat('mud'));
+    toe.rotation.x = -Math.PI / 2; toe.scale.set(0.8, 1.3, 1); toe.position.set(Math.sin(a) * 0.2, 0.007, 0.2 + Math.cos(a) * 0.07); p.add(toe);
+  }
+  return p;
 }
