@@ -948,18 +948,54 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
   const COUNTER_H = 0.92; // a shop counter's top above the floor (it was 1.04, a bar's height: the phone job's hand went into it)
   // one set of materials for all the rooms (on phones every material is a draw of the whole street)
   // (lit from inside: a warm glow of their own, or the street's violet sky light turned them lilac; plaster walls, a tiled floor)
-  const roomWallM = new THREE.MeshStandardMaterial({ color: 0xefe4d2, roughness: 0.85, emissive: 0x3a2a18, emissiveIntensity: 0.55 }), roomFloorM = new THREE.MeshStandardMaterial({ color: 0xc9b9a4, roughness: 0.45, metalness: 0.05, emissive: 0x1e150c, emissiveIntensity: 0.5 });
-  tex('plaster', [roomWallM], [2.2, 1.1], '512'); tex('pavement', [roomFloorM], [3, 2.5], '512');
+  // Still flat and lilac on the GPU (take after3): the street's violet sky light (the hemisphere and the sky map) lit the
+  // rooms as it lights the street. In a room its indirect light is a lamp's warm white at the same brightness (the shader
+  // below), and each shop has its own walls, floor and a dado band with a rail (phones: the one shared look, no band)
+  const warmRoom = <M extends THREE.MeshStandardMaterial>(m: M) => Object.assign(m, {
+    onBeforeCompile(this: THREE.Material, sh: THREE.WebGLProgramParametersWithUniforms) {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+  #if defined( RE_IndirectDiffuse )
+  { const vec3 lamp = vec3(1.16, 0.97, 0.76); irradiance = mix(irradiance, dot(irradiance, vec3(0.3, 0.55, 0.15)) * lamp, 0.9); iblIrradiance = mix(iblIrradiance, dot(iblIrradiance, vec3(0.3, 0.55, 0.15)) * lamp, 0.9); }
+  #endif`);
+      nearFade(this, sh);
+    },
+  });
+  const ROOM_LOOKS: Record<string, { wall: number; floor: number; floorSet: string; rep: [number, number]; dado: number }> = {
+    capple: { wall: 0xf4eee4, floor: 0xd9c4a2, floorSet: 'planks', rep: [3, 2.5], dado: 0x2a2e36 }, // white walls, pale oak, a graphite band
+    lamazon: { wall: 0xeadcc4, floor: 0xbcb2a4, floorSet: 'pavement', rep: [3, 2.5], dado: 0xe58a12 }, // a depot: concrete, the orange band
+    chai: { wall: 0xe8b47c, floor: 0xa8724a, floorSet: 'planks', rep: [3, 2.5], dado: 0x5c3520 }, // ochre, old boards, dark wood below
+    dawai: { wall: 0xe2f0e6, floor: 0xf2efe8, floorSet: 'floor', rep: [2.4, 2], dado: 0x2a8a70 }, // the chemist: mint, pale tiles, teal
+    biryani: { wall: 0xe8a060, floor: 0xd8b48e, floorSet: 'floor', rep: [2.4, 2], dado: 0x8a2626 }, // saffron, chequered tiles, deep red
+  };
+  const roomCeilM = warmRoom(new THREE.MeshStandardMaterial({ color: 0xf3ece0, roughness: 0.9, emissive: 0x3a2814, emissiveIntensity: 0.5 }));
+  const roomLook = (() => {
+    const made = new Map<string, { inM: THREE.MeshStandardMaterial; flM: THREE.MeshStandardMaterial; dadoM: THREE.MeshStandardMaterial | null }>();
+    const mk = (wall: number, floor: number, floorSet: string, rep: [number, number], dado: number | null) => {
+      const inM = warmRoom(new THREE.MeshStandardMaterial({ color: wall, roughness: 0.85, emissive: 0x3a2814, emissiveIntensity: 0.5 }));
+      const flM = warmRoom(new THREE.MeshStandardMaterial({ color: floor, roughness: 0.5, metalness: 0.03, emissive: 0x24180c, emissiveIntensity: 0.45 }));
+      tex('plaster', [inM], [2.2, 1.1], '512'); tex(floorSet, [flM], rep, '512');
+      return { inM, flM, dadoM: dado === null ? null : warmRoom(new THREE.MeshStandardMaterial({ color: dado, roughness: 0.6, emissive: 0x1c140a, emissiveIntensity: 0.4 })) };
+    };
+    return (id: string) => {
+      const key = rich ? id : 'one';
+      if (!made.has(key)) { const L = ROOM_LOOKS[id] ?? ROOM_LOOKS.capple; made.set(key, rich ? mk(L.wall, L.floor, L.floorSet, L.rep, L.dado) : mk(0xefe4d2, 0xc9b9a4, 'pavement', [3, 2.5], null)); }
+      return made.get(key)!;
+    };
+  })();
   const copperM = new THREE.MeshStandardMaterial({ color: 0x6e4526, roughness: 0.35, metalness: 0.85 });
   const counterTopM = new THREE.MeshStandardMaterial({ color: 0xd9cfbe, roughness: 0.35 }), brassM = new THREE.MeshStandardMaterial({ color: 0xc99a3c, roughness: 0.3, metalness: 0.9 });
   const darkM = new THREE.MeshStandardMaterial({ color: 0x23272e, roughness: 0.45, metalness: 0.4 }), boxM = new THREE.MeshStandardMaterial({ color: 0xc89b62, roughness: 0.9 });
   const lamOrangeM = new THREE.MeshStandardMaterial({ color: 0xff9900, roughness: 0.5, metalness: 0.3 });
   for (const r of roomAt) {
     const D = SHOP_ROOM.depth, H2 = SHOP_ROOM.height, sx = (d: number) => r.side * (FRONT + d), out = -r.side, yaw = out > 0 ? Math.PI / 2 : -Math.PI / 2;
-    const inM = roomWallM, flM = roomFloorM;
+    const { inM, flM, dadoM } = roomLook(r.id);
     const fl = add(new THREE.Mesh(new THREE.PlaneGeometry(D, SHOP_ROOM.half * 2), flM)); fl.rotation.x = -Math.PI / 2; fl.position.set(sx(D / 2), FLOOR + 0.006, r.z); fl.receiveShadow = true; fl.userData.ground = true;
-    const ce = add(new THREE.Mesh(new THREE.PlaneGeometry(D, SHOP_ROOM.half * 2), inM)); ce.rotation.x = Math.PI / 2; ce.position.set(sx(D / 2), r.top - 0.01, r.z);
-    for (const [zz, ry] of [[r.z + SHOP_ROOM.half - 0.01, Math.PI], [r.z - SHOP_ROOM.half + 0.01, 0]] as [number, number][]) plane(D, H2, inM, sx(D / 2), FLOOR + H2 / 2, zz, ry);
+    const ce = add(new THREE.Mesh(new THREE.PlaneGeometry(D, SHOP_ROOM.half * 2), roomCeilM)); // (a pale ceiling over every room's own walls) ce.rotation.x = Math.PI / 2; ce.position.set(sx(D / 2), r.top - 0.01, r.z);
+    for (const [zz, ry] of [[r.z + SHOP_ROOM.half - 0.01, Math.PI], [r.z - SHOP_ROOM.half + 0.01, 0]] as [number, number][]) {
+      plane(D, H2, inM, sx(D / 2), FLOOR + H2 / 2, zz, ry);
+      // the band along the side walls, a rail on it (in a centimetre, then two)
+      if (dadoM) { const ins = ry === 0 ? 1 : -1; plane(D - 0.1, 0.95, dadoM, sx(D / 2), FLOOR + 0.475, zz + ins * 0.012, ry); box(D - 0.1, 0.05, 0.02, frameM, sx(D / 2), FLOOR + 0.97, zz + ins * 0.016).castShadow = false; }
+    }
     // the inside of the street wall over the glass, so the room is closed above the front from in here too
     plane(SHOP_ROOM.half * 2, r.top - FLOOR - 3.0, inM, sx(0.02), (r.top + FLOOR + 3.0) / 2, r.z, -yaw);
     // two light panels in the ceiling, and on bigger screens a real light (the phone shop's, as before: no new lights)
@@ -1376,6 +1412,7 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
     for (const m of carMeshes) m.setMatrixAt(NCAR + i, M0); cars.setColorAt(NCAR + i, new THREE.Color(c));
   });
   const CM = new THREE.Matrix4(), CQ = new THREE.Quaternion(), CP = new THREE.Vector3(), C1 = new THREE.Vector3(1, 1, 1), YAX = new THREE.Vector3(0, 1, 0);
+  const PT = { x: 0, z: 0, yaw: 0, v: 0 };
   const drive = (dt: number, _time: number) => {
     traffic.forEach((c, i) => {
       // slow for you, or for the car ahead on the loop
@@ -1385,7 +1422,17 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
       // its side kept you from crossing: the P9 take, stuck behind it at (-0.4, -49) for five minutes)
       const FRONT = 2.7, fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
       const inWay = (x: number, z: number, side: number) => { const dx = x - c.x, dz = z - c.z, al = dx * fx + dz * fz; return Math.abs(dx * fz - dz * fx) < side ? al : -1; };
-      if (you) { const ahead = inWay(you.position.x, you.position.z, 1.6); if (ahead > FRONT) gap = Math.min(gap, ahead - 4.0); }
+      if (you) {
+        const ux = you.position.x, uz = you.position.z, ahead = inWay(ux, uz, 1.6); if (ahead > FRONT) gap = Math.min(gap, ahead - 4.0);
+        // and along its own way ahead, not only straight on: round a turning circle its heading points off the curve, so
+        // a car rounding it came on at speed and passed a hand's breadth from you in the road (GPU take after3). It stops
+        // with its nose a metre and more short of where its path comes nearest you, and passes no nearer than 1.9 m from
+        // its middle to you (round the circles 2.5: its nose swings out)
+        if ((ux - c.x) ** 2 + (uz - c.z) ** 2 < 17 * 17) for (let a = 1; a <= 15; a += 0.5) {
+          LOOP.at(c.s + a, PT); const r = PT.z < LOOP_S + 0.5 || PT.z > LOOP_N - 0.5 || Math.abs(PT.x) > CAR_LANE + 0.05 ? 2.5 : 1.9;
+          if ((ux - PT.x) ** 2 + (uz - PT.z) ** 2 < r * r) { gap = Math.min(gap, a - 3.4); break; }
+        }
+      }
       for (const o of traffic) if (o !== c) { const ahead = (o.s - c.s + LOOP.length) % LOOP.length; if (ahead > 0) gap = Math.min(gap, ahead - 6.5); }
       // and for anyone in its way: a card of the crowd, a body walking one, a townsperson (cars never pass through people)
       for (const q of dense.cards) { const ahead = inWay(q.x, q.z, 1.5); if (ahead > FRONT && ahead < 16) gap = Math.min(gap, ahead - 4.2); }
@@ -2157,8 +2204,9 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
   const tweens: ((dt: number) => boolean)[] = [];
   const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   const boxOf = (o: THREE.Object3D, pad = 0) => { o.updateWorldMatrix(true, true); const b = new THREE.Box3().setFromObject(o); return b.expandByScalar(pad); };
-  /** The wrist's goal for a palm on a point: back towards him along the floor (`back` m) and up (`up` m). */
-  const wrist = (touch: THREE.Vector3, from: THREE.Vector3, back: number, up: number) => { const d = V(touch.x - from.x, 0, touch.z - from.z).normalize(); return touch.clone().addScaledVector(d, -back).add(V(0, up, 0)); };
+  // the hand is laid on the thing by the rig's hold (away.ts startStep): `palm` the way the palm faces, `fingers` along it,
+  // `radius` for a thing held round; the touch point is where the palm's skin goes (on the surface)
+  const DOWN = V(0, -1, 0), UPW = V(0, 1, 0);
   const hide = (o: THREE.Object3D | undefined) => () => { if (o) o.visible = false; };
   /** Into the right hand (the bone), as it is in the world now: a jacket picked up goes with the hand. */
   const toHand = (o: THREE.Object3D | undefined, drop = 0) => (hand?: THREE.Object3D | null) => { if (!o || !hand) { if (o) o.visible = false; return; } hand.updateWorldMatrix(true, false); const at = hand.getWorldPosition(new THREE.Vector3()).add(V(0, -drop, 0)); hand.attach(o); o.position.copy(hand.worldToLocal(at)); };
@@ -2168,11 +2216,11 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
   const def = (id: string, fn: () => void) => { try { fn(); } catch (e) { delete job[id]; console.error(`city: the ${id} job has no thing to be done at`, e); } };
   def('paratha', () => {
     // eat Mum's paratha: off the plate on the counter, eaten, Mum on the tablet's call beside it
-    const st = V(10.78, FLOOR, 62.44), para = jobBits.paratha, tp = para.position.clone().add(V(0, 0.01, 0.04));
+    const st = V(10.78, FLOOR, 62.44), para = jobBits.paratha, tp = para.position.clone().add(V(0, 0.006, 0.04));
     const scr = jobBits.mumScreen as THREE.Mesh, scrM = scr.material as THREE.MeshBasicMaterial;
     job.paratha = { stand: st, face: V(10.95, KITCHEN_TOP, 61.6), prop: { name: 'kitchen counter (plate)', box: new THREE.Box3(V(10.4, FLOOR, 61.56), V(14.6, KITCHEN_TOP, KITCHEN_FRONT)) },
       steps: [
-        { kind: 'use', at: wrist(tp, st, 0.06, 0.035), touch: tp, secs: 1.2, contactAt: 0.6, contact: hide(para), start: () => { scrM.color.setHex(0xffffff); } },
+        { kind: 'use', at: tp, touch: tp, palm: DOWN, secs: 1.3, contactAt: 0.62, contact: hide(para), start: () => { scrM.color.setHex(0xffffff); } },
         { kind: 'eat', secs: 2.8 },
         { kind: 'eat', secs: 1.6, start: () => { tweens.push(((k) => (dt: number) => { k += dt; if (k > 2.5) { scrM.color.setHex(0x0c0c0c); return false; } return true; })(0)); } },
       ] };
@@ -2182,9 +2230,9 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
     const st = V(12.66, FLOOR, 62.44), jk = jobBits.jacket, bag = jobBits.bag, tj = jk.position.clone().add(V(0, 0.03, 0.05)), tb = bag.position.clone().add(V(0.05, 0.18, 0.06)), tz = bag.position.clone().add(V(0.0, 0.18, 0.11));
     job.pack = { stand: st, face: V(12.65, KITCHEN_TOP, 61.6), prop: { name: 'kitchen counter (jacket and bag)', box: new THREE.Box3(V(10.4, FLOOR, 61.56), V(14.6, KITCHEN_TOP, KITCHEN_FRONT)).union(boxOf(jk)).union(boxOf(bag)), solid: new THREE.Box3(V(10.4, FLOOR, 61.56), V(14.6, KITCHEN_TOP, KITCHEN_FRONT)) },
       steps: [
-        { kind: 'use', at: wrist(tj, st, 0.06, 0.035), touch: tj, secs: 1.1, contactAt: 0.6, contact: toHand(jk, 0.04) },
-        { kind: 'use', at: wrist(tb, st, 0.06, 0.04), touch: tb, secs: 1.1, contactAt: 0.55, contact: hide(jk) },
-        { kind: 'use', at: wrist(tz, st, 0.06, 0.04), touch: tz, secs: 1.1 },
+        { kind: 'use', at: tj, touch: tj, palm: DOWN, secs: 1.3, contactAt: 0.62, contact: toHand(jk, 0.04) },
+        { kind: 'use', at: tb, touch: tb, palm: DOWN, secs: 1.2, contactAt: 0.6, contact: hide(jk) },
+        { kind: 'use', at: tz, touch: tz, palm: DOWN, secs: 1.2, contactAt: 0.6 },
       ] };
   });
   def('phone', () => {
@@ -2192,20 +2240,20 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
     const ph = jobBits.myphone, st = V(FRONT + SHOP_ROOM.counter + 0.1 - 0.36, FLOOR, 43.03), tp = ph.position.clone().add(V(0, 0.006, 0));
     job.phone = { stand: st, face: V(FRONT + SHOP_ROOM.counter + 0.9, 1.4, 43.2), prop: { name: 'Capple counter', box: new THREE.Box3(V(FRONT + SHOP_ROOM.counter, FLOOR, 43.2 - 2.3), V(FRONT + SHOP_ROOM.counter + 0.66, FLOOR + COUNTER_H, 43.2 + 1.6)) },
       steps: [
-        { kind: 'use', at: wrist(tp, st, 0.07, 0.035), touch: tp, secs: 1.3, contactAt: 0.62, contact: hide(ph) },
+        { kind: 'use', at: tp, touch: tp, palm: DOWN, secs: 1.3, contactAt: 0.62, contact: hide(ph) },
         { kind: 'type', secs: 2.2, prop: 'phone' },
       ] };
   });
   def('parcel', () => {
     // the parcel: the code on the locker's screen, its door swings open, the parcel out, held in both hands
     const scr = jobBits.lockerScreen, door = jobBits.lockerDoor, pc = jobBits.parcel, sd = -1;
-    const st = V(sd * (FRONT + SHOP_ROOM.depth - 0.45 - 0.38), FLOOR, 30.0), ts = scr.position.clone().add(V(-sd * 0.02, -0.1, 0.06)), tc = pc.position.clone().add(V(-sd * 0.15, 0.02, 0));
+    const st = V(sd * (FRONT + SHOP_ROOM.depth - 0.45 - 0.38), FLOOR, 30.0), ts = scr.position.clone().add(V(-sd * 0.016, -0.1, 0.06)), tc = pc.position.clone().add(V(-sd * 0.11, 0.1, 0)); // (the screen's face; the parcel's top, 4 cm in from its near edge)
     job.parcel = { stand: st, face: V(sd * (FRONT + SHOP_ROOM.depth), 1.2, 30.0), prop: { name: 'Lamazon lockers', solid: new THREE.Box3(V(sd * (FRONT + SHOP_ROOM.depth), FLOOR, 30 - 2.42), V(sd * (FRONT + SHOP_ROOM.depth - 0.42), FLOOR + 2.3, 29.99)), // (from 3 cm behind its face: a fingertip on the screen is not in it)
       // (the cabinet beside the open cell: the hand goes into the cell)
       box: new THREE.Box3(V(sd * (FRONT + SHOP_ROOM.depth), FLOOR, 30 - 2.42), V(sd * (FRONT + SHOP_ROOM.depth - 0.47), FLOOR + 2.3, 30 + 2.42)) },
       steps: [
-        { kind: 'use', at: wrist(ts, st, 0.07, 0.0), touch: ts, secs: 1.5 },
-        { kind: 'use', at: wrist(tc, st, 0.1, 0.03), touch: tc, inside: true, secs: 1.3, contactAt: 0.6, contact: hide(pc), start: () => { tweens.push(((k) => (dt: number) => { k = Math.min(1, k + dt / 0.45); door.rotation.y = sd * 1.7 * k * k * (3 - 2 * k); return k < 1; })(0)); } },
+        { kind: 'use', at: ts, touch: ts, palm: V(sd, 0, 0), fingers: UPW, secs: 1.5, contactAt: 0.6 },
+        { kind: 'use', at: tc, touch: tc, palm: DOWN, fingers: V(sd, 0, 0), inside: true, secs: 1.4, contactAt: 0.62, contact: hide(pc), start: () => { tweens.push(((k) => (dt: number) => { k = Math.min(1, k + dt / 0.45); door.rotation.y = sd * 1.7 * k * k * (3 - 2 * k); return k < 1; })(0)); } },
         { kind: 'carry', secs: 1.3, prop: 'box', face: V(0, 1.2, 30.0) }, // turned to go, the parcel in both hands
       ] };
   });
@@ -2213,10 +2261,12 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
     // the chai: a glass off the stall's table, drunk, Skyvra across it with her ledger
     const st = V(7.32, FLOOR, 12.56), glass = add(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.026, 0.085, 12), new THREE.MeshStandardMaterial({ color: 0xd88a3a, roughness: 0.15, transparent: true, opacity: 0.85 })));
     glass.position.set(7.02, CHAI_TOP + 0.043, 12.66); glass.name = 'chaiGlass'; glass.userData.keep = true;
-    const tg = glass.position.clone().add(V(0, 0.02, 0));
+    // held round its side in the right hand: the palm faces in (to his left), the fingers on round the far side; the
+    // touch is the glass's side under the palm, a centimetre over its middle
+    const gf = V(glass.position.x - st.x, 0, glass.position.z - st.z).normalize(), gl = V(gf.z, 0, -gf.x), tg = glass.position.clone().add(V(0, 0.01, 0)).addScaledVector(gl, -0.03);
     job.chai = { stand: st, face: V(6.4, 1.2, 13.2), prop: { name: 'chai stall table (glass)', box: new THREE.Box3(V(5.72, FLOOR, 11.92), V(7.08, CHAI_TOP, 13.28)).union(boxOf(glass)), solid: new THREE.Box3(V(5.91, FLOOR, 12.11), V(6.89, CHAI_TOP, 13.09)) }, // (the square inside the round top: its corners are air)
       steps: [
-        { kind: 'use', at: wrist(tg, st, 0.06, 0.03), touch: tg, secs: 1.2, contactAt: 0.6, contact: hide(glass) },
+        { kind: 'use', at: tg, touch: tg, palm: gl, fingers: gf, radius: 0.03, secs: 1.3, contactAt: 0.62, contact: hide(glass) },
         { kind: 'drink', secs: 2.4 },
       ] };
   });
@@ -2224,13 +2274,14 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
     // the tram door: a hand flat on its leaf, holding it while Bolzar fixes the latch
     const st = V(-3.86, hx(-3.86), -28.9), tl = V(-2.2 - 1.255 - 0.015, 1.22, -28.72);
     job.tram = { stand: st, face: V(-3.4, 1.2, -28.85), prop: { name: 'tram door', box: new THREE.Box3(V(-2.2 - 1.27, 0.55, TRAM_Z + 2.91 - 0.64), V(-2.2 - 1.24, 2.6, TRAM_Z + 2.91 + 0.64)) },
-      steps: [{ kind: 'use', at: wrist(tl, st, 0.11, 0.0), touch: tl, secs: 2.6 }] };
+      steps: [{ kind: 'use', at: tl, touch: tl, palm: V(1, 0, 0), fingers: UPW, secs: 2.6, contactAt: 0.4 }] };
   });
   def('ring', () => {
     // the ring light: caught on the fountain's rim, picked off it
-    const st = V(0.2, FLOOR, -41.33), rl = jobBits.ringLight, tr = rl.position.clone().add(V(0, 0.0, 0.08));
-    job.ring = { stand: st, face: rl.position, prop: { name: 'fountain spout', box: new THREE.Box3(V(0.28, 0.7, -41.8), V(0.44, 1.18, -41.5)), solid: new THREE.Box3(V(0.31, 0.7, -41.77), V(0.41, 1.04, -41.67)) },
-      steps: [{ kind: 'use', at: wrist(tr, st, 0.06, 0.03), touch: tr, inside: true, secs: 1.3, contactAt: 0.6, contact: toHand(rl, 0.03) }] };
+    // by the top of its hoop (it hangs from the spout through its middle): the palm on the tube, the fingers over it
+    const st = V(0.2, FLOOR, -41.33), rl = jobBits.ringLight, tr = rl.position.clone().add(V(0, 0.22, 0).applyEuler(rl.rotation)).add(V(0, 0.03, 0));
+    job.ring = { stand: st, face: rl.position, prop: { name: 'fountain spout (the ring on it)', box: new THREE.Box3(V(0.28, 0.7, -41.8), V(0.44, 1.18, -41.5)).union(boxOf(rl)), solid: new THREE.Box3(V(0.31, 0.7, -41.77), V(0.41, 1.04, -41.67)) },
+      steps: [{ kind: 'use', at: tr, touch: tr, palm: DOWN, fingers: V(0, 0, -1), radius: 0.03, inside: true, secs: 1.4, contactAt: 0.62, contact: toHand(rl, 0.03) }] };
   });
   const tasks: AwayTask[] = TASKS.map((x) => ({ id: x.id, pos: new THREE.Vector3(x.x, hx(x.x), x.z), radius: x.r ?? 1.8, label: label(`city.task.${x.id}`), need: x.need, ...job[x.id] }));
   // townsfolk and friends answer whenever you like; they never count towards leaving
@@ -2251,6 +2302,37 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
       const l = grid.get(gkey(i, j)); if (l) for (const k of l) if (stampOf[k] !== stampN) { stampOf[k] = stampN; cand.push(k); }
     }
     return cand.sort((a, b) => a - b);
+  };
+  /** A walk across the square (south of SQUARE_Z, between the shop fronts): a breadth-first search on a 0.4 m grid round
+   *  everything standing in it (walls and props, grown by a body's 0.4 m), then pulled straight where the line is clear.
+   *  The grid is made again when boxes are added. Start and goal in a blocked cell use the nearest free one. */
+  const SQ = { G: 0.4, X0: -FRONT + 0.4, Z0: S + 1, nx: 0, nz: 0, n: -1, free: new Uint8Array(0) };
+  const squareRoute = (ax: number, az: number, bx: number, bz: number): [number, number][] => {
+    const { G, X0, Z0 } = SQ;
+    if (SQ.n !== blocks.length) {
+      SQ.n = blocks.length; SQ.nx = Math.ceil((FRONT - 0.4 - X0) / G) + 1; SQ.nz = Math.ceil((SQUARE_Z + 4 - Z0) / G) + 1;
+      const f = SQ.free = new Uint8Array(SQ.nx * SQ.nz).fill(1), R = 0.4;
+      for (const k of wallsNear(X0, Z0, FRONT, SQUARE_Z + 4)) {
+        const b = blocks[k]; if (b.max.y <= 0.25 || b.min.y >= 1.8) continue;
+        const i0 = Math.max(0, Math.floor((b.min.x - R - X0) / G)), i1 = Math.min(SQ.nx - 1, Math.ceil((b.max.x + R - X0) / G));
+        const j0 = Math.max(0, Math.floor((b.min.z - R - Z0) / G)), j1 = Math.min(SQ.nz - 1, Math.ceil((b.max.z + R - Z0) / G));
+        for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) f[i * SQ.nz + j] = 0;
+      }
+    }
+    const { nx, nz, free } = SQ, cell = (x: number, z: number) => [Math.max(0, Math.min(nx - 1, Math.round((x - X0) / G))), Math.max(0, Math.min(nz - 1, Math.round((z - Z0) / G)))];
+    const nearFree = (c: number[]) => { if (free[c[0] * nz + c[1]]) return c[0] * nz + c[1]; for (let r = 1; r < 8; r++) for (let di = -r; di <= r; di++) for (let dj = -r; dj <= r; dj++) { const i = c[0] + di, j = c[1] + dj; if (i >= 0 && j >= 0 && i < nx && j < nz && free[i * nz + j]) return i * nz + j; } return -1; };
+    const s0 = nearFree(cell(ax, az)), g0 = nearFree(cell(bx, bz));
+    if (s0 < 0 || g0 < 0) return [[ax, az], [bx, bz]];
+    const prev = new Int32Array(nx * nz).fill(-1), q = new Int32Array(nx * nz); let qh = 0, qt = 0; q[qt++] = s0; prev[s0] = s0;
+    while (qh < qt && prev[g0] < 0) { const c = q[qh++], i = (c / nz) | 0, j = c % nz; for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const u = i + di, w = j + dj; if (u < 0 || w < 0 || u >= nx || w >= nz) continue; const k = u * nz + w; if (!free[k] || prev[k] >= 0 || (di && dj && (!free[u * nz + j] || !free[i * nz + w]))) continue; prev[k] = c; q[qt++] = k; } }
+    if (prev[g0] < 0) return [[ax, az], [bx, bz]];
+    const path: number[] = []; for (let c = g0; ; c = prev[c]) { path.push(c); if (c === s0) break; } path.reverse();
+    const P = (c: number): [number, number] => [X0 + ((c / nz) | 0) * G, Z0 + (c % nz) * G];
+    // pulled straight: from each kept point, the furthest later one the line to which crosses only free cells
+    const sees = (a: number, b: number) => { const [x0, z0] = P(a), [x1, z1] = P(b), n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / (G * 0.5)); for (let t = 1; t < n; t++) { const [i, j] = cell(x0 + (x1 - x0) * t / n, z0 + (z1 - z0) * t / n); if (!free[i * nz + j]) return false; } return true; };
+    const out: [number, number][] = [[ax, az]]; let i = 0;
+    while (i < path.length - 1) { let k = path.length - 1; while (k > i + 1 && !sees(path[i], path[k])) k--; out.push(P(path[k])); i = k; }
+    out.push([bx, bz]); return out;
   };
   /**
    * The highest the follow camera may be (Infinity: no limit): under any roof over where you walk (an awning, a stall's
@@ -2437,6 +2519,17 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
           if (Math.abs(pts2[0][0] - x) > 0.05) pts2.unshift([x, z0]);
           return pts2;
         };
+        // the square (south of SQUARE_Z) is for people: no road to cross, but the tram, the fountain, benches, planters and
+        // bollards stand about in it, so no straight strip runs across it and the crossing search below sent the walker
+        // north to the turning circle and into the cars to get from the tram to the fountain (GPU take after4). In it:
+        // the grid search (squareRoute); into it or out of it: along your own pavement to its edge, then the grid
+        const inSq = (z: number) => z < SQUARE_Z - 0.5, edge = SQUARE_Z - 1;
+        if (inSq(cz) || inSq(ez)) {
+          if (inSq(cz) && inSq(ez)) return [...pts, ...squareRoute(cx, cz, ex, ez).slice(1), ...tail, [bx, bz]];
+          if (inSq(ez)) { const la = laneOf(cx); if (Math.abs(la - cx) > 0.5) pts.push([la, cz]); pts.push(...along(la, cz, edge)); return [...pts, ...squareRoute(la, edge, ex, ez).slice(1), ...tail, [bx, bz]]; }
+          const lb = laneOf(ex); pts.push(...squareRoute(cx, cz, lb, edge).slice(1));
+          if (Math.abs(ez - edge) > 0.5) pts.push(...along(lb, edge, ez)); return [...pts, ...tail, [bx, bz]];
+        }
         const onRoad = Math.abs(cx) < 5.2, from = onRoad ? cz : ez;
         let zx = from;
         if (crosses) for (let d = 0; d <= 24; d += 0.5) { if (clear(from + (from < cz ? d : -d))) { zx = from + (from < cz ? d : -d); break; } if (clear(from - (from < cz ? d : -d))) { zx = from - (from < cz ? d : -d); break; } }
