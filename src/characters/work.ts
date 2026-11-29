@@ -70,7 +70,7 @@ export function handDrill(s: number, base: THREE.Vector3, f: THREE.Vector3, r: T
  *  each piece is worked (m). Moved out to 0.48 and 0.55 m, the hands no longer reached the bow and the twig, and
  *  anim_qa's budgets for those scenes failed; kept where they were, with strokes that are not a metronome (bowSaw,
  *  barkPeel). NOT yet seen on the GPU. */
-export const E2_WORK = { barkY: 0.5, barkOut: 0.42, groundOut: 0.42, bowHand: 0.16, resinSide: 0.26 };
+export const E2_WORK = { barkY: 0.5, barkOut: 0.42, groundOut: 0.42, bowHand: 0.16, resinSide: 0.26, bowMid: 0.23, barkR: 0.14 };
 
 /** The resin worked with the twig (Episode Two): the stone at his right knee (E2_WORK.resinSide out to his right: in
  *  front of him the twig hand went round and round in front of his lap), the charcoal folded in a draw at a time, the
@@ -82,13 +82,15 @@ export function resinStir(k: number) {
   return { f: 0.03 - 0.06 * st.out, r: 0.012 * Math.sin(Math.PI * st.out), up: 0.015 * st.lift };
 }
 
-/** The bow's stroke across the spindle at k seconds (m to his right of its middle, -0.18..0.18): long strokes that
+/** The bow's stroke across the spindle at k seconds (m to his right of its middle E2_WORK.bowMid, -0.15..0.15: from
+ *  0.2 m and 18 cm each way the hand came in to his middle at the stroke's end, the arm into the body): long strokes that
  *  start slow, run faster, and a pause half way to settle the socket stone and the grip. */
 export function bowSaw(k: number) {
   // the pause: the stroke's clock slowed to a stop and eased back up (a held clock stopped the bow dead in a frame)
   const D = 0.9, x = Math.min(Math.max(k - 1.75, 0), D), held = (x - Math.sin((2 * Math.PI * x) / D) * D / (2 * Math.PI)) / 2, kk = k - held;
   const ph = 5.2 * kk + 0.9 * (1 - Math.cos(kk * 1.3));
-  return Math.sin(ph) * 0.18 * ease(k / 0.5);
+  // from the outer end, still (the bow drawn back at the start: from the middle, the hand crossed his body as he knelt)
+  return Math.cos(ph) * 0.15;
 }
 
 /** The bark strip split along the grain at k seconds: two peels by the right thumb from the middle out to his right,
@@ -96,8 +98,8 @@ export function bowSaw(k: number) {
 export function barkPeel(k: number) {
   for (const [a, len] of [[0.25, 0.9], [1.45, 0.8]]) {
     const u = (k - a) / len;
-    if (u >= 0 && u <= 1) return 0.1 * u * u * (3 - 2 * u);
-    if (u > 1 && u < 1.35) return 0.1 * (1 - ease((u - 1) / 0.35));
+    if (u >= 0 && u <= 1) return 0.08 * u * u * (3 - 2 * u);
+    if (u > 1 && u < 1.35) return 0.08 * (1 - ease((u - 1) / 0.35));
   }
   return 0;
 }
