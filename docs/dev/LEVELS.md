@@ -34,7 +34,7 @@ Built since (1.1): the Bazaar is the old town of a larger city. Its two squares 
 
 **The player's list. It is the tutorial: every step teaches one control on every device.**
 
-1. **Ammi calls (look, move).** The day opens in the flat, packing. Ammi asks if you ate. Eat the paratha on the counter.
+1. **Mum calls (look, move).** The day opens in the flat, packing. Mum asks if you ate. Eat the paratha on the counter.
 2. **Pack (interact, carry).** Pick up the charger, the jacket ("tell her I wore the jacket") and the snacks. Your bag shows in the inventory (menu).
 3. **Capple Store:** pick up the phone. This is the first conversation with a shop NPC.
 4. **Lamazon locker:** collect Nuvexa's parcel. Inside is a travel adapter and a suspicious amount of glitter.

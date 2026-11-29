@@ -115,6 +115,56 @@ Owner's copies: Downloads/BS_Game_v1.1/glitch_sweep CLIP10_p1_* + NOTES_10_pass1
 - NEXT, in order: watch d1 clips (hunt, L10, fish, holds) once joined (chain_d.sh runs the join), m1; the L4 fire arm
   snap; the craft-kneel leg snap; film end in the video path; L21 wide's light; the L18 camera in boughs; L8.fish stall.
 
+## 2026-11-29 the city, the owner's list (city agent: worktree ~/bs-cityfix, branches cityfix*; captures ~/bs-cap/cityfix)
+NOT signed off. Owner, verbatim: "The tasks in the city are very improper: randomly on a wall the task is being done. Out
+of nowhere Ammi is there; why is Ammi even a thing over there? We don't want any religion problem in the game. The
+fountain is in the middle of the road lol, cars are passing through it. The hand placement is improper while doing the
+task at the shop. Only one shop is where we can go inside. The glass is only visible from outside; from inside it looks
+like a door. If you move the camera angle you can see/pass through buildings: very low quality." Decisions are mine
+(~/bs-story/DECISIONS.md C1 to C5).
+- JOBS (city.ts `job`, stage.ts TaskStep, away.ts startStep/runScript): every list job has a spot to stand (`stand`), a
+  thing it faces (`face`), the box of its prop and a list of hand moves, each with its wrist goal set off the thing's
+  surface, its touch point and what it takes at its moment of contact. Walked up to the exact spot (the last few cm eased
+  in), then the moves one after another (queued, no walking off between them). Paratha: off the plate on the kitchen
+  counter (it was on the dining table, set at 0.63 m inside its 0.70 m top, out of a standing reach) and eaten; pack:
+  the jacket off the counter, into the open bag beside it, zipped; phone: his phone from the counter's front edge (counter 0.92 m, was 1.04), then a look at it;
+  parcel: Lamazon's locker wall (inside the shop now), the code on its screen, the cell's door swings open, the parcel
+  out; chai: a glass off the stall's table, Skyvra across it with her ledger (she was 5 m up the street); tram: a hand
+  flat on the door leaf (it was in the air where he stood); ring: caught on the fountain's rim (it was at his feet).
+- MUM (C1, C2): "Ammi" is "Mum" / माँ / ماں on screen (en, hi, ur; the moments' sealed strings; NAMES.md, VOICE_CAST.md,
+  LEVELS.md; ~/bs-story docs and episode_moments.json). Internal ids stay (`ammi.called`, `e1.w.ammi`, speaker `ammi`).
+  She is in the flat before she speaks: her note by the plate (`city.note.mum`) and her video call on a tablet on the
+  table (`city.call.mum`, painted face), ringing as you sit to eat, dark again after. Other religion-coded bits changed:
+  ur `pull.ai2` خدا حافظ -> الوداع; hi/ur `j.3` prayers -> worry; ur `j.1`, `j.5` امی -> ماں; the "Haji" dry fruits sign
+  -> "Kaju"; the chai stall's diya lantern -> a caged light. Re-voiced: city.done.paratha, city.done.gate, e1.w.ammi,
+  e1d.al.ammi, e1d.bc.ammi (en), and the hi/ur takes of e1.w.ammi, e1d.*.ammi, j.1, j.3, j.5.
+  TO THE LOCALISATION AGENT (~/bs-l10n, it owns i18n): I added `city.note.mum`, `city.call.mum` (en, hi, ur) and changed
+  the texts above in en/hi/ur only; I did NOT touch hl.json (your l10n4 has every key; please add Hinglish for my two
+  keys: "Maa · video call", the note "Paratha plate mein hai.|Jacket kursi pe hai.|Kahaniyan leke lautna.|  - Maa").
+  If your branch re-records hi/ur takes of e1.w.ammi / e1d.*.ammi / j.1 / j.3 / j.5, render them from the new texts.
+- THE SQUARE (C4): the cars drive a loop (city.ts carLoop: lanes x +-1.5, turning circles at z -16.5 and 70.5, slow
+  round them) and the street south of z -22 is paved over (setts), bollards across, benches and planters; the fountain
+  stands in it. Before, the cars ran the whole street at x +-1.7 and wrapped: through the fountain, the tram, the ring
+  job, the sky-rail's pylons (cityfuture.ts, x 2.4: now on the middle line, slimmer) and 0.4 m through every parked car
+  (no cars park in the bazaar now: two lanes, the pylons and the stalls' mats fill its 8 m). Tram rails down the
+  street. The fountain's collision is round (it was a 5.2 m square box), its base less flared.
+- SHOPS (C5): Capple, Lamazon (lockers, a returns counter), Chai Cosmos (urns, menu, tables), Dawai Dome (shelves, the
+  chemist behind the counter: `pharma` moved inside), Biryani Supernova (pots, menu, tables) can be walked into
+  (`ROOMS`, `roomOf`; the GPS walks in and out by the door). Pixel Mehndi is shut: shutter, CLOSED sign. No new lights
+  (only the phone shop's, as before).
+- GLASS: the rooms' front panes are two-sided (they were one-sided planes: from inside there was nothing, an open
+  gap), with frames, mullions, a transom, a frosted band; the door has a frame, header, threshold and its glass leaf
+  standing open into the shop; OPEN by the door.
+- CAMERA (city.ts clearance and keepOff, player.ts `wallHard`): a wall nearer you than the 0.7 m margin was skipped
+  (its entry was behind you), so with your back to a wall the camera swung through it; and the 1.3 m floor on the
+  follow distance put it inside walls you stood near. Now the margin shrinks to how near you stand, keepOff never
+  pushes it further off a wall than you are, and in the city the camera may come closer than 1.3 m rather than in.
+- CHECK: `tools/city_layout.py` (CI job city_layout): every job's touch points on its prop with a surface under or
+  behind them (rays), its spot clear of walls and reached on foot from the flat, facing the thing; each job played for
+  real with the palm's distance to the touch point at contact and how deep any hand point goes into the prop (Away
+  .handLog, per frame); nothing static on the cars' loop or the districts' car roads, no car in the square; every room's
+  glass there from inside; the follow camera from ~2000 spots, 8 headings, 4 pitches never inside a wall.
+  Hooks: `__bs.cityLayout()`, `__bs.cityCamProbe(pts)`, `__bs.awayHandLog`, `__bs.awayScriptOn`.
 ## 2026-11-29 languages: Hindi, Urdu and Hinglish all the way through (l10n agent: worktree ~/bs-l10n, branch l10n1)
 Owner: "Not all the dialogues are properly working: in between English comes out even though it's in Hindi, Urdu,
 Hinglish, and the texts are all English even in Hinglish"; "keep hinglish option as well". NOT signed off.

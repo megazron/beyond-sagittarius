@@ -42,6 +42,7 @@ jobs:
           - { name: mobile_smoke, run: 'python tools/mobile_smoke.py --shots "$RUNNER_TEMP/shots"' }
           - { name: crowd_smoke, run: 'python tools/crowd_smoke.py' }
           - { name: traffic_smoke, run: 'python tools/traffic_smoke.py' }
+          - { name: city_layout, run: 'python tools/city_layout.py --json "$RUNNER_TEMP/city_layout.json"' }
           - { name: soak_smoke, run: 'python tools/soak_smoke.py' }
           # phones: the city's memory at process level on the Mobile preset (renderer + GPU process PSS on software GL,
           # 2.89 GB on the laptop on 2026-11-23 at the crowd spot): a tripwire for now, to come down towards the phones' 400 MB
