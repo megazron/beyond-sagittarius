@@ -169,7 +169,9 @@ export function createInserts(deck: THREE.Group) {
         const sx = sd === 'L' ? -1 : 1, o = out[sd]; // which side of the yoke (x) this hand's horn is on
         o.at.copy(grips[sd]).add(new THREE.Vector3(0, SOCK_Y, 0)).applyMatrix4(stick.matrixWorld);
         o.fingers.set(-sx * 0.3, 0, -1).normalize().applyQuaternion(q);
-        o.palm.set(-sx, 0, -0.3).normalize().applyQuaternion(q);
+        // (asked level, the hand lay rolled 34 degrees: these rigs' palm, as the hold turns it, is not square to the
+        // knuckles, and the little finger's knuckle sat 9 mm off the horn's axis, inside it; yoke_check's joint dump)
+        o.palm.set(-sx, -0.67, -0.3).normalize().applyQuaternion(q);
         if (o.wrap) { o.wrap.a.copy(grips[sd]).add(new THREE.Vector3(0, -HORN_H, 0)).applyMatrix4(stick.matrixWorld); o.wrap.b.copy(grips[sd]).add(new THREE.Vector3(0, HORN_H, 0)).applyMatrix4(stick.matrixWorld); o.wrap.r = HORN_R; }
       }
     },
