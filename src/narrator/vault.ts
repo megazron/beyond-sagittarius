@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createSpaceDome } from '../cinematic/space';
 import { createCharacter, Character, CrewPose } from '../characters/character';
 import { voice } from '../core/voice';
-import { t } from '../i18n';
+import { t, tIn, getLang, RTL, type Lang } from '../i18n';
 import { smoothstep } from '../core/noise';
 import { audio } from '../core/audio';
 import { Renderer } from '../core/renderer';
@@ -49,7 +49,8 @@ const BH_ROT = new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotati
 /** The Ledger's spread as he sees it: pixels of the page canvas. */
 const PW = 2048, PH = 1144, BW = 0.95, BD = 0.53;
 /** The entry, as written (names and homes are the crew panel's; nothing past the opening film is on the page). */
-const ROWS: [string, string][] = [['Draxum', 'Titan'], ['Lyrra', 'Mars'], ['Skyvra', 'Ganymede'], ['Bolzar', 'Ceres'], ['Nuvexa', 'Venus'], ['Zenvik', 'Europa']];
+// (the crew by role, so each language spells their names its own way; their home worlds)
+const ROWS: [string, string][] = [['strong', 'titan'], ['medic', 'mars'], ['explorer', 'ganymede'], ['builder', 'ceres'], ['social', 'venus'], ['scientist', 'europa']];
 const COL = { name: 1092, from: 1352, to: 1598, cost: 1810 }, ROW0 = 470, ROWH = 96;
 
 /**
@@ -494,6 +495,7 @@ export class Vault {
     this.said = [];
     this.host.root.position.set(0, 0, 0); this.host.root.rotation.y = Math.PI;
     this.leaf.rotation.z = 0;
+    this.inkLang(); // (the Ledger's page in the player's language, before the film reads its lines)
     this.film = lines.length && lines.every((l) => l.at !== undefined) ? this.makeFilm() : null;
     this.filmT = 0; this.subEnd = 0;
     if (this.film) { this.room.visible = true; this.film.start(); }
@@ -696,6 +698,16 @@ export class Vault {
     return l.getWorldPosition(out).add(r.getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5);
   }
 
+  private inkFor = '';
+  /** Write the Ledger's page in this language (ledgerInk); its face is loaded first and the page drawn again once it is in. */
+  inkLang(lang: Lang = getLang()) {
+    if (this.inkFor === lang) return;
+    this.inkFor = lang;
+    const fresh = ledgerInk(lang);
+    this.page.ink.length = 0; this.page.ink.push(...fresh); this.page.invalidate();
+    const f = fresh.find((k) => k.font)?.font;
+    if (f && typeof document !== 'undefined' && document.fonts) void document.fonts.load(f, fresh.map((k) => k.text).join(' ')).then(() => this.page.invalidate()).catch(() => {});
+  }
   /** A point on the open spread (canvas pixels) in the world; on the left half it rides the hinged leaf. */
   pagePoint(px: number, py: number, lift = 0, out = new THREE.Vector3()) {
     const x = BW / 2 - (px / PW) * BW, z = BD / 2 - (py / PH) * BD;
@@ -808,17 +820,28 @@ export class Vault {
 }
 
 /** The entry on the Ledger's spread: the header and five rows already written, the sixth being written as we open. */
-function ledgerInk() {
+/** The Ledger's page in the player's language (localisation pass): Hindi in Devanagari, Urdu in Nastaliq written right to
+ *  left with the columns mirrored, Hinglish in Roman; the crew's names as the game spells them in that language. */
+export function ledgerInk(lang: Lang = getLang()) {
   const ink: Ink[] = [];
-  const brown = 'rgba(36,20,12,0.9)';
-  ink.push({ text: 'THE LAST LEDGER', x: 1290, y: 190, t0: -1, t1: -1, size: 52, color: brown });
-  ink.push({ text: '2189 . Day 41 . the galactic centre corridor', x: 1110, y: 290, t0: -1, t1: -1, size: 36, color: brown });
-  const head = (text: string, x: number) => ink.push({ text, x, y: ROW0 - 70, t0: -1, t1: -1, size: 34, color: 'rgba(60,30,20,0.85)' });
-  head('NAME', COL.name); head('FROM', COL.from); head('TO', COL.to); head('COST', COL.cost);
-  ROWS.forEach(([name, from], i) => {
-    const y = ROW0 + i * ROWH;
-    if (i < 5) { ink.push({ text: name, x: COL.name, y, t0: -1, t1: -1, size: 46, color: brown }); ink.push({ text: from, x: COL.from, y, t0: -1, t1: -1, size: 46, color: brown }); }
-    else { ink.push({ text: name, x: COL.name, y, t0: 0.4, t1: 2.6, size: 46, color: brown }); ink.push({ text: from, x: COL.from, y, t0: 3.1, t1: 5.2, size: 46, color: brown }); }
+  const brown = 'rgba(36,20,12,0.9)', rtl = RTL[lang];
+  const tx = (k: string) => tIn(lang, k);
+  // (Hindi and Urdu in their own faces, a little smaller: the hand fonts have no Devanagari or Nastaliq)
+  const face = lang === 'hi' ? '"Noto Sans Devanagari"' : lang === 'ur' ? '"Noto Nastaliq Urdu"' : null;
+  const k = lang === 'ur' ? 0.78 : lang === 'hi' ? 0.88 : 1;
+  // right to left, a line's x is its right end, mirrored about the right page's middle (1536)
+  const at = (x: number) => (rtl ? 3072 - x : x);
+  const put = (text: string, x: number, y: number, size: number, color: string, t0 = -1, t1 = -1) =>
+    ink.push({ text, x: at(x), y, t0, t1, size: Math.round(size * k), color, rtl, font: face ? `${Math.round(size * k)}px ${face}, serif` : undefined });
+  put(tx('mz.ledger.title'), 1290, 190, 52, brown);
+  put(tx('mz.ledger.when'), 1110, 290, 36, brown);
+  const headC = 'rgba(60,30,20,0.85)';
+  put(tx('mz.ledger.name'), COL.name, ROW0 - 70, 34, headC); put(tx('mz.ledger.from'), COL.from, ROW0 - 70, 34, headC);
+  put(tx('mz.ledger.to'), COL.to, ROW0 - 70, 34, headC); put(tx('mz.ledger.cost'), COL.cost, ROW0 - 70, 34, headC);
+  ROWS.forEach(([role, world], i) => {
+    const y = ROW0 + i * ROWH, name = tx(`crew.${role}.name`), from = tx(`mz.ledger.w.${world}`);
+    if (i < 5) { put(name, COL.name, y, 46, brown); put(from, COL.from, y, 46, brown); }
+    else { put(name, COL.name, y, 46, brown, 0.4, 2.6); put(from, COL.from, y, 46, brown, 3.1, 5.2); }
   });
   return ink;
 }

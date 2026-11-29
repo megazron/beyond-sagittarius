@@ -1,4 +1,4 @@
-// Beyond Sagittarius: "The Entry", v3 (~/megazron/ENTRANCES_v3.md section 2): he talks to the player. Built on the
+// Beyond Sagittarius: "The Entry", v4 (cool and nonchalant: no walk-in, he is at his desk when the light finds him; v3 notes follow): he talks to the player. Built on the
 // acting reel's method (captured walk and sit, authored acting on the words, hands on the page, eyes on the lens):
 // he walks in past us ("Sit. You're early."), sits at the Ledger's desk with the black hole in the window behind him,
 // writes the sixth name, looks up and talks to us. The pull goes through the room behind him; it stops dead; he leans
@@ -17,17 +17,25 @@ interface Inner {
   pagePoint(px: number, py: number, lift?: number): THREE.Vector3;
   palmOn(px: number, py: number): { at: THREE.Vector3; fingers: THREE.Vector3; palm: THREE.Vector3 };
 }
-const COL = { name: 1092, from: 1352 }, ROW6 = 470 + 5 * 96, BW2 = 0.95 / 2; // (BW2: half the Ledger's width, vault.ts BW)
+const ROW6 = 470 + 5 * 96, BW2 = 0.95 / 2; // (BW2: half the Ledger's width, vault.ts BW)
 
 /** How long each line's take runs (s, measured from public/audio/vo/<lang>/mz.v3.N.ogg): the film's clock is laid out
  *  from them, so every language gets the same held beats (owner: "slow and dramatic, no need to rush"). */
-const DUR: Record<string, number[]> = { en: [1.75, 1.44, 3.84, 4.39, 4.36, 3.54, 3.36], hi: [2.34, 2.05, 4.21, 5.79, 4.81, 4.39, 3.89], ur: [2.19, 1.94, 3.97, 5.96, 4.53, 4.27, 5.72] };
+const DUR: Record<string, number[]> = { en: [2.58,  1.86,  4.26,  3.81,  3.13,  3.27,  3.21], hi: [2.72,  2.35,  5.74,  5.77,  4.97,  4.43,  5.57], ur: [2.72,  2.33,  5.13,  5.86,  4.06,  4.21,  4.81] };
 /** The film's clock for a language: the lines' seconds and the beats of the action round them. */
 export function bs3Plan(lang = 'en') {
   const D = DUR[lang] ?? DUR.en, T: Record<string, number> = {}, L: number[] = [0];
-  T.walkEnd = 12.8;                        // ~13 s of the Vault and the black hole first; he walks in for the last 3
-  L[1] = T.walkEnd + 2.4;                  // he stops and looks at us, held, before he speaks
-  T.sit0 = L[1] + D[0] + 1.6; T.seated = T.sit0 + 4.7; T.write0 = T.seated + 1.0;
+  // (v4, owner 2026-11-28: "MegaZroN is very cool and nonchalant": he does not walk in. The Vault breathes first; the
+  // lamp comes up on him already there at the side of his desk, reading the open Ledger; a glance at us as if we are
+  // late, and he sits without ceremony on "Sit."; seated, he turns a page and writes)
+  T.light = 9.0;                           // ~9 s of the Vault and the black hole first, then the light finds him
+  T.glance = T.light + 3.2;                // reading, lit; then a glance up at us
+  L[1] = T.glance + 0.9;                   // "You're early. Sit."
+  T.sit0 = L[1] + D[0] + 0.35;             // and he sits, no pause on the way
+  T.seated = T.sit0 + 4.7;
+  // he turns a page seated (standing where the sit starts, 30 cm past the desk's end, the Ledger is out of his reach)
+  T.turn0 = T.seated + 0.5; T.turn1 = T.turn0 + 1.9;
+  T.write0 = T.turn1 + 0.6;
   T.name0 = T.write0 + 0.4; T.name1 = T.name0 + 3.2;     // he takes his time over the sixth name
   L[2] = T.name1 + 0.6;                    // the quill pauses over the page on "They haven't left yet."
   T.found = L[2] + D[1] * 0.7;             // "yet": he looks up and finds us
@@ -55,9 +63,10 @@ export function bs3Film(v: Vault, lang = 'en'): Film {
   const set = new THREE.Group();
   const wood = new THREE.MeshStandardMaterial({ color: 0x3a2016, roughness: 0.5 }), brass = new THREE.MeshStandardMaterial({ color: 0xb08a4a, roughness: 0.35, metalness: 0.9 });
   const stool = new THREE.Group(); set.add(stool);
+  const tp = new THREE.Group();
   { const top = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.045, 24), wood); top.position.y = -0.022; stool.add(top);
-    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.78; const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 1, 8), brass); leg.name = 'leg'; leg.position.set(Math.cos(a) * 0.15, -0.5, Math.sin(a) * 0.15); stool.add(leg); }
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.008, 6, 28).rotateX(Math.PI / 2), brass); ring.name = 'ring'; stool.add(ring); }
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.78; const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 1, 8), brass); leg.name = 'leg'; leg.position.set(Math.cos(a) * 0.09, -0.5, Math.sin(a) * 0.09); stool.add(leg); } // (v4: the legs in under the top: his coat hung through one, q6)
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.008, 6, 28).rotateX(Math.PI / 2), brass); ring.name = 'ring'; stool.add(ring); }
   // a soft key from beside the lens and a cool fill, so his face is read against the window (v2's close-ups were back-lit)
   const key = new THREE.SpotLight(0xffe2bc, 0, 14, 0.5, 0.8, 1.2); key.position.set(-1.6, 3.0, 6.2); key.target.position.copy(S).setY(1.5); set.add(key, key.target);
   const fill = new THREE.PointLight(0x9ab0ff, 0, 8, 2); fill.position.set(2.2, 1.6, 4.6); set.add(fill);
@@ -72,18 +81,34 @@ export function bs3Film(v: Vault, lang = 'en'): Film {
   let trk: THREE.Vector3 | null = null, reach0: THREE.Vector3 | null = null, lFrom: THREE.Vector3 | null = null;
   let eye0: THREE.Vector3 | null = null; const eyeHeld = () => eye0 ?? v.eyesAt();
   let shots: Shot[] = [];
+  const walk0 = T.light + 1.6; // (where the medium on him starts)
   const lay = () => {
     const A = v.acting; if (!A || laid) return; laid = true;
     th = -A.seatYaw; const k = host.legScale;
     W = S.clone().sub(rot(V(A.seat[0] * k, 0, A.seat[2] * k), th));
     seatY = A.seat[1] * k - 0.125;
-    stool.position.set(S.x, seatY, S.z);
-    stool.traverse((c) => { if (c.name === 'leg') { c.scale.y = seatY; c.position.y = -seatY / 2; } if (c.name === 'ring') c.position.y = -seatY * 0.55; });
+    // (its top 2.5 cm lower: his coat lay 2.2 cm into it as he sat, probe q3; and 3 cm more, v4: still 2 cm in, q4)
+    const sy = seatY - 0.055; stool.position.set(S.x, sy, S.z);
+    stool.traverse((c) => { if (c.name === 'leg') { c.scale.y = sy; c.position.y = -sy / 2; } if (c.name === 'ring') c.position.y = -sy * 0.55; });
     // the desk's top (1.08 up on the lectern, tipped 0.24) at a seated writer's elbows
-    const dy = seatY + 0.3 - 1.08;
-    desk.position.set(S.x, dy, S.z + 0.62); desk.rotation.y = 0;
+    const dy = seatY + 0.24 - 1.08; // (v4: 6 cm lower: seated, his forearms lay 3.5 cm into the top whenever a hand was on the Ledger, probe q6: it stood above his elbows)
+    // (the top and the Ledger nearly flat for him, 0.04 rad instead of 0.24: tipped away from the writer its near edge stood
+    // 9 cm higher than the page's middle and his writing forearm went 3.5 cm through it the whole time he sat, probe q4)
+    { const tp = desk.children[0] as THREE.Mesh; tp.rotation.x = 0.04; P.book.rotation.x = 0.04; }
+    desk.position.set(S.x, dy, S.z + 0.62); desk.rotation.y = 0; // (14 cm further put his forearms through its raised near edge, q3: the hands kept off it in the sit instead)
     const [, leg, foot] = desk.children as THREE.Mesh[];
-    if (leg && foot) { leg.scale.y = (0.52 * 2 + dy) / 1.04; leg.position.y = (0.52 * 2 + dy) / 2 - dy; foot.position.y = 0.03 - dy; }
+    // (its pedestal stands under the far half of the top, its foot plate smaller: centred, the column went 16 cm into
+    // the coat over his knees and 9 cm into his chest the whole time he sat, probe q1)
+    if (leg && foot) { leg.scale.y = (0.52 * 2 + dy) / 1.04; leg.position.set(0, (0.52 * 2 + dy) / 2 - dy, 0.24); foot.position.set(0, 0.03 - dy, 0.24); foot.scale.set(0.72, 1, 0.72); }
+    // the page he turns as the light finds him (v4): a leaf of the spread on the spine's hinge, its face the left
+    // page's and its back the right page's, so it lies on each exactly and goes away where it lands (no pop)
+    if (!tp.children.length) {
+      const lp = P.leaf.children[0] as THREE.Mesh, rp = P.book.children[1] as THREE.Mesh;
+      const a = new THREE.Mesh(lp.geometry, lp.material); a.position.x = BW2 / 2;
+      const b = new THREE.Mesh(rp.geometry, rp.material); b.position.set(BW2 / 2, -0.0004, 0); b.rotation.z = Math.PI;
+      tp.add(a, b); tp.name = 'turnPage';
+    }
+    tp.position.set(0, 0.0325, 0); tp.rotation.z = 0; tp.visible = false; P.book.add(tp);
     // the candle on the desk's far corner, the lamp over his left shoulder onto the page
     desk.updateWorldMatrix(true, true);
     // (out at the desk's corner, clear of his writing hand; its stick and wax go with the flame: take v3c showed a flame
@@ -94,14 +119,15 @@ export function bs3Film(v: Vault, lang = 'en'): Film {
     const face = V(S.x, seatY + 0.95, S.z), cdl = P.candle.position.clone();
     // (pacing, owner 2026-11-28: "Make it more slow and dramatic, no need to rush, let the users connect with the
     // game": fewer cuts, each shot held long enough to read, slow pushes, a cut only when the action or a line asks)
-    const walk0 = T.walkEnd - 2.0, homeAt = nibAt(COL.from + 150, ROW6 - 50);
+    const homeAt = nibAt(INK[1].x + (INK[1].rtl ? -150 : 150), ROW6 - 50); // (the home column, either way round)
     shots = [
       // 1. the Vault in the dark and the black hole through the window, a long slow push down the room (no one yet)
       { t0: 0, t1: 6.8, a: V(S.x + 0.9, 1.25, S.z + 7.2), b: V(S.x + 0.55, 1.35, S.z + 5.9), la: V(0, 3.2, -9), lb: V(0, 2.9, -9), fov: [40, 37], breath: 0.4 },
-      // 1a. the room he works in: the desk, the stool, the candle, the window behind (held, almost still)
+      // 1a. the room he works in: the desk, the stool, the candle, the window behind (held, almost still); he is already
+      // there in the dark at the desk, and the light comes up on him
       { t0: 6.8, t1: walk0, a: V(S.x + 2.6, 1.1, S.z + 4.6), b: V(S.x + 2.35, 1.13, S.z + 4.45), la: V(0, 1.5, 0), lb: V(-0.08, 1.46, 0.15), fov: [36, 35], breath: 0.5 },
-      // 1b. he comes in past us, stops and looks at us, held ("Sit. You're early."): a longer lens that pans with him
-      // and pushes in slowly on the held look
+      // 1b. standing at the desk he turns a page, glances up at us ("You're early. Sit.") and sits: a longer lens on
+      // him that pushes in slowly
       { t0: walk0, t1: T.sit0 + 3.2, a: V(S.x + 1.9, 1.55, S.z + 3.9), b: V(S.x + 1.55, 1.5, S.z + 3.45), la: V(S.x, 1.4, S.z), fov: [25, 20], breath: 0.4 },
       // (the long lens stays on his face while he turns to the stool and goes down: from above, the turn showed his back
       // at a tilt beside the lectern, take v3c)
@@ -146,7 +172,7 @@ export function bs3Film(v: Vault, lang = 'en'): Film {
       v.scene.add(set); void v.loadActing(); laid = false; eye0 = null; trk = null; reach0 = null; lFrom = null;
       P.lampG.visible = false; // (its hood and bulb flared over the right of every medium shot, take r7; its light stays)
       host.root.position.set(0, -50, 0);
-      key.intensity = 34; fill.intensity = 5;
+      key.intensity = 0; fill.intensity = 0;
       P.drift = 0; P.pullK = 0; P.lampK = 1; P.glowK = 0; P.leaf.rotation.z = 0;
       // the sixth name and its home, on this film's clock
       if (INK[0]) { INK[0].t0 = T.name0; INK[0].t1 = T.name1; } if (INK[1]) { INK[1].t0 = T.home0; INK[1].t1 = T.home1; }
@@ -160,17 +186,13 @@ export function bs3Film(v: Vault, lang = 'en'): Film {
       const A = v.acting!, dSit = A.clips.mz_sit_down.dur, tSit = ft - T.sit0, seated0 = T.sit0 + dSit;
       // --- the body: the captured walk in, the captured sit, the seated loops; the talk loop's hands under the lines ---
       const perf: { name: string; time: number; w: number; loop?: boolean }[] = [];
-      const dWalk = A.clips.mz_walk_in?.dur ?? 0;
+      { const up = sm(T.light, T.light + 2.4, ft); key.intensity = 34 * up; fill.intensity = 5 * up; }
       host.root.position.copy(W); host.root.rotation.y = th;
-      if (ft < T.sit0 + 0.45 && dWalk) {
-        const left = Math.max(0, T.walkEnd - ft), slow = 0.55, rate = 0.8; // (he stops at the stool at walkEnd and stands, held, until he sits)
-        const tw = dWalk - rate * (left > slow ? left - slow / 2 : left * left / (2 * slow));
-        if (tw < 0) host.root.position.y = -50;
-        perf.push({ name: 'mz_walk_in', time: Math.max(0, Math.min(dWalk, tw)), w: 1 - sm(0, 0.45, tSit) });
-        v.setPose('stand');
-      }
+      // (v4: no walk-in. He stands at the desk from the first frame in the sit's own first pose, so the sit starts
+      // from exactly where he stands: no cross, no slide)
+      if (ft < T.sit0) { perf.push({ name: 'mz_sit_down', time: 0, w: 1 }); v.setPose('stand'); }
       if (ft >= T.sit0) {
-        const wIn = sm(0, 0.45, tSit);
+        const wIn = 1;
         // his hands talk a little on the lines he says to us across the desk; still for the pull and the close-ups
         const talk = 0.5 * sm(T.look + 0.6, T.look + 1.4, ft) * (1 - sm(T.pull0 - 0.6, T.pull0 + 0.4, ft));
         if (ft < seated0 - 0.3) perf.push({ name: 'mz_sit_down', time: tSit, w: wIn });
@@ -182,10 +204,12 @@ export function bs3Film(v: Vault, lang = 'en'): Film {
         }
         v.setPose(tSit > 2.6 ? 'sit' : 'stand');
       }
+      // his feet stay where they land through the walk, the stop, the cross into the sit and its steps and seated (the seated loop's feet shuffled 2 to 3 cm over the floor)
+      host.setPlant(true);
       host.perform(perf.length ? perf : null);
       if (ft < T.stop) eye0 = null; else if (!eye0) eye0 = v.eyesAt().clone();
       { const hp = v.eyesAt(); trk = trk && trk.distanceTo(hp) < 1.2 ? trk.lerp(hp, 0.12) : hp.clone(); } // (snaps when he first comes into the room)
-      shoot(shots, ft, cam, (t) => (t >= T.walkEnd - 2.0 && t < T.sit0 + 3.2 && trk ? trk.clone().add(V(0, -0.28, 0)) : null));
+      shoot(shots, ft, cam, (t) => (t >= walk0 && t < T.sit0 + 3.2 && trk ? trk.clone().add(V(0, -0.28, 0)) : null));
       page.draw(ft);
       // --- the Ledger's leaf: the page lifts in the pull under his palm; he lifts the cover by its edge, brings it up
       // over and lays it shut with his palm on its back (set before the hands: they ride it) ---
@@ -197,6 +221,10 @@ export function bs3Film(v: Vault, lang = 'en'): Film {
       const theta = ft < T.up ? 0.55 * sm(T.hook, T.up, ft) : ft < T.over ? 0.55 + 0.2 * sm(T.up, T.over, ft) : 0.75 + (LID - 0.75) * sm(T.over, T.shut, ft);
       P.leaf.rotation.z = lift + Math.min(LID, theta);
       P.leaf.updateWorldMatrix(true, false);
+      // the turned page: carried by his fingers over the spine to about 110 degrees, then it falls the rest by itself
+      const CARRY = 1.75, tc = T.turn0 + 1.2;
+      const tpA = ft < tc ? CARRY * sm(T.turn0, tc, ft) : CARRY + (Math.PI - CARRY) * Math.pow(Math.min(1, (ft - tc) / (T.turn1 - tc)), 1.7);
+      tp.visible = ft > T.turn0 - 0.05 && ft < T.turn1; tp.rotation.z = Math.min(Math.PI, tpA); tp.updateWorldMatrix(true, true);
       if (!shut && ft >= T.shut) { shut = true; snd.thump(0.7, 80); audio.sample('leather', 0.8, { at: { x: S.x, y: 1.2, z: S.z + 0.6 }, near: 2, tag: 'mz' }); }
       P.pullK = ft < T.stop ? sm(T.pull0, T.pull0 + 3, ft) * (0.85 + 0.15 * Math.sin(ft * 3.3)) : 0;
       // --- hands ---
@@ -207,18 +235,18 @@ export function bs3Film(v: Vault, lang = 'en'): Film {
       // down at his right; a finger's lift on "decide". The hand lies off to the right of the line it writes.
       if (ft < T.look + 0.5) v.hand.pose(V(0.3, -0.55, 1), V(0.7, -0.68, 0.05)); // (the hand more on its side: the curled fingers stay off the page)
       else v.hand.pose(V(0, -0.5, 1), V(0.35, -0.9, 0.1));
-      const nameEnd = page.nib(T.name1 - 0.02) ?? [COL.name + 200, ROW6 - 28], homeEnd = page.nib(T.home1 - 0.02) ?? [COL.from + 300, ROW6 - 20];
+      const nameEnd = page.nib(T.name1 - 0.02) ?? [INK[0].x + (INK[0].rtl ? -200 : 200), ROW6 - 28], homeEnd = page.nib(T.home1 - 0.02) ?? [INK[1].x + (INK[1].rtl ? -300 : 300), ROW6 - 20];
       let right: THREE.Vector3 | null = null;
       // (the reach to the page starts from where the quill is in his hand as he settles, not in one frame: the probe
       // measured the hand jump 34 cm a frame onto the page on main)
       if (!seated) reach0 = null; else if (!reach0) { v.quill.updateWorldMatrix(true, false); reach0 = v.quill.localToWorld(V(0, -0.022, 0)); }
       if (seated && ft < T.home1 + 0.15) {
         if (nibP) right = nibAt(nibP[0], nibP[1]);
-        else if (ft < T.name0) right = nibAt(COL.name - 10, ROW6 - 28, 0.02 * (1 - sm(T.write0 - 0.3, T.name0, ft)) + 0.004);
+        else if (ft < T.name0) right = nibAt(INK[0].x + (INK[0].rtl ? 10 : -10), ROW6 - 28, 0.02 * (1 - sm(T.write0 - 0.3, T.name0, ft)) + 0.004);
         else if (ft >= T.home1 - 0.05) right = nibAt(homeEnd[0], homeEnd[1], 0.01 * sm(T.home1 - 0.05, T.home1 + 0.15, ft)); // (the home written: it stays at its end and lifts; it went back to the home's start for 0.15 s, 9 cm a frame, probe p7)
         else { // between the name and the home: the quill lifts, holds still over the page, then goes to the home column
           const k = sm(T.home0 - 1.1, T.home0 - 0.05, ft), hop = Math.sin(Math.PI * k) * 0.02;
-          right = nibAt(nameEnd[0] + (COL.from - 10 - nameEnd[0]) * k, nameEnd[1] + (ROW6 - 28 - nameEnd[1]) * k, 0.03 * sm(T.name1, T.name1 + 0.5, ft) * (1 - sm(T.home0 - 0.4, T.home0, ft)) + hop + 0.003);
+          right = nibAt(nameEnd[0] + (INK[1].x + (INK[1].rtl ? 10 : -10) - nameEnd[0]) * k, nameEnd[1] + (ROW6 - 28 - nameEnd[1]) * k, 0.03 * sm(T.name1, T.name1 + 0.5, ft) * (1 - sm(T.home0 - 0.4, T.home0, ft)) + hop + 0.003);
         }
         if (reach0 && ft < T.write0 + 1.0) right = reach0.clone().lerp(right!, sm(T.write0 - 0.3, T.write0 + 1.0, ft));
       } else if (seated) { // (and the quill stays laid down in his hand to the end: let go at T.free the arm jumped back to the clip, probe p7)
@@ -236,18 +264,26 @@ export function bs3Film(v: Vault, lang = 'en'): Film {
       const leafDir = (x: number, y: number, z: number) => V(x, y, z).normalize().applyQuaternion(lq);
       const E = BW2 + 0.02, zc = -0.07;
       // leaf-local: the palm on the open page; fingertips hooked over the outer edge; the palm on the cover's back
-      const pageHold = (): Hold => { const p = P.palmOn(640, 740); p.at.addScaledVector(leafDir(0, 1, 0), 0.016); // (the palm a little higher: its fingertips went 3 cm into the Ledger's block, probe p3)
+      const pageHold = (): Hold => { const p = P.palmOn(640, 740); p.at.addScaledVector(leafDir(0, 1, 0), 0.024); // (the palm a little higher: its fingertips went 3 cm into the Ledger's block, probe p3)
          p.at.y += 0.06 * shrug; p.palm.lerp(V(0, 1, 0.4).normalize(), shrug * 0.7).normalize(); return p; };
       const hookHold = (): Hold => ({ at: onLeaf(E - 0.085, 0.05, zc), fingers: leafDir(1, -0.6, 0.12), palm: leafDir(0.35, -1, 0), rigid: true });
       const backHold = (press = 0): Hold => ({ at: onLeaf(0.26, -0.038 + press, zc), fingers: leafDir(0.25, 0, 1), palm: leafDir(0, 1, 0), rigid: true });
       const mixH = (a: Hold, b: Hold, k: number): Hold => ({ at: a.at.lerp(b.at, k), fingers: a.fingers.lerp(b.fingers, k).normalize(), palm: a.palm.lerp(b.palm, k).normalize(), rigid: true });
-      if (ft < T.look - 0.3) lFrom = null;
-      if (seated && ft > T.look - 0.3 && ft < T.lean1) {
-        // (it comes onto the page over 2 s from where his hand is: picked up by the hold's own spring it crossed 60 cm
-        // in half a second, the fingers 10 cm a frame, probe p6)
-        left = pageHold();
-        if (!lFrom) { const hl = host.root.getObjectByName('handL'); lFrom = hl ? hl.getWorldPosition(V(0, 0, 0)) : left.at.clone(); }
-        const k = sm(T.look - 0.3, T.look + 1.7, ft); if (k < 1) left.at = lFrom.clone().lerp(left.at, k);
+      if (ft < T.turn0 - 0.8) lFrom = null;
+      // (v4) seated, he turns a page before he writes: his left hand comes to the leaf's outer edge near him, carries the
+      // page over the spine, lets it fall onto the right page and stays flat on the left page while he writes and talks
+      const onTP = (x: number, y: number, z: number) => tp.localToWorld(V(x, y, z));
+      const tq = tp.getWorldQuaternion(new THREE.Quaternion());
+      const tpDir = (x: number, y: number, z: number) => V(x, y, z).normalize().applyQuaternion(tq);
+      const edgeHold = (): Hold => ({ at: onTP(BW2 + 0.012, 0.01, -0.53 / 2 + 0.09), fingers: tpDir(-1, -0.1, 0.3), palm: tpDir(0.15, -1, 0), rigid: true });
+      if (ft > T.turn0 - 0.8 && ft < T.lean1) {
+        if (!lFrom) { const hl = host.root.getObjectByName('handL'); lFrom = hl ? hl.getWorldPosition(V(0, 0, 0)) : edgeHold().at; }
+        if (ft < T.turn0) { left = edgeHold(); left.at = lFrom.clone().lerp(left.at, sm(T.turn0 - 0.8, T.turn0, ft)); }
+        else if (ft < tc) left = edgeHold();
+        else { // the page falls from his fingers; his hand down flat on the left page
+          tp.rotation.z = CARRY; tp.updateWorldMatrix(true, true); const e = edgeHold(); tp.rotation.z = Math.min(Math.PI, tpA); tp.updateWorldMatrix(true, true);
+          left = mixH(e, pageHold(), sm(tc, tc + 0.9, ft));
+        }
       } else if (ft >= T.lean1 && ft < T.hook) left = mixH(pageHold(), hookHold(), sm(T.lean1, T.hook, ft));
       else if (ft >= T.hook && ft < T.up) left = hookHold();
       else if (ft >= T.up && ft < T.over) {
@@ -260,40 +296,38 @@ export function bs3Film(v: Vault, lang = 'en'): Film {
       v.hand.set(right, left);
       // (flat on the page: at 0.55 the fingertips curled 3 cm into the Ledger, probe on main; the curl round the cover's
       // edge comes and goes over 0.4 s: switched in a frame, the fingers jumped 12 cm, probe p3)
-      host.setGrip('L', !seated ? null : { shape: 'relaxed', amount: 0.1 + 0.85 * sm(T.hook - 0.45, T.hook, ft) * (1 - sm(T.up, T.up + 0.9, ft)) + 0.15 * sm(T.up, T.over, ft) });
-      // --- eyes: ahead as he walks; us, held, once he stops; down to the stool as he sits; us; the nib, then us on
+      host.setGrip('L', ft < T.turn0 - 0.8 ? null : { shape: 'relaxed', amount: 0.1 + 0.85 * sm(T.hook - 0.45, T.hook, ft) * (1 - sm(T.up, T.up + 0.9, ft)) + 0.15 * sm(T.up, T.over, ft) });
+      // --- eyes: the page as he reads and turns it; us, a glance, as the light finds him; down to the stool as he sits; us; the nib, then us on
       // "yet", the nib for the home; us (looked up to slowly); the slips in the pull; his hand on the cover; the window ---
-      const fwd = V(Math.sin(th), 0, Math.cos(th));
-      const ahead = host.root.position.clone().add(V(0, 1.9, 0)).addScaledVector(fwd, 3);
-      const onNib = nibP ? nibAt(nibP[0], nibP[1]) : right ?? nibAt(COL.from + 120, ROW6);
-      const gaze = ft < T.walkEnd - 0.3 ? ahead : ft < T.sit0 + 0.3 ? cam.position : ft < T.seated - 0.9 ? V(S.x, 0.2, S.z + 0.4)
-        : ft < T.write0 - 0.2 ? cam.position : ft < T.found ? onNib : ft < T.home0 - 0.6 ? cam.position : ft < T.look ? onNib
+      const onNib = nibP ? nibAt(nibP[0], nibP[1]) : right ?? nibAt(INK[1].x + (INK[1].rtl ? -120 : 120), ROW6);
+      const gaze = ft < T.glance ? nibAt(700, 640) : ft < T.sit0 + 0.3 ? cam.position : ft < T.seated - 0.9 ? V(S.x, 0.2, S.z + 0.4)
+        : ft < T.turn0 - 0.7 ? cam.position : ft < T.turn1 ? onTP(BW2 * 0.55, 0, 0) : ft < T.write0 - 0.2 ? nibAt(INK[0].x, ROW6) : ft < T.found ? onNib : ft < T.home0 - 0.6 ? cam.position : ft < T.look ? onNib
         : ft > T.pull0 + 1.2 && ft < T.pull0 + 4.0 ? V(S.x - 0.9, 0.1, S.z - 1.2) // (on the slips until the cut back to him: in the candle insert he must not look into its lens)
         : ft > T.lean1 && ft < T.shut + 0.5 ? (left?.at ?? cam.position) : ft >= T.shut + 0.5 ? V(S.x - 7, 2.6, S.z + 0.5) : cam.position;
       host.setLookTarget(gaze);
       // looks up slowly (the eyes lead, the head follows); the snap only where it stops dead
-      host.setGazeRate(ft > T.walkEnd - 0.3 && ft < T.walkEnd + 0.9 ? 1.6 : ft > T.found - 0.1 && ft < T.found + 1.2 ? 1.5 : ft > T.look - 0.1 && ft < T.look + 1.6 ? 1.2 : ft > T.stop && ft < T.stop + 0.5 ? 6 : null);
+      host.setGazeRate(ft > T.glance - 0.1 && ft < T.glance + 1.0 ? 1.4 : ft > T.found - 0.1 && ft < T.found + 1.2 ? 1.5 : ft > T.look - 0.1 && ft < T.look + 1.6 ? 1.2 : ft > T.stop && ft < T.stop + 0.5 ? 6 : null);
       // --- the face and the head on the words (word times from tools/tts/visemes.py, en) ---
       const w3 = L['3'], w4 = L['4'], w5 = L['5'], w6 = L['6'], w7 = L['7'];
       const found = beat(ft, T.found, T.found + 0.5, 0.35, 1.0);                         // "yet": he finds us, brows up
       const six = beat(ft, w3 + 0.05, w3 + 0.2, 0.16, 0.35);                             // "Six": the smallest nod
-      const hole = beat(ft, w3 + 2.6, w3 + 3.6, 0.3, 0.9);                               // "black hole": head a touch to one side, one brow
+      const hole = beat(ft, w3 + 1.0, w3 + 1.9, 0.3, 0.9);                               // (v4 word times) "a black hole": head a touch to one side, one brow
       const read = beat(ft, w4 + 0.1, w4 + 1.6, 0.3, 0.6);                               // "I've read how this ends": chin down, eyes up
-      const more = beat(ft, w4 + 2.6, w4 + 4.6, 0.25, 1.2);                              // "more than one way": the half smile, held into the silence
+      const more = beat(ft, w4 + 1.5, w4 + 3.3, 0.25, 1.2);                              // "more than one way": the half smile, held into the silence
       const pull = P.pullK;
-      const most = beat(ft, w5 + 1.4, w5 + 2.6, 0.3, 0.5);                               // "somebody you like": one brow
-      const home = beat(ft, w5 + 3.0, w5 + 4.6, 0.2, 1.0);                               // "doesn't come home": still, a slow blink
+      const most = beat(ft, w5 + 0.5, w5 + 1.3, 0.3, 0.5);                               // "somebody you like": one brow
+      const home = beat(ft, w5 + 1.3, w5 + 2.6, 0.2, 1.0);                               // "doesn't come home": still, a slow blink
       const which = beat(ft, w6 + 0.2, w6 + 1.4, 0.3, 0.5);                              // "I don't decide which": a shrug, a turn of the head
-      const write = beat(ft, w6 + 2.0, w6 + 3.0, 0.2, 0.6);                              // "I only write it down": a nod down at the book
+      const write = beat(ft, w6 + 1.2, w6 + 2.2, 0.2, 0.6);                              // "I only write it down": a nod down at the book
       const lean = sm(T.lean0, T.lean0 + 1.6, ft) * (1 - sm(T.lean1, T.lean1 + 1.2, ft));
-      const smile = beat(ft, w7 + 2.0, w7 + 4.4, 0.5, 1.2);                              // "Try not to enjoy it.": the smallest smile, held
-      const look0 = beat(ft, T.walkEnd + 0.4, L['1'] - 0.1, 0.8, 0.3);                  // the held look before he speaks: eyes narrow a touch
+      const smile = beat(ft, w7 + 1.0, w7 + 3.0, 0.5, 1.2);                              // "Try not to enjoy it.": the smallest smile, held
+      const look0 = beat(ft, T.glance + 0.3, L['1'] - 0.1, 0.6, 0.3);                   // the glance up before he speaks: unhurried, a touch amused
       const early = beat(ft, L['1'] + 0.5, L['1'] + 1.3, 0.2, 0.8);                   // "You're early.": one brow, a dry look
-      const threat = beat(ft, w5 + 1.6, w5 + 4.0, 0.4, 1.0);                             // "somebody you like doesn't come home": the eyes narrow
+      const threat = 0 * beat(ft, w5 + 0.6, w5 + 2.0, 0.4, 1.0); // (v4: no narrowing into a threat, the line is said plainly)                             // "somebody you like doesn't come home": the eyes narrow
       // (owner list: more head acting on the key lines: the nods and turns about 1.5 times what they were, a dry tilt on
       // "You're early." and the head lowered a little into the threat on "doesn't come home")
       host.setAct({
-        nod: 0.08 * six + 0.11 * read + 0.09 * write + 0.07 * lean - 0.06 * found + 0.05 * threat,
+        nod: 0.08 * six + 0.11 * read + 0.09 * write + 0.07 * lean - 0.06 * found, // (cool and nonchalant, owner 2026-11-28: no head lowered into a threat; the line is said plainly)
         turn: 0.09 * which - 0.045 * smile + 0.03 * early,
         tilt: 0.1 * hole - 0.07 * more + 0.06 * which - 0.05 * smile + 0.03 * look0 + 0.045 * early,
         chestNod: 0.02 * six + 0.02 * write,
@@ -303,16 +337,18 @@ export function bs3Film(v: Vault, lang = 'en'): Film {
       host.setFace({
         brow_up: 0.6 * found + 0.25 * six + 0.3 * which,
         brow_upR: 0.55 * early,
-        cheek: 0.3 * threat + 0.25 * smile + 0.18 * more,
+        cheek: 0.12 * threat + 0.25 * smile + 0.18 * more,
         brow_upL: 0.55 * hole + 0.45 * most + 0.3 * more,
-        brow_down: 0.3 * read + 0.22 * lean * (1 - smile) + 0.25 * pull + 0.25 * threat + 0.15 * look0,
-        squint: 0.14 * read + 0.16 * lean + 0.26 * smile + 0.38 * threat + 0.14 * early + 0.16 * look0,
-        blink: ft > w5 + 3.75 && ft < w5 + 4.0 ? 0.95 : undefined,
+        brow_down: 0.3 * read + 0.22 * lean * (1 - smile) + 0.25 * pull + 0.05 * threat + 0.15 * look0,
+        squint: 0.14 * read + 0.16 * lean + 0.26 * smile + 0.12 * threat + 0.14 * early + 0.16 * look0,
+        blink: ft > w5 + 2.3 && ft < w5 + 2.55 ? 0.95 : undefined,
         smileL: 0.5 * more + 0.48 * smile + 0.3 * early + 0.12 * look0,
         smile: 0.1 * smile,
         frown: 0.12 * pull + 0.12 * home,
       });
-      host.setLean(0.2 * lean + 0.06 * sm(T.write0, T.write0 + 0.8, ft) * (1 - sm(T.look - 0.4, T.look + 0.4, ft)) + 0.08 * sm(T.lean1, T.hook, ft) * (1 - sm(T.shut, T.free + 0.6, ft)));
+      // (v4: seated he sits back a little while he talks to us, and leans in only once, on "Try not to enjoy it.")
+      const back4 = sm(T.look + 1.0, T.look + 2.6, ft) * (1 - sm(T.pull0 - 1.0, T.pull0, ft));
+      host.setLean(-0.05 * back4 + 0.2 * lean + 0.06 * sm(T.write0, T.write0 + 0.8, ft) * (1 - sm(T.look - 0.4, T.look + 0.4, ft)) + 0.08 * sm(T.lean1, T.hook, ft) * (1 - sm(T.shut, T.free + 0.6, ft)));
       // --- sound ---
       snd.scratch(page.writing(ft), ft, 0.08);
       // (room tone first; the bowed chord comes in under it slowly and grows as he talks to us, owner: "let the users
@@ -330,9 +366,10 @@ export function bs3Film(v: Vault, lang = 'en'): Film {
       if (!fade && ft >= T.hand) { fade = true; snd.fade(low, 0, 3.4); audio.bedLevel('amb_room', 0, 3); }
     },
     stop: () => {
-      v.scene.remove(set); P.lampG.visible = true; P.pullK = 0; host.perform(null); host.setLean(0); host.setFace(null); host.setAct(null); host.setGrip('L', null); v.hand.set(null); v.hand.pose(V(0, -0.5, 1), V(0.35, -0.9, 0.1));
+      v.scene.remove(set); P.book.remove(tp); P.lampG.visible = true; P.pullK = 0; host.perform(null); host.setPlant(false); host.setLean(0); host.setFace(null); host.setAct(null); host.setGrip('L', null); v.hand.set(null); v.hand.pose(V(0, -0.5, 1), V(0.35, -0.9, 0.1));
       desk.position.copy(keep.desk[0]); desk.rotation.y = keep.desk[1];
-      const [, leg, foot] = desk.children as THREE.Mesh[]; if (leg && foot) { leg.scale.y = 1; leg.position.y = 0.52; foot.position.y = 0.03; }
+      (desk.children[0] as THREE.Mesh).rotation.x = 0.24; P.book.rotation.x = 0.24;
+      const [, leg, foot] = desk.children as THREE.Mesh[]; if (leg && foot) { leg.scale.y = 1; leg.position.set(0, 0.52, 0); foot.position.set(0, 0.03, 0); foot.scale.set(1, 1, 1); }
       P.candle.position.copy(keep.candle); P.candleBase.forEach((o, i) => o.position.copy(keep.base[i])); P.candleGlow.position.copy(keep.glow); P.lamp.position.copy(keep.lamp); P.lamp.target.position.copy(keep.lampT);
     },
   };

@@ -473,6 +473,10 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
   let gaitPhase = 0, inited = false, hipDrop = 0, sacAt = 1, sacX = 0, sacY = 0, firstFrame = true, eyeAimX = 0, eyeAimY = 0;
   const footOff = [0, 0];
   const pin = [new THREE.Vector3(), new THREE.Vector3()], pinOff = [new THREE.Vector3(), new THREE.Vector3()], pinned = [false, false];
+  // feet planted in a performance (the narrator's films, setPlant): see '---- feet in a performance ----'
+  type PFoot = { lock: boolean; y0: number; toe0: THREE.Vector3; since: number; swung: boolean; p: THREE.Vector3; yaw: number; off: THREE.Vector3; offV: THREE.Vector3; offYaw: number; offYawV: number; step: { from: THREE.Vector3; yaw0: number; u: number; dur: number } | null; prev: THREE.Vector3 | null };
+  const pf: PFoot[] = [0, 1].map(() => ({ lock: false, y0: 0, toe0: new THREE.Vector3(), since: 0, swung: false, p: new THREE.Vector3(), yaw: 0, off: new THREE.Vector3(), offV: new THREE.Vector3(), offYaw: 0, offYawV: 0, step: null, prev: null }));
+  let plantOn = false, plantW = 0, plantLow = Infinity, plantYaw = 0, plantYawRate = 0;
   const trackPos = new THREE.Vector3();
   let tracked = false, trackYaw = 0, groundSpeed = 0, yawRate = 0, gaitOn = false, eyeY = 0;
   const lastPos = new THREE.Vector3(), swing = new THREE.Vector3(), swingV = new THREE.Vector3(), tmp = new THREE.Vector3();
@@ -2451,6 +2455,75 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
       }
     }
 
+    // ---- feet in a performance: planted while the capture has them on the floor, stepped when they must move ----
+    // (the narrator's root stands still and the clips carry him over the floor: the captured feet slid 3 to 7 cm in each
+    // contact, the cross from one clip into the next slid both feet over the floor, and a turn of the root swung them
+    // round on the spot. Here a foot the clip has down stays where it landed; when the clip lifts it, it follows the clip
+    // again from there; when the clip or the root carries a planted foot more than 9 cm or 20 degrees away from where it
+    // stands, it takes a step there, one foot at a time)
+    plantW += ((plantOn && root.visible && root.position.y > -10 ? 1 : 0) - plantW) * (1 - Math.exp(-dt * 6));
+    if (plantW < 0.01) { for (const f of pf) { f.lock = false; f.step = null; f.prev = null; f.off.set(0, 0, 0); f.offV.set(0, 0, 0); f.offYaw = 0; f.offYawV = 0; } plantLow = Infinity; }
+    else {
+      root.updateWorldMatrix(true, false);
+      const baseY = root.getWorldPosition(tmp).y;
+      const yawOf = (s: 'L' | 'R') => { const a = bs.get(`foot${s}`)!.getWorldPosition(V1), b = bs.get(`toe${s}`)!.getWorldPosition(V2); return Math.atan2(b.x - a.x, b.z - a.z); };
+      const wrap = (x: number) => Math.atan2(Math.sin(x), Math.cos(x));
+      const legs: { h: THREE.Bone; k: THREE.Bone; f: THREE.Bone; t: THREE.Vector3; dyaw: number }[] = [];
+      // (while the root turns, a foot on the floor is planted whatever its speed: the turn swung it round the floor 46 cm, probe q2)
+      plantYawRate = Math.abs(wrap(root.rotation.y - plantYaw)) / Math.max(dt, 1 / 120); plantYaw = root.rotation.y;
+      const turning = plantYawRate > 0.25;
+      const As = (['L', 'R'] as const).map((s) => bs.get(`foot${s}`)!.getWorldPosition(new THREE.Vector3()));
+      for (const A of As) plantLow = Math.min(plantLow, A.y - baseY);
+      (['L', 'R'] as const).forEach((s, i) => {
+        const f = pf[i], A = As[i], ay = yawOf(s), h = A.y - baseY - plantLow;
+        const v = f.prev ? Math.hypot(A.x - f.prev.x, A.z - f.prev.z) / Math.max(dt, 1 / 120) : 0; f.prev = A.clone();
+        // (down: low and nearly still in the clip; locked at 0.6 m/s the foot stopped dead mid-roll and the knee jerked)
+        const contact = h < 0.03 && (v < (f.lock ? 0.6 : 0.25) || turning);
+        const other = pf[1 - i];
+        let t: THREE.Vector3, dyaw = 0;
+        if (f.step) {
+          const st = f.step; st.u = Math.min(1, st.u + dt / st.dur);
+          const k = st.u * st.u * (3 - 2 * st.u);
+          t = st.from.clone().lerp(A, k); t.y = Math.max(t.y, A.y) + Math.sin(Math.PI * st.u) * 0.05;
+          dyaw = wrap(st.yaw0 - ay) * (1 - k);
+          if (st.u >= 1) { f.step = null; f.lock = true; const tt = bs.get(`toe${s}`)!.getWorldPosition(V3.set(0, 0, 0)); f.y0 = tt.y; f.toe0.copy(tt); f.p.copy(A); f.yaw = ay; }
+        } else if (f.lock) {
+          // (the toes stay where they came down and the ankle rolls over them as the clip lifts the heel: held by the ankle,
+          // the leg straightened to reach it and the knee snapped 16 degrees in a frame, probe q2; let go by the ankle at
+          // heel-off, the foot slid 3 to 5 cm back to the clip's, q3. It lets go as the toes leave the floor)
+          const At = bs.get(`toe${s}`)!.getWorldPosition(V3.set(0, 0, 0));
+          f.y0 = Math.min(f.y0, At.y);
+          f.p.set(A.x + f.toe0.x - At.x, A.y, A.z + f.toe0.z - At.z);
+          if (At.y - f.y0 > 0.02 || (!contact && h > 0.09)) { f.lock = false; f.since = 0; f.swung = false; f.off.copy(f.p).sub(A); f.offV.set(0, 0, 0); f.offYaw = wrap(f.yaw - ay); f.offYawV = 0; t = f.p.clone(); dyaw = f.offYaw; }
+          else {
+            const far = Math.hypot(f.p.x - A.x, f.p.z - A.z), turned = Math.abs(wrap(f.yaw - ay));
+            if ((far > 0.09 || turned > 0.35) && !other.step) { f.step = { from: f.p.clone(), yaw0: f.yaw, u: 0, dur: 0.42 }; f.lock = false; }
+            t = f.p.clone(); dyaw = wrap(f.yaw - ay);
+          }
+        } else {
+          // (the planted offset goes back to the clip's foot on a critically damped spring, from rest: an exponential
+          // from full speed made the knee jerk as the foot left the floor)
+          const w = 11, hh = Math.min(dt, 1 / 30);
+          f.offV.addScaledVector(f.off, -w * w * hh).addScaledVector(f.offV, -2 * w * hh); f.off.addScaledVector(f.offV, hh);
+          f.offYawV += (-w * w * f.offYaw - 2 * w * f.offYawV) * hh; f.offYaw += f.offYawV * hh;
+          t = A.clone().add(f.off); dyaw = f.offYaw;
+          f.since += dt; if (h > 0.045) f.swung = true;
+          if (contact && (f.swung || f.since > 0.6 || turning)) { const tt = bs.get(`toe${s}`)!.getWorldPosition(V3.set(0, 0, 0)); f.lock = true; f.y0 = tt.y; f.toe0.set(tt.x + t.x - A.x, tt.y, tt.z + t.z - A.z); f.p.copy(t); f.yaw = wrap(ay + dyaw); f.off.set(0, 0, 0); f.offV.set(0, 0, 0); f.offYaw = 0; f.offYawV = 0; }
+        }
+        t.lerp(A, 1 - plantW); dyaw *= plantW;
+        legs.push({ h: bs.get(`upperleg${s}`)!, k: bs.get(`lowerleg${s}`)!, f: bs.get(`foot${s}`)!, t, dyaw });
+      });
+      for (const l of legs) {
+        const q = l.f.getWorldQuaternion(new THREE.Quaternion());
+        l.h.updateWorldMatrix(true, true);
+        solveLeg(l.h, l.k, l.f, l.t);
+        l.h.updateWorldMatrix(true, true);
+        q.premultiply(Q2.setFromAxisAngle(V1.set(0, 1, 0), l.dyaw));
+        l.f.parent!.getWorldQuaternion(Q).invert();
+        l.f.quaternion.copy(Q.multiply(q));
+      }
+    }
+
     // ---- secondary motion: spring on the body's world velocity, in body space ----
     tmp.setFromMatrixPosition(root.matrixWorld);
     // in a performance the root stands still and the capture carries the body over the floor: the coat's skirt and the
@@ -2679,6 +2752,8 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     setSelfHold(part: SelfPart | null, w = 1) { if (part) { if (part !== selfPart && selfW > 0.01) { selfWant = 0; return; } selfPart = part; selfWant = clamp(w, 0, 1); } else selfWant = 0; },
     /** The probe of that hold: part, weight, the deepest point of hand or forearm inside the torso (m), the palm's distance from its place. */
     get selfHold() { return { part: selfPart, w: +selfW.toFixed(3), pen: +selfPen.toFixed(3), gap: +selfGap.toFixed(3), at: ['hand', 'finger', 'forearm.5', 'forearm.8'][selfPenAt] ?? null }; },
+    /** In a performance: keep each foot planted where the clip puts it down, and step it when it must move (narrator). */
+    setPlant(on: boolean) { plantOn = on; },
     /** Per-hand finger control. side 'L', 'R' or 'both'; g null gives the hand back to the automatic shape (relaxed,
      *  or what the task or prop asks). Shapes: 'open', 'relaxed', 'grip' (radius: the held thing's radius in metres,
      *  0.002 a bow string or sling cord, 0.015 a spear shaft, 0.02 a yoke horn, 0.04 a club), 'pinch' (thumb to index:

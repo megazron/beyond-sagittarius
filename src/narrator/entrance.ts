@@ -50,7 +50,7 @@ export function shoot(shots: Shot[], t: number, cam: THREE.PerspectiveCamera, at
 }
 
 /** A line of writing on a page: `text` written from t0 to t1 (or already there: t0 = t1 = -1), at x, y in page pixels. */
-export interface Ink { text: string; x: number; y: number; t0: number; t1: number; size?: number; font?: string; color?: string; w?: number }
+export interface Ink { text: string; x: number; y: number; t0: number; t1: number; size?: number; font?: string; color?: string; w?: number; /** right to left (Urdu): x is the line's right end and it is written leftwards */ rtl?: boolean }
 
 /**
  * A page (or a spread) drawn on a canvas, with writing that appears behind the nib. The canvas is the page as the
@@ -71,9 +71,11 @@ export class Page {
   private font(k: Ink) { return k.font ?? `${k.size ?? 44}px "Segoe Script", "Ink Free", "Bradley Hand", "Lucida Handwriting", cursive`; }
   private width(k: Ink) {
     let v = this.widths.get(k);
-    if (v === undefined) { this.g.font = this.font(k); v = this.g.measureText(k.text).width; if (v > 0) this.widths.set(k, v); }
+    if (v === undefined) { this.g.font = this.font(k); this.g.direction = k.rtl ? 'rtl' : 'ltr'; v = this.g.measureText(k.text).width; if (v > 0) this.widths.set(k, v); }
     return v;
   }
+  /** Draw it all again (new ink, or a font that has just come in). */
+  invalidate() { this.last = ''; this.widths.clear(); }
   /** How much of each line is written at t (0..1). */
   private part(k: Ink, t: number) { return k.t0 < 0 ? 1 : Math.min(1, Math.max(0, (t - k.t0) / Math.max(1e-3, k.t1 - k.t0))); }
   draw(t: number) {
@@ -88,8 +90,10 @@ export class Page {
       const p = parts[i] / 400; if (p <= 0) continue;
       const w = this.width(k);
       g.save();
-      g.beginPath(); g.rect(k.x - 4, k.y - (k.size ?? 44) * 1.4, w * p + 6, (k.size ?? 44) * 2); g.clip();
+      const s = k.size ?? 44, hi = k.rtl ? 2.0 : 1.4, tall = k.rtl ? 3.0 : 2; // (Nastaliq stands taller and hangs lower)
+      g.beginPath(); if (k.rtl) g.rect(k.x - w * p - 6, k.y - s * hi, w * p + 10, s * tall); else g.rect(k.x - 4, k.y - s * hi, w * p + 6, s * tall); g.clip();
       g.font = this.font(k); g.fillStyle = k.color ?? 'rgba(28,16,10,0.92)'; g.textBaseline = 'alphabetic';
+      g.direction = k.rtl ? 'rtl' : 'ltr'; g.textAlign = k.rtl ? 'right' : 'left';
       g.fillText(k.text, k.x, k.y);
       g.restore();
     }
@@ -102,7 +106,7 @@ export class Page {
       const p = this.part(k, t), w = this.width(k), s = k.size ?? 44;
       // up and down through the letters, a little forward and back: a hand writing, not a ruler
       const ph = (t - k.t0) * 9.5;
-      return [k.x + w * p + Math.sin(ph * 1.3) * s * 0.08, k.y - s * (0.28 + 0.26 * Math.sin(ph))];
+      return [k.x + (k.rtl ? -1 : 1) * w * p + Math.sin(ph * 1.3) * s * 0.08, k.y - s * (0.28 + 0.26 * Math.sin(ph))];
     }
     return null;
   }
