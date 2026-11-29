@@ -6,6 +6,22 @@ and owns scenes, dialogue, choices, cutscenes and voices; I do not edit its file
 
 Read first: `MECHANICS_NOTES.md` (why the rules are what they are), then `src/combat/index.ts` (the API).
 
+## 2026-11-29: glitch sweep, eleventh pass (pods agent 12: worktree ~/bs-pods13, branch pods14b on main 4fa023b4 (pods14 was on pods13d 42ecc5ee); probes ~/bs-cap/pods14)
+NOT signed off. IN PROGRESS (this section is rewritten as it goes).
+- FIGHT-READY STANCE: combat.ts passed `threat` (an aware hostile within 30 m) to FightBody as "armed": he walked the
+  level-18 fever with both fists up while something watched from the trees. Now the fists come up while a fight runs,
+  while he aims, or for a hostile within 8 m (14 m when it is in windup or strike). `engaged` and the HUD are unchanged.
+- MOBILE: touch toasts beside the vitals under the goal (top 62, start 160 px; two at most); a world prompt that would
+  fall in the stick's area (style.css .joy-zone: lower 70 % of the left 48 %) is moved just right of it (ui.ts track).
+- L21 HARVEST: the wide's camera is the first of seven places with nothing near the lens or across its first 4 m
+  (Episode3.clearView: forest obstacles incl. the house, crowns, solids); row pieces within 1 m of a close shot's lens
+  are hidden for that shot (rowsNear), shown again on the next beat and at the end.
+- SELF HOLDS: the rib hold on the front of the ribs (nx 0.6, nf 0.8, higher), fingers forward round towards the middle;
+  selfTurn eases the hand's fingers and palm from the clip's own to the hold's with the hold's weight (the let-go dip).
+- tools/anim_qa.py prints "no budget yet: SCENARIO {...}" for unbudgeted scenarios: budget self_* from that CI line.
+- Probes: ~/bs-cap/pods14/legprobe.py (prints PEAK per phase and HOOKS, so a quiet run shows numbers), keyprobe rerun
+  key3 (seek 222, ultra). GPU kit: ~/bs-cap/pods14/mkplan_c.py -> plan_d1 (desktop) / plan_m1 (mobile L17, L20), run.sh,
+  chain_d.sh SHA (builds the fixed worktree ~/bs-pods14-take into dist-p14a).
 ## 2026-11-29 languages: Hindi, Urdu and Hinglish all the way through (l10n agent: worktree ~/bs-l10n, branch l10n1)
 Owner: "Not all the dialogues are properly working: in between English comes out even though it's in Hindi, Urdu,
 Hinglish, and the texts are all English even in Hinglish"; "keep hinglish option as well". NOT signed off.
