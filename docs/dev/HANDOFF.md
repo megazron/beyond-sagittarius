@@ -76,6 +76,19 @@ like a door. If you move the camera angle you can see/pass through buildings: ve
   .handLog, per frame); nothing static on the cars' loop or the districts' car roads, no car in the square; every room's
   glass there from inside; the follow camera from ~2000 spots, 8 headings, 4 pitches never inside a wall.
   Hooks: `__bs.cityLayout()`, `__bs.cityCamProbe(pts)`, `__bs.awayHandLog`, `__bs.awayScriptOn`.
+- STATE AT HANDBACK (2026-11-29 ~12:30): NOT landed. Branch cityfix3 (34e015c2, on main 4fa023b4) in CI (run
+  46260693719); cityfix1/2 showed l10n_check (now fixed: allowlist), perf_gate (mobile bazaar spot saw no townsperson
+  after Skyvra moved to the chai stall: spot moved 4 m) and city_layout (fixed in cityfix3) failing; the other jobs seen
+  were green. STILL TO DO before landing: (1) the localisation pass recorded hi/ur takes of city.done.paratha and
+  city.done.gate from the old "अम्मी"/"امی" text: their re-render is queued (~/bs-cap/cityfix/voice2.log: generate_voice
+  --only city.done.paratha,city.done.gate --lang hi,ur, then lipsync); merge index.json/lipsync.json keeping main's
+  format (one key per line), commit, push a NEW branch, CI, land. (2) GPU clips: before (dist-before, ~/bs-cap/cityfix/
+  before2: c3 square and c6 only; before4 queued) and after (after3 on an earlier build: the camera inside his head when
+  backed to walls, now fixed by hiding the body at the lens; after4 queued on dist after build5). Plan and runner:
+  ~/bs-cap/cityfix/mkplan.py, run.sh, wait_then.sh. Clips go to Downloads/BS_Game_v1.1/city_fix/ with honest notes.
+- SEEN ON THE GPU (after3) and not yet fixed: the shop rooms read flat and lilac under the street's violet sky light
+  (warm emissive and textures added since, not yet seen); a car rounding the turning circle passes very close to a
+  player walking in the road; the hand stops a few cm above the thing at counters (the reach's end).
 ## 2026-11-29 languages: Hindi, Urdu and Hinglish all the way through (l10n agent: worktree ~/bs-l10n, branch l10n1)
 Owner: "Not all the dialogues are properly working: in between English comes out even though it's in Hindi, Urdu,
 Hinglish, and the texts are all English even in Hinglish"; "keep hinglish option as well". NOT signed off.
