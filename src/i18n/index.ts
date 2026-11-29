@@ -14,6 +14,10 @@ export const RTL: Record<Lang, boolean> = { en: false, hi: false, ur: true, hl: 
 
 /** More strings from a module that keeps its own (src/combat/strings.ts). */
 export function addStrings(d: Partial<Record<Lang, Dict>>) { for (const l of LANGS) Object.assign(DICTS[l], d[l] ?? {}); }
+/** Strings for keys no dictionary has yet (src/game/branch/l10n.ts): whatever addStrings brings, before or after, wins. */
+export function addMissingStrings(d: Partial<Record<Lang, Dict>>) {
+  for (const l of LANGS) for (const [k, v] of Object.entries(d[l] ?? {})) if (!(k in DICTS[l])) DICTS[l][k] = v;
+}
 
 let current: Lang = 'en';
 const listeners = new Set<() => void>();
@@ -30,9 +34,21 @@ export function t(key: string, params?: Record<string, string | number>): string
 /** Is there a string for this key? */
 export function has(key: string) { return key in DICTS[current] || key in DICTS.en; }
 
+/** Keys shown in English because the chosen language has no text for them (missing data: logged once per key, and
+ *  read by tools/l10n_smoke.py, which wants none). */
+export const englishShown: { key: string; lang: Lang }[] = [];
+function english(lang: Lang, key: string): string | undefined {
+  const s = DICTS.en[key];
+  if (s !== undefined && lang !== 'en' && !englishShown.some((e) => e.key === key && e.lang === lang)) {
+    englishShown.push({ key, lang });
+    console.warn(`[i18n] no ${lang} text for ${key}: English shown`);
+  }
+  return s;
+}
+
 /** Same as t() in a chosen language: subtitles can differ from the game language. */
 export function tIn(lang: Lang, key: string, params?: Record<string, string | number>): string {
-  let s = overrides[key] ?? (female ? DICTS[lang][`g.f.${key}`] : undefined) ?? DICTS[lang][key] ?? DICTS.en[key] ?? key;
+  let s = overrides[key] ?? (female ? DICTS[lang][`g.f.${key}`] : undefined) ?? DICTS[lang][key] ?? english(lang, key) ?? key;
   if (s.includes('{lin}')) s = s.split('{lin}').join(tIn(lang, `lin.${lineage}`));
   if (params) for (const k in params) s = s.split(`{${k}}`).join(String(params[k]));
   if (s.includes('{n:') || s.includes('{f:')) {
@@ -82,7 +98,7 @@ export function setLang(l: Lang) {
   const html = document.documentElement;
   html.lang = l;
   html.dir = RTL[l] ? 'rtl' : 'ltr';
-  document.body.classList.remove('lang-en', 'lang-hi', 'lang-ur');
+  document.body.classList.remove('lang-en', 'lang-hi', 'lang-ur', 'lang-hl');
   document.body.classList.add(`lang-${l}`);
   applyI18n(document.body);
   listeners.forEach((f) => f());

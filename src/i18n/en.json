@@ -12,6 +12,7 @@
   "menu.language": "Language",
   "menu.resume": "Resume",
   "app.exit": "Leave Beyond Sagittarius?",
+  "app.noWebgl": "WebGL2 is required to play BEYOND SAGITTARIUS.",
   "menu.objectives": "Objectives",
   "menu.crew": "Crew",
   "menu.controls": "Controls",
