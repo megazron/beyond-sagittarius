@@ -17,6 +17,9 @@ import { Injuries, FIRST_AID } from '../injury';
 
 const make = (loc: string, label: (k: string) => string, job: number, detail: number) => (loc === 'city' ? buildCity(label, detail) : buildStage(loc, STAGES[loc], label, job, detail));
 
+/** How long each kind of move of the hands lasts unless told (character.ts doTask). */
+const STEP_SECS: Partial<Record<TaskKind, number>> = { pickup: 1.1, putdown: 1.1, throw: 1.4, plant: 1.6, drink: 2.2, eat: 2.6, type: 2.4, carry: 2.0, open: 1.2, give: 1.3, fix: 2.4, use: 1.8, gesture: 3, phone: 3 };
+
 /** Playing someone else, somewhere else: their stage, their tasks, the same controls on every device. */
 export class Away {
   active = false;
@@ -68,6 +71,7 @@ export class Away {
     // the body you play is drawn with its full build, phones too (see PLAYER_DETAIL in main.ts)
     const p = new Player({ height: (x, z) => stage.height(x, z) }, { collide: (v, r) => stage.collide(v, r), blocks: () => false, clearance: (fx, fz, cx, cz) => stage.clearance?.(fx, fz, cx, cz) ?? 1, ceiling: stage.ceiling ? (fx, fz, fy, cx, cz) => stage.ceiling!(fx, fz, fy, cx, cz) : undefined, keepOff: stage.keepOff ? (v) => stage.keepOff!(v) : undefined }, this.camera, Math.max(this.detail, 0.8), id, id === 'strong' && this.skins.strong === 'suit' ? 'suit' : undefined); // the crew's chosen skin, on their own stage too
     p.physics = { gravity: stage.gravity, jump: stage.jump, gaps: true };
+    p.wallHard = location === 'city';
     p.model.mergeParts(); // skin, clothes and eyes in one draw (bodymerge.ts)
     // the camera comes in a little closer in a thick crowd (?crowdcam=0 turns it off, ?crowdcam=rise: it rises and looks
     // down on the heads, the old way). It was off for a while because CI's perf_gate saw
@@ -146,6 +150,23 @@ export class Away {
   /** Where the body stands (the story's scripted moments start from it). */
   get bodyAt() { return this.player?.pos.clone() ?? null; }
 
+  /** Test hook (the camera probe): stand him at (x, z) facing `yaw`, look at `pitch`, let the follow camera settle for
+   *  `frames` frames (no drawing), and say where it is. */
+  camProbe(x: number, z: number, yaw: number, pitch: number, frames = 24) {
+    const p = this.player; if (!p || this.arrival?.active) return null;
+    p.spawn(x, z, yaw); p.yaw = yaw; p.pitch = pitch; p.snapCamera();
+    const up = (p as unknown as { updateCamera(dt: number): void }).updateCamera.bind(p);
+    for (let i = 0; i < frames; i++) up(1 / 30);
+    return this.camera.position.clone();
+  }
+  /** Test hook (tools/city_layout.py): do a job now from its own spot, its story beat left out (the hands only). */
+  testJob(id: string) {
+    const k = this.stage?.tasks.find((x) => x.id === id), p = this.player; if (!k || !p) return false;
+    for (const n of k.need ?? []) this.done.add(n);
+    const at = k.stand ?? k.pos; p.spawn(at.x, at.z, p.yaw);
+    const saved = this.onTask; this.onTask = null; this.busy = true; this.approach = null; this.finishNow(k); this.onTask = saved;
+    return true;
+  }
   /** Test hook: stand beside a task. */
   teleport(x: number, z: number, yaw = 0) { if (!this.arrival?.active) this.player?.spawn(x, z, yaw); }
 
@@ -179,6 +200,7 @@ export class Away {
     if (eff) { p.model.setLimp(eff.limp); p.model.setLimbs(this.busy ? null : eff.limbs); p.model.setSelfHold(eff.self && eff.self.w > 0.5 && !this.busy ? eff.self.part : null, 1); }
     this.air(dt, p);
     if (this.approach) this.walkUp(dt, p);
+    if (this.script) this.runScript(dt, p);
     p.update(dt, this.input, canMove && (!this.busy || !!this.approach), this.stamina, this.pace);
     // a scripted moment holds the body itself (a climb, a fall): after the player's own update, every frame
     if (this.pose) { p.skipAnimate = true; this.pose(p.model, dt); p.model.root.updateMatrixWorld(true); } else p.skipAnimate = false;
@@ -209,6 +231,7 @@ export class Away {
       cam.position.copy(c.from); cam.lookAt(c.to);
       if ((c.t -= dt) <= 0) { if (c.fov0 !== undefined) { cam.fov = c.fov0; cam.updateProjectionMatrix(); } this.cut = null; }
     }
+    if (this.cut || this.orbit) p.lensShow(); // (the held shot is not at his head)
     s.update(dt, time, this.camera);
     this.crowdSteps(dt);
     // falling off the ice costs nothing but the walk back
@@ -242,24 +265,106 @@ export class Away {
    *  1.8 m off, the hands reaching into the air). */
   private approach: { k: AwayTask; t: number } | null = null;
   private walkUp(dt: number, p: Player) {
-    const a = this.approach!, k = a.k, d = Math.hypot(k.pos.x - p.pos.x, k.pos.z - p.pos.z);
-    const want = Math.atan2(-(k.pos.x - p.pos.x), -(k.pos.z - p.pos.z));
-    p.yaw += Math.atan2(Math.sin(want - p.yaw), Math.cos(want - p.yaw)) * Math.min(1, dt * 8);
+    const a = this.approach!, k = a.k, to = k.stand ?? k.pos, d = Math.hypot(to.x - p.pos.x, to.z - p.pos.z);
+    const want = Math.atan2(-(to.x - p.pos.x), -(to.z - p.pos.z));
     a.t += dt;
-    const reach = k.id.startsWith('talk.') ? 1.1 : 0.62;
-    const go = d > reach && a.t < 2.5;
+    // a job with its own spot: walked to within a step, then the last few centimetres eased in (no key held), so he
+    // stands where its hands reach the thing and not wherever E was pressed
+    const reach = k.id.startsWith('talk.') ? 1.1 : k.stand ? 0.3 : 0.62;
+    const go = d > reach && a.t < 3.5;
+    if (go) p.yaw += Math.atan2(Math.sin(want - p.yaw), Math.cos(want - p.yaw)) * Math.min(1, dt * 8);
     this.input.hold('KeyW', go);
-    if (!go) { this.input.hold('KeyW', false); this.approach = null; this.finishNow(k); }
+    if (go) return;
+    this.input.hold('KeyW', false);
+    if (k.stand && d > 0.02 && a.t < 4.2) { const s = Math.min(1, dt * 9); p.pos.x += (to.x - p.pos.x) * s; p.pos.z += (to.z - p.pos.z) * s; return; }
+    this.approach = null; this.finishNow(k);
   }
 
   private finish(k: AwayTask) {
     this.busy = true;
     const p = this.player;
-    if (this.location === 'city' && p && Math.hypot(k.pos.x - p.pos.x, k.pos.z - p.pos.z) > (k.id.startsWith('talk.') ? 1.2 : 0.75)) { this.approach = { k, t: 0 }; return; }
+    if (this.location === 'city' && p && Math.hypot((k.stand ?? k.pos).x - p.pos.x, (k.stand ?? k.pos).z - p.pos.z) > (k.id.startsWith('talk.') ? 1.2 : k.stand ? 0.02 : 0.75)) { this.approach = { k, t: 0 }; return; }
     this.finishNow(k);
   }
 
+  /** A job's moves of the hands, one after another (AwayTask.steps), and the hand probe of the last one (tests). */
+  private script: { k: AwayTask; i: number; t: number; dur: number; contact: boolean } | null = null;
+  /** Per frame of the last job done by steps: the palm's distance from each step's touch point, and how deep any part of
+   *  the hand went into the job's prop (tools/city_layout.py reads it: the owner, 2026-11-29, "the hand placement is
+   *  improper while doing the task at the shop"). */
+  handLog: { id: string; frames: number; steps: { kind: string; touch: number | null; near: number; pen: number; from?: number[]; goal?: number[] | null; wrist?: number[]; palm?: number[] }[] } | null = null;
+  /** A job's moves are still playing (tests). */
+  get scripting() { return !!this.script; }
+  private startStep(p: Player, k: AwayTask, i: number) {
+    const s = k.steps![i];
+    s.start?.();
+    // a reach is made with the right hand: he turns so the thing is in front of his right shoulder, not his middle (a
+    // standing arm reaches about 0.45 m from the shoulder; turned square to it the hand stopped short, city_layout)
+    let face: THREE.Vector3 | null = s.at ? null : k.face ?? null;
+    if (s.at && (s.kind === 'use' || s.kind === 'open')) { const d = new THREE.Vector3(s.at.x - p.pos.x, 0, s.at.z - p.pos.z); const L = d.length(); if (L > 0.05) { d.divideScalar(L); face = s.at.clone().add(new THREE.Vector3(-d.z, 0, d.x).multiplyScalar(-0.17)); } }
+    p.act(s.kind, s.at ?? null, s.secs, s.prop, face);
+    // (its length as character.ts's doTask gives it: asked as the move before ends, it is queued behind it)
+    const dur = s.secs ?? STEP_SECS[s.kind] ?? 1.5;
+    // the next move starts as this one ends: the hands go on from where they are, and he does not walk off between them
+    let rest = 0; for (let j = i; j < k.steps!.length; j++) rest += j === i ? dur : k.steps![j].secs ?? STEP_SECS[k.steps![j].kind] ?? 1.5;
+    p.holdStill(rest);
+    this.script = { k, i, t: 0, dur, contact: false };
+    const r3 = (v: THREE.Vector3) => [+v.x.toFixed(3), +v.y.toFixed(3), +v.z.toFixed(3)];
+    this.handLog?.steps.push({ kind: s.kind, touch: s.touch || s.at ? 9 : null, near: 9, pen: 0, from: [...r3(p.pos), +p.facing.toFixed(3)], goal: s.at ? r3(s.at) : null });
+  }
+  private runScript(dt: number, p: Player) {
+    const sc = this.script!, k = sc.k, s = k.steps![sc.i];
+    sc.t += dt;
+    const f = Math.max(0, sc.t) / sc.dur;
+    if (!sc.contact && s.contactAt !== undefined && f >= s.contactAt) { sc.contact = true; s.contact?.(p.model.root.getObjectByName('handR')); }
+    this.probeHands(p, k, s);
+    if (f < 0.97) return;
+    // the next one is queued behind this one's last moment, so its own clock starts when this one ends
+    if (sc.i + 1 < k.steps!.length) { const lag = Math.max(0, sc.dur - sc.t); this.startStep(p, k, sc.i + 1); this.script!.t = -lag; }
+    else this.script = null;
+  }
+  private probeHands(p: Player, k: AwayTask, s: NonNullable<AwayTask['steps']>[number]) {
+    const L = this.handLog, row = L?.steps[L.steps.length - 1]; if (!L || !row) return;
+    L.frames++;
+    const r = p.model.root; r.updateWorldMatrix(true, true);
+    const pt = (n: string) => r.getObjectByName(n)?.getWorldPosition(new THREE.Vector3()) ?? null;
+    const h = pt('handR'), f1 = pt('finger3_1R'), f3 = pt('finger3_3R') ?? pt('finger3_2R');
+    if (!h || !f1) return;
+    const palm = h.clone().lerp(f1, 0.6), touch = s.touch ?? s.at;
+    if (touch && row.touch !== null) { const d = palm.distanceTo(touch); row.touch = Math.min(row.touch, d); if ((s.contactAt === undefined || Math.abs(this.script!.t / this.script!.dur - (s.contactAt ?? 0.5)) < 0.12) && d < row.near) { row.near = d; row.wrist = [+h.x.toFixed(3), +h.y.toFixed(3), +h.z.toFixed(3)]; row.palm = [+palm.x.toFixed(3), +palm.y.toFixed(3), +palm.z.toFixed(3)]; } }
+    const b = k.prop?.box; if (!b) return;
+    // how far inside the prop's box a point is (0 outside); the left hand too, whatever it is doing
+    const inside = (q: THREE.Vector3 | null) => !q || !b.containsPoint(q) ? 0 : Math.min(q.x - b.min.x, b.max.x - q.x, q.y - b.min.y, b.max.y - q.y, q.z - b.min.z, b.max.z - q.z);
+    row.pen = Math.max(row.pen, inside(palm), inside(f3), inside(h), inside(pt('handL')), inside(pt('finger3_1L')));
+  }
+
   private finishNow(k: AwayTask) {
+    if (k.steps?.length && this.player) {
+      // a job done at its own thing: the moves of the hands one after another, the camera on the hands for the first
+      const p = this.player; this.handLog = { id: k.id, frames: 0, steps: [] };
+      this.startStep(p, k, 0);
+      const first = k.steps.find((s) => s.at)?.at;
+      if (first) {
+        const pp = p.pos, f = new THREE.Vector3(first.x - pp.x, 0, first.z - pp.z).normalize(), side = new THREE.Vector3(f.z, 0, -f.x);
+        const mid = new THREE.Vector3((pp.x + first.x) / 2, Math.max(pp.y + 1.0, first.y), (pp.z + first.z) / 2);
+        // from whichever side has room (a wall beside him: the other side; neither: no framing)
+        for (const sg of [1, -1]) {
+          const from = mid.clone().addScaledVector(side, 1.6 * sg).addScaledVector(f, -0.7).setY(pp.y + 1.7);
+          if ((this.stage?.clearance?.(pp.x, pp.z, from.x, from.z) ?? 1) > 0.95) { this.cut = { from, to: mid, t: 2.4, fov: 44 }; break; }
+        }
+      }
+      const base0 = k.id.replace(/[_\-.]?\d+$/, ''), fx0: Record<string, [string, number, number]> = { paratha: ['eat', 0.55, 1.4], pack: ['zip', 0.5, 2.6], phone: ['type', 0.35, 1.6], parcel: ['door_open', 0.45, 1.6], chai: ['drink', 0.5, 1.6], tram: ['hatch_close', 0.4, 0.5], ring: ['splash', 0.3, 0.3] };
+      const f0 = fx0[base0]; if (f0) audio.sample(f0[0], f0[1], { delay: f0[2] });
+      if (base0 === 'paratha') audio.tone(1175, 0.12, 'sine', 0.05, 0.1); // the tablet rings
+      k.run?.();
+      const go0 = () => {
+        if (this.location === 'city' && !k.optional) { this.ui.toast(t('city.tick', { task: k.label })); audio.tone(988, 0.09, 'sine', 0.07); audio.tone(1319, 0.16, 'sine', 0.06, 0.09); }
+        this.done.add(k.id); this.busy = false;
+        if (this.stage!.tasks.every((x) => x.optional || this.done.has(x.id))) this.closing();
+      };
+      if (this.onTask) this.onTask(k.id, go0); else go0();
+      return;
+    }
     // the hands do the job: eat, pack, take the phone, open the locker, drink the chai, hold the tram door...
     const base = k.id.startsWith('talk.') ? 'talk' : k.id.replace(/[_\-.]?\d+$/, '');
     const job: Record<string, TaskKind> = { paratha: 'eat', pack: 'carry', phone: 'phone', parcel: 'open', chai: 'drink', tram: 'open', ring: 'pickup',
@@ -337,7 +442,7 @@ export class Away {
   debugOutro() { if (this.stage) { for (const k of this.stage.tasks) if (!k.optional) this.done.add(k.id); this.closing(); } }
 
   leave() {
-    this.pose = null;
+    this.pose = null; this.script = null;
     if (this.arrival?.active) this.arrival.skip();
     if (this.injuries) { this.injuries.write(this.wounds); this.injuries.quiet(); this.injuries = null; }
     const s = this.stage;
