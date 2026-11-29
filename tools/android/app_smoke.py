@@ -89,8 +89,12 @@ def main():
         def to_play(want=PLAYABLE):
             for _ in range(80):
                 if ev(want): return True
-                if page.locator('#btn-skip').is_visible(): touch.tap(*centre(page, '#btn-skip'))
-                else: ev('__bs.skip()')
+                # the skip button can hide between the look and the tap (the scene it skips ended): then skip as below
+                try:
+                    if page.locator('#btn-skip').is_visible(): touch.tap(*centre(page, '#btn-skip'))
+                    else: ev('__bs.skip()')
+                except AssertionError:
+                    ev('__bs.skip()')
                 time.sleep(1.5)
             return False
 
