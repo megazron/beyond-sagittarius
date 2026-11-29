@@ -9,6 +9,8 @@ export interface AndroidHooks {
   back(): boolean;
   /** The app left the screen: pause the game and save. */
   hidden(): void;
+  /** The app is on screen again. */
+  shown(): void;
   /** Text for the exit question, in the game's language. */
   exitQuestion(): string;
 }
@@ -23,4 +25,5 @@ export async function initAndroid(h: AndroidHooks) {
     if (window.confirm(h.exitQuestion())) void App.exitApp();
   });
   await App.addListener('pause', () => h.hidden());
+  await App.addListener('resume', () => h.shown());
 }
