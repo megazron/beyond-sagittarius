@@ -176,7 +176,7 @@ export function buildGlint(): THREE.Sprite {
 const FIRE_GLOW: THREE.SpriteMaterial[] = [];
 function fireGlow(k: number) { return (FIRE_GLOW[k] ??= new THREE.SpriteMaterial({ map: glintMap(), color: k ? 0xffa040 : 0xffe0a0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: k ? 0.7 : 0.95, fog: false })); }
 function fire(big: boolean): THREE.Group {
-  const f = new THREE.Group(), s = big ? 2.4 : 1.5;
+  const f = new THREE.Group(), s = big ? 4.5 : 1.5;
   const core = new THREE.Mesh(new THREE.SphereGeometry(0.22 * s, 8, 6), glow(0xffd890)); core.position.y = 0.25 * s; f.add(core);
   const flame = new THREE.Mesh(new THREE.ConeGeometry(0.26 * s, 0.9 * s, 7, 1, true), glow(0xff9a3a)); flame.position.y = 0.6 * s; f.add(flame);
   const near = new THREE.Sprite(fireGlow(0)); near.scale.set(1.6 * s, 2.0 * s, 1); near.position.y = 0.55 * s; f.add(near);
