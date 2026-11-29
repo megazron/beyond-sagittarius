@@ -247,16 +247,38 @@ KEYS = {'KeyW': ('w', 87), 'KeyA': ('a', 65), 'KeyS': ('s', 83), 'KeyD': ('d', 6
         'ShiftLeft': ('Shift', 16), 'Escape': ('Escape', 27), 'Enter': ('Enter', 13), 'KeyF': ('f', 70), 'KeyQ': ('q', 81)}
 
 
+TOUCHES = {}; TLOCK = threading.Lock()
+
+
+def touch_send(kind):
+    # every touch event carries all the fingers that are down (CDP works out which one moved, went down or came up);
+    # two fingers sent apart failed with "Must send a TouchStart first"
+    pts = [dict(p, id=i) for i, p in sorted(TOUCHES.items())]
+    if not pts:
+        w.call('Input.dispatchTouchEvent', type='touchEnd', touchPoints=[])
+    else:
+        try:
+            w.call('Input.dispatchTouchEvent', type=kind, touchPoints=pts)
+        except RuntimeError as x:
+            # the page cancelled the touches (a menu opened under the finger, the page navigated): put the fingers down again
+            if 'TouchStart first' not in str(x):
+                raise
+            w.call('Input.dispatchTouchEvent', type='touchStart', touchPoints=pts)
+
+
 def gesture(g):
     """A finger: down at (x, y), moved by (dx, dy) over `dur` seconds, lifted. Coordinates in CSS pixels; id for two at once."""
     x, y, dx, dy, dur, i = g['x'], g['y'], g.get('dx', 0), g.get('dy', 0), g.get('dur', 0.12), g.get('id', 0)
-    pt = lambda k: [{'x': x + dx * k, 'y': y + dy * k, 'id': i, 'radiusX': 6, 'radiusY': 6, 'force': 1}]
-    w.call('Input.dispatchTouchEvent', type='touchStart', touchPoints=pt(0))
+    pt = lambda k: {'x': x + dx * k, 'y': y + dy * k, 'radiusX': 6, 'radiusY': 6, 'force': 1}
+    with TLOCK:
+        TOUCHES[i] = pt(0); touch_send('touchStart')
     n = max(1, int(dur / 0.033))
     for j in range(1, n + 1):
         time.sleep(dur / n)
-        w.call('Input.dispatchTouchEvent', type='touchMove', touchPoints=pt(j / n))
-    w.call('Input.dispatchTouchEvent', type='touchEnd', touchPoints=[])
+        with TLOCK:
+            TOUCHES[i] = pt(j / n); touch_send('touchMove')
+    with TLOCK:
+        TOUCHES.pop(i, None); touch_send('touchMove')
 
 
 def key(code, down):
@@ -343,7 +365,8 @@ for st in PLAN['steps']:
         except RuntimeError as x:
             print('eval error', x, flush=True)
     elif 'cdp' in st:
-        print('cdp', st['cdp'], str(w.call(st['cdp'], **st.get('params', {})))[:200], flush=True)
+        try: print('cdp', st['cdp'], str(w.call(st['cdp'], **st.get('params', {})))[:200], flush=True)
+        except RuntimeError as x: print('cdp error', st['cdp'], x, flush=True)
     elif 'tap' in st:
         gesture(st['tap'])
     elif 'wait' in st:

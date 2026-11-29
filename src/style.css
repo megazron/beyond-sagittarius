@@ -574,6 +574,10 @@ body.lang-ur .pt-b, body.lang-ur .pt-ends li { line-height: 2; }
 .menu.chapters .btn:disabled { opacity: 0.6; }
 /* a line said while a controls hint is up goes above the hint: they sat on the same line */
 body:has(#hud:not(.hidden) #tutorial:not(.hidden)) .subtitle { bottom: calc(var(--safe-b) + 9vh + 64px); }
+/* phones in play: the subtitle keeps clear of the thumbs. Landscape: between the stick's corner and the buttons (at 844 x
+   390 it lay over the stick's ring and the items button); portrait: above the stick and the buttons */
+@media (max-height: 520px) and (orientation: landscape) { body.touch:has(#hud:not(.hidden)) .subtitle { max-width: min(58vw, calc(100vw - 2 * (max(var(--safe-l), var(--safe-r)) + 178px))); } }
+@media (max-width: 760px) and (orientation: portrait) { body.touch:has(#hud:not(.hidden)) .subtitle { bottom: calc(var(--safe-b) + 58px + 2 * var(--joy-r, 56px) + 24px); } }
 body.touch:has(#hud:not(.hidden) #tutorial:not(.hidden)) .subtitle { bottom: calc(var(--safe-b) + 214px); }
 @media (max-height: 520px) and (orientation: landscape) {
   body:has(#hud:not(.hidden) #tutorial:not(.hidden)) .subtitle, body.touch:has(#hud:not(.hidden) #tutorial:not(.hidden)) .subtitle { bottom: calc(var(--safe-b) + 128px); }

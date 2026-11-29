@@ -80,6 +80,8 @@ export interface Settings {
   skipPrologue?: boolean;
   /** Fights: difficulty and the accessibility switches (src/combat/combat.ts). */
   combat?: { difficulty: 'story' | 'normal' | 'hard'; aim: 0 | 1 | 2; hold: boolean; slowMo: boolean; numbers: boolean; shake: boolean; asked?: boolean };
+  /** Frames a second at most: 0 or missing = the preset's own (phones 60, Low 30, computers the display's), else 30 or 60. */
+  fpsCap?: number;
   /** Set from the title-screen settings: run the tutorial on the next session. */
   replayTutorial?: boolean;
 }

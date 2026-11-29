@@ -6,6 +6,14 @@ and owns scenes, dialogue, choices, cutscenes and voices; I do not edit its file
 
 Read first: `MECHANICS_NOTES.md` (why the rules are what they are), then `src/combat/index.ts` (the API).
 
+## Parallel work (2026-11-29)
+- PHONE + PERFORMANCE pass (phone agent: worktree ~/bs-phone, branches phone1.., captures ~/bs-cap/phone1). I own: the
+  quality presets and their choice (src/core/quality.ts, the new Low preset), the frame cap and the hidden/paused draw
+  throttle (main.ts frame()), renderer perf settings, touch layout (src/ui/touch.ts, body.touch CSS, the prompt's thumb
+  clearance in ui.ts track()), loading/warm-up timing where it is not a scene's own code, perf_gate budgets (never raised)
+  and the phone checks in CI. I stay out of city/districts/shops, cockpit IK, levels/cutscenes/crew holds, i18n beyond
+  the three Settings strings I add (settings.qualityLow, settings.fpsCap, settings.fpsAuto) and src/narrator.
+
 ## 2026-11-29: glitch sweep, tenth pass (pods agent 11: worktree ~/bs-pods13, branch pods13 on main 7b024b58; probes ~/bs-cap/pods13)
 NOT signed off. Batch 1 = commit "Glitch sweep, tenth pass" on pods13 (CI run 46224961557). Kept current as it goes.
 - GPU, main 1573c379 (pods9 b0/b1, Windows Chrome, ultra): the old build's level-2 walk has his right hand clamped across

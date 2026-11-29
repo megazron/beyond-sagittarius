@@ -4,7 +4,7 @@ import { CREW_IDS } from '../core/crew';
 import type { CrewSkins } from '../characters/custom';
 import type { CineUI } from '../cinematic/cinematic';
 import type { Settings } from '../core/save';
-import type { QualityName } from '../core/quality';
+import { isPhone, type QualityChoice } from '../core/quality';
 import { audio } from '../core/audio';
 import { voice } from '../core/voice';
 import { portraits } from './portraits';
@@ -311,7 +311,15 @@ export class UI implements CineUI {
       }
       this.promptSize ??= [pr.offsetWidth, pr.offsetHeight];
       const half = this.promptSize[0] / 2;
-      pr.style.transform = `translate(${Math.round(Math.max(half + 10, Math.min(w - half - 10, x)) - half)}px, ${Math.round(Math.max(70, Math.min(h - 130, y - this.promptSize[1] - 12)))}px)`;
+      const left = Math.max(half + 10, Math.min(w - half - 10, x)) - half;
+      let top = Math.max(70, Math.min(h - 130, y - this.promptSize[1] - 12));
+      // phones: never under a thumb. The stick sits bottom left, the buttons bottom right; a prompt over either is lifted
+      // above them (levels 17 and 20 had it inside the stick's corner at 844 x 390)
+      if (document.body.classList.contains('touch')) {
+        const thumbTop = h - (h > w ? 260 : 190), ph = this.promptSize[1];
+        if (top + ph > thumbTop && (left < w * 0.42 || left + this.promptSize[0] > w - 210)) top = Math.max(64, thumbTop - ph);
+      }
+      pr.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
     }
     const m = $('wmark');
     if (!this.markPoint) { m.classList.add('hidden'); return; }
@@ -426,7 +434,7 @@ export class UI implements CineUI {
   }
   modalOpen() { return !$('modal').classList.contains('hidden'); }
 
-  openSettings(s: Settings, quality: QualityName, onChange: (s: Settings) => void, onQuality: (q: QualityName) => void, onClose: () => void, onTutorial?: () => void, onSkins?: () => void, onLegal?: () => void) {
+  openSettings(s: Settings, quality: QualityChoice, onChange: (s: Settings) => void, onQuality: (q: QualityChoice) => void, onClose: () => void, onTutorial?: () => void, onSkins?: () => void, onLegal?: () => void) {
     const seg = (name: string, opts: [string, string][], cur: string) =>
       `<div class="seg" data-seg="${name}">${opts.map(([v, l]) => `<button data-v="${v}" class="${v === cur ? 'active' : ''}">${escapeHtml(l)}</button>`).join('')}</div>`;
     const onOff = (name: string, v: boolean) => seg(name, [['1', t('settings.on')], ['0', t('settings.off')]], v ? '1' : '0');
@@ -442,8 +450,9 @@ export class UI implements CineUI {
         ${range('set-music', 'settings.music', 0, 1, 0.05, s.musicVolume)}${range('set-sfx', 'settings.sfx', 0, 1, 0.05, s.sfxVolume)}
         ${row('settings.mute', onOff('muted', s.muted))}`],
       ['display', 'settings.tabDisplay', `
-        ${row('settings.quality', seg('quality', [['mobile', t('settings.qualityMobile')], ['web', t('settings.qualityWeb')], ['ultra', t('settings.qualityUltra')]], quality))}
+        ${row('settings.quality', seg('quality', [...(isPhone() || quality === 'low' ? [['low', t('settings.qualityLow')] as [string, string]] : []), ['mobile', t('settings.qualityMobile')], ['web', t('settings.qualityWeb')], ['ultra', t('settings.qualityUltra')]], quality))}
         <div class="note">${escapeHtml(t('settings.qualityNote'))}</div>
+        ${row('settings.fpsCap', seg('fpsCap', [['0', t('settings.fpsAuto')], ['30', '30'], ['60', '60']], String(s.fpsCap ?? 0)))}
         ${row('settings.fps', onOff('showFps', s.showFps))}
         ${row('settings.moLarge', onOff('moLarge', !!s.moLarge))}${row('settings.moContrast', onOff('moContrast', !!s.moContrast))}${row('settings.moStill', onOff('moStill', !!s.moStill))}
         <div class="note">${escapeHtml(t('settings.moNote'))}</div>`],
@@ -480,7 +489,13 @@ export class UI implements CineUI {
       g.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.addEventListener('click', () => {
         audio.uiClick();
         const name = g.dataset.seg!, v = b.dataset.v!;
-        if (name === 'quality') { if (v !== quality) onQuality(v as QualityName); return; }
+        if (name === 'quality') { if (v !== quality) onQuality(v as QualityChoice); return; }
+        if (name === 'fpsCap') {
+          s.fpsCap = +v || 0;
+          g.querySelectorAll('button').forEach((x) => x.classList.toggle('active', x === b));
+          onChange(s);
+          return;
+        }
         if (name === 'recap') {
           s.recap = v as 'always' | 'break' | 'never';
           g.querySelectorAll('button').forEach((x) => x.classList.toggle('active', x === b));
