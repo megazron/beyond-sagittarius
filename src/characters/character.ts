@@ -53,6 +53,13 @@ const FACE_UNITS: FaceUnit[] = ['brow_up', 'brow_upL', 'brow_upR', 'brow_in', 'b
 export interface Act { nod?: number; turn?: number; tilt?: number; chestNod?: number; chestTurn?: number; chestTilt?: number; shoulderL?: number; shoulderR?: number }
 /** A hand's finger shape for Character.setGrip. */
 export interface Grip { shape: 'open' | 'relaxed' | 'grip' | 'pinch' | 'point'; radius?: number; amount?: number }
+/** A round handle a hand closes on (HoldSide.wrap): its axis from a to b in the world, its radius. */
+export interface GripWrap { a: THREE.Vector3; b: THREE.Vector3; r: number }
+/** A finger's own half thickness: how far its bone line stays off what it rests on. */
+export const FINGER_R = 0.008;
+/** Where the end of a finger is past its last joint, in that bone's own space: 0.8 of the last segment again (the rigs
+ *  have no tip bone). gripcheck.ts measures the same point. */
+export function fingerTip(b3: THREE.Object3D, out = new THREE.Vector3()) { return b3.localToWorld(out.copy(b3.position).multiplyScalar(0.8)); }
 /** Something the hands do (Character.doTask): reach and pick up, put down, throw, use a thing in front of you, eat,
  * drink, type, open, carry, fix, give, plant, or talk with the hands. */
 export type TaskKind = 'pickup' | 'putdown' | 'throw' | 'use' | 'eat' | 'drink' | 'type' | 'open' | 'carry' | 'fix' | 'give' | 'plant' | 'gesture' | 'phone';
@@ -455,6 +462,42 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     d *= g.amount ?? 1;
     return clamp(d, 0, JOINT_MAX[fi][j]);
   };
+  // one joint of a finger closed onto a handle: the smallest curl (degrees) at which the bone from this joint to the next
+  // (the tip for the last) rests on the handle's surface, found by a scan and a few halvings; a finger that misses the
+  // handle (past its end) takes the authored curl `miss`. The bone is left at the scan's last angle: the caller sets it.
+  const WR = { s: new THREE.Vector3(), e: new THREE.Vector3(), p: new THREE.Vector3(), q: new THREE.Quaternion(), ab: new THREE.Vector3(), ap: new THREE.Vector3() };
+  const wrapClear = (b: THREE.Bone, end: THREE.Object3D | null, w: GripWrap, deg: number, rest: THREE.Quaternion, hinge: THREE.Vector3) => {
+    b.quaternion.copy(rest).multiply(WR.q.setFromAxisAngle(hinge, deg * Math.PI / 180));
+    b.updateMatrix(); b.matrixWorld.multiplyMatrices(b.parent!.matrixWorld, b.matrix);
+    WR.s.setFromMatrixPosition(b.matrixWorld);
+    if (end) WR.e.copy(end.position).applyMatrix4(b.matrixWorld); else WR.e.copy(b.position).multiplyScalar(0.8).applyMatrix4(b.matrixWorld);
+    let c = 9;
+    WR.ab.subVectors(w.b, w.a); const L2 = Math.max(1e-12, WR.ab.lengthSq());
+    for (const k of [0.35, 0.7, 1]) {
+      WR.p.copy(WR.s).lerp(WR.e, k);
+      const t = clamp(WR.ap.subVectors(WR.p, w.a).dot(WR.ab) / L2, 0, 1);
+      c = Math.min(c, WR.p.distanceTo(WR.ap.copy(w.a).addScaledVector(WR.ab, t)) - w.r - FINGER_R);
+    }
+    return c;
+  };
+  const wrapNext = new Map<THREE.Bone, THREE.Object3D | null>();
+  const wrapDeg = (f: { b: THREE.Bone; rest: THREE.Quaternion; hinge: THREE.Vector3; fi: number; j: number }, w: GripWrap, miss: number) => {
+    let nx = wrapNext.get(f.b);
+    if (nx === undefined) { nx = f.j < 2 ? f.b.children.find((c) => (c as THREE.Bone).isBone) ?? null : null; wrapNext.set(f.b, nx); }
+    const max = Math.min(JOINT_MAX[f.fi][f.j], 95), STEP = 5; // (cutscene_qa: no joint past 100 degrees from rest)
+    let prev = 0, cPrev = wrapClear(f.b, nx, w, 0, f.rest, f.hinge);
+    if (cPrev <= 0) { // inside already, straight: the least deep curl there is (the palm sits too close: gripcheck pen)
+      let best = 0, bc = cPrev;
+      for (let d = STEP; d <= max; d += STEP) { const c = wrapClear(f.b, nx, w, d, f.rest, f.hinge); if (c > bc) { bc = c; best = d; } }
+      return best;
+    }
+    for (let d = STEP; d <= max + 1e-6; d += STEP) {
+      const c = wrapClear(f.b, nx, w, d, f.rest, f.hinge);
+      if (c <= 0) { let lo = prev, hi = d; for (let i = 0; i < 6; i++) { const m = (lo + hi) / 2; if (wrapClear(f.b, nx, w, m, f.rest, f.hinge) <= 0) hi = m; else lo = m; } return lo; }
+      prev = d; cPrev = c;
+    }
+    return Math.min(miss, max);
+  };
   const gripSet: { L?: Grip; R?: Grip } = {};
   const CUP_GRIP: Grip = { shape: 'grip', radius: 0.034 }, cupGrip: Grip = { ...CUP_GRIP }, PINCH_GRIP: Grip = { shape: 'pinch' }, STICK_GRIP: Grip = { shape: 'grip', radius: 0.02 };
   const gripQ = new THREE.Quaternion();
@@ -465,7 +508,15 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
    *  the palm turned to given world directions, the fingers closed. Eased in and out. */
   // grasp: `at` is the middle of the held thing (a stone, a shaft at this hand's place on it), not the wrist; the palm
   // closes on it, `radius` out from the palm (graspWrist). along: where on the palm, 0 the wrist, 1 the knuckles (0.6)
-  type HoldSide = { at: THREE.Vector3; fingers: THREE.Vector3; palm: THREE.Vector3; radius?: number; grasp?: boolean; along?: number; /** Turn the hand with the thing at once (a yoke that rolls and shakes: eased, the hand slid round the horn). */ rigid?: boolean };
+  type HoldSide = { at: THREE.Vector3; fingers: THREE.Vector3; palm: THREE.Vector3; radius?: number; grasp?: boolean; along?: number; /** Turn the hand with the thing at once (a yoke that rolls and shakes: eased, the hand slid round the horn). */ rigid?: boolean;
+    /** Which way the elbow goes (body space, x out on this hand's side, as Dir): a pilot's out and down, clear of the
+     *  torso and the seat. */
+    elbow?: Dir;
+    /** The grip itself (world, live): a round handle from a to b of radius r. Each finger joint closes until its bone
+     *  rests on the surface (a finger's thickness off it), so the fingers wrap the handle whatever its size and
+     *  however the hand sits on it, never through it, never short of it. */
+    wrap?: GripWrap };
+  let holdSnap = false;
   let hold: { L?: HoldSide; R?: HoldSide } | null = null; const holdW = { L: 0, R: 0 };
   // how much the hair hangs (1: on the ground; 0: weightless, it floats where the body's motion leaves it)
   let hairGrav = 1;
@@ -2186,6 +2237,7 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
       if (!hs.on || hw < 0.02) {
         hd.getWorldPosition(hs.at); hs.off.copy(hs.at); if (ok) hs.off.sub(h.at); else hs.off.set(0, 0, 0);
         hs.offV.set(0, 0, 0); hs.prev.copy(ok ? h.at : hs.at); hs.fingers.copy(h.fingers); hs.palm.copy(h.palm); hs.on = true; hs.fresh = true;
+        if (holdSnap) hs.off.set(0, 0, 0);
       } else if (ok) {
         const st = V1.copy(h.at).sub(hs.prev), len = st.length(), lim = 4 * dt;
         if (len > lim) hs.off.addScaledVector(st, -(len - lim) / len);
@@ -2225,7 +2277,7 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
       // his own hold's elbow: where the forearm lies outside the body (a hand across to the other side's ribs or shoulder
       // laid the forearm's middle 1 to 2.5 cm into the belly or the chest, inj4): down and forward of the body for a hand
       // across it, out and back for a hand on its own side
-      armTo(bs, sd, up, lo, hd, goal, hw, dt);
+      armTo(bs, sd, up, lo, hd, goal, hw, dt, undefined, 0, 1, h.elbow);
       wristM = 0.045;
       hd.getWorldPosition(V4s); hd.getWorldQuaternion(selfM.q0);
       const fl = selfM.a.copy(f3.getWorldPosition(V1)).sub(V4s).normalize().applyQuaternion(selfM.qi.copy(selfM.q0).invert());
@@ -2314,17 +2366,25 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
       const shapeL: HandShape = holdW.L > 0.5 ? 'grip' : handOpen ? 'open' : 'relaxed';
       // round a cup's side; the bread pinched between the thumb and the fingers
       const inR = !!propOn && propOn.parent === bs.get('handR'), propGrip = inR && propOn === props.get('cup') ? (cupGrip.radius = 0.034 * (cupK || 1), cupGrip) : inR && propOn === props.get('food') ? PINCH_GRIP : inR && propOn === props.get('throwstick') ? STICK_GRIP : undefined;
-      const a = handsSet ? 1 - Math.exp(-dt * 6) : 1;
+      const a = handsSet && !holdSnap ? 1 - Math.exp(-dt * 6) : 1;
       let worst = 0, step = 0;
+      // a hand closed on a handle (HoldSide.wrap): each joint closes until its bone rests on the handle; a hold on at
+      // full weight follows that contact each frame (eased, the fingers lagged a rolling yoke and sank into its horn)
+      const wrapOn = { L: holdW.L > 0.5 ? hold?.L?.wrap : undefined, R: holdW.R > 0.5 ? hold?.R?.wrap : undefined };
+      for (const sd of ['L', 'R'] as const) if (wrapOn[sd]) bs.get(`hand${sd}`)?.updateWorldMatrix(true, false);
       for (const f of fingers) {
         // an explicit grip wins; a hold without one closes round its own radius (or the authored grip)
         const g = gripSet[f.side] ?? (holdW[f.side] > 0.5 && hold?.[f.side]?.radius !== undefined ? { shape: 'grip' as const, radius: hold[f.side]!.radius } : f.side === 'R' ? propGrip : undefined);
-        const to = g ? gripQ.copy(f.rest).multiply(Q.setFromAxisAngle(f.hinge, gripDeg(g, f.fi, f.j) * Math.PI / 180)) : f.q[f.side === 'R' ? shapeR : shapeL];
-        if (dt > 0 && handsSet) step = Math.max(step, f.cur.angleTo(to) * a / dt);
-        f.cur.slerp(to, a); f.b.quaternion.copy(f.cur);
+        const wr = wrapOn[f.side];
+        const deg = wr ? wrapDeg(f, wr, gripDeg(g ?? { shape: 'grip', radius: wr.r }, f.fi, f.j)) : g ? gripDeg(g, f.fi, f.j) : -1;
+        const to = deg >= 0 ? gripQ.copy(f.rest).multiply(Q.setFromAxisAngle(f.hinge, deg * Math.PI / 180)) : f.q[f.side === 'R' ? shapeR : shapeL];
+        const af = wr && holdW[f.side] > 0.98 && hold?.[f.side]?.rigid ? 1 : a;
+        if (dt > 0 && handsSet && !holdSnap) step = Math.max(step, f.cur.angleTo(to) * af / dt); // (a snap is under a cut)
+        f.cur.slerp(to, af); f.b.quaternion.copy(f.cur);
+        if (wr) { f.b.updateMatrix(); f.b.matrixWorld.multiplyMatrices(f.b.parent!.matrixWorld, f.b.matrix); }
         worst = Math.max(worst, f.cur.angleTo(fingerRest.get(f.b)!));
       }
-      handsSet = true; handOpen = false;
+      handsSet = true; handOpen = false; holdSnap = false;
       if (worst > HANDS.maxCurl) HANDS.maxCurl = worst;
       if (step > HANDS.maxRate) HANDS.maxRate = step;
       HANDS.frames++;
@@ -2672,7 +2732,11 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     },
     /** Hold on to something with one or both hands: live world points and directions (mutate them to move the hands
      *  with what they hold); null lets go. */
-    setHold(h: { L?: HoldSide; R?: HoldSide } | null) { hold = h; },
+    setHold(h: { L?: HoldSide; R?: HoldSide } | null, instant = false) {
+      hold = h;
+      // on a cut: the hands are on it from the first frame (eased in, the pilot's hands flew onto the yoke in the shot)
+      if (instant && h) { for (const sd of ['L', 'R'] as const) if (h[sd]) { holdW[sd] = 1; const q = holdS[sd]; if (q) q.on = false; } holdSnap = true; }
+    },
     /** A hand on his own hurt (game/injury.ts): 'ribsL' (right hand), 'ribsR' (left hand), 'shoulderL' (right hand on it),
      *  'armR' (the hurt right arm carried, its hand on the belly);
      *  `w` 0..1 how much (eased); null lets go, eased out. */
