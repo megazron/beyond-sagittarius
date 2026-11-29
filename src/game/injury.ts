@@ -42,12 +42,13 @@ const smooth = (a: number, b: number, x: number) => { const k = Math.min(1, Math
 // ribs, the hurt shoulder) is not here: Character.setSelfHold puts its palm on the measured skin with the hold IK. Here
 // only what is posed by direction: the hurt left arm kept in against the body (the hurt right arm carried bent is a
 // hold too: its hand rests on the belly).
-const HOLD: Partial<Record<Part, Limbs>> = {
-  shoulderL: { armL: [0.05, -0.95, 0.3], foreL: [-0.55, 0.05, 0.84] },
-};
+// (Draxum's hurt left shoulder: his left arm carried bent by the same surface hold as Lyrra's right, its hand on the
+// belly; it was this fixed pose plus his right hand reached across the chest to the shoulder, the elbow 12 to 20 cm
+// inside the chest on the rig's own torso: anim_qa self_shoulderL, 2026-11-29)
+const HOLD: Partial<Record<Part, Limbs>> = {};
 /** The hurts a hand rests on (Character.setSelfHold). */
-const SELF: Partial<Record<Part, SelfPart>> = { ribsR: 'ribsR', shoulderL: 'shoulderL', armR: 'armR' };
-type SelfPart = 'ribsL' | 'ribsR' | 'shoulderL' | 'armR';
+const SELF: Partial<Record<Part, SelfPart>> = { ribsR: 'ribsR', shoulderL: 'armL', armR: 'armR' };
+type SelfPart = 'ribsL' | 'ribsR' | 'shoulderL' | 'armR' | 'armL';
 
 export class Injuries {
   wounds: Wound[];

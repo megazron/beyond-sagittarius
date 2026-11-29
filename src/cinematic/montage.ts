@@ -1518,8 +1518,10 @@ export class Montage {
     // never leave on a line still being said
     if (b >= S.end) { if (voice.remaining() > 0) { this.time = (S.end - 0.02) * BEAT; return; } this.finish(); return; }
     const land = !!this.world();
-    // the world's programs, linked in the background while the last landings play (before its first draw at the hit)
-    if (land && !this.worldWarmed && b >= S.hit - 16 && b < S.hit) { this.worldWarmed = true; this.onWarmWorld?.(); }
+    // the world's programs, linked in the background while the landings play (before its first draw at the rise). From
+    // 16 beats before the hit (6 s) the 41 programs were still linking when the world was first drawn at beat 240: the
+    // picture froze 1.9 s (GPU take pods9 b1, film_end). Now from the landings' start, about a minute ahead
+    if (land && !this.worldWarmed && b >= S.landing + 8 && b < S.hit) { this.worldWarmed = true; this.onWarmWorld?.(); }
     const bb = !land && b >= S.landing - 2 ? S.end - 0.01 : b;
     if (bb !== b) { this.finish(); return; }
     const shot = this.shots.find((s) => b >= s.from && b < s.to) ?? null;

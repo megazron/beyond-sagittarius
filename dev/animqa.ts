@@ -133,7 +133,31 @@ const propMid = (c: Character) => {
 };
 /** What the hands of the running scenario are told to hold this frame (dev/chars.ts qaLive draws it). */
 export const live: { hold: { L?: HoldSide; R?: HoldSide } | null; name: string } = { hold: null, name: '' };
-export const SCENARIOS: Scenario[] = [...CLIPS, ...TASKS, ...COMBOS, ...HOLDS, ...EXTREMES];
+// a crew member's own hurt held (Character.setSelfHold: Nuvexa's ribs, Draxum's arm guarded for his shoulder, Lyrra's carried arm), standing,
+// walking and let go: the hand and forearm must stay outside the torso and the palm on its place (glitch sweep, owner
+// 2026-11-28: "his hand penetrating his body and touching his own shoulder"). Last in the list, so the scenarios before
+// them start as they always did. selfQa: the worst palm-off-its-place and the rig's own check while held (dev probes)
+export const selfQa: Record<string, { gap: number; pen: number; n: number; palmOutMax?: number; palmOutMin?: number; inHold?: number; inOut?: number; inIn?: number }> = {};
+const selfHold = (part: 'ribsR' | 'armL' | 'armR', v = 0): Scenario => ({
+  name: `self_${part}${v ? '_walk' : ''}`, sec: 4, crewOnly: true, v,
+  frame: (x) => {
+    const t = x.k * x.dt; x.c.setSelfHold(t < 3.2 ? part : null, 1);
+    const sh = x.c.selfHold, q = selfQa[`${part}${v ? '_walk' : ''}`] ??= { gap: 0, pen: 0, n: 0, palmOutMax: -1, palmOutMin: 1 };
+    // the rig's own torso against the hand, the fingers and the forearm, while held and while letting go
+    const sd0 = part === 'armL' ? 'L' : 'R', pts = [`hand${sd0}`, `finger3_2${sd0}`, `finger2_3${sd0}`, `lowerarm${sd0}`].map((n) => bone(x.c, n));
+    pts.push(pts[3].clone().lerp(pts[0], 0.5));
+    const deep = Math.max(...pts.map((p) => x.c.torsoDepth(p) ?? -1));
+    if (sh.w > 0.95) q.inHold = Math.max(q.inHold ?? -1, deep); else if (t > 3.2) q.inOut = Math.max(q.inOut ?? -1, deep); else q.inIn = Math.max(q.inIn ?? -1, deep);
+    if (sh.w > 0.95) {
+      q.gap = Math.max(q.gap, sh.gap); q.pen = Math.max(q.pen, sh.pen); q.n++;
+      // the palm's middle against the torso's surface (rig shape): a hand's half thickness out is on it (not the shoulder)
+      const sd = part === 'armL' ? 'L' : 'R', pm = bone(x.c, `hand${sd}`).lerp(bone(x.c, `finger3_2${sd}`), 0.5), d = -(x.c.torsoDepth(pm) ?? 1);
+      q.palmOutMax = Math.max(q.palmOutMax!, d); q.palmOutMin = Math.min(q.palmOutMin!, d);
+    }
+  },
+});
+const SELF: Scenario[] = (['ribsR', 'armL', 'armR'] as const).flatMap((p) => [selfHold(p), selfHold(p, 1.3)]);
+export const SCENARIOS: Scenario[] = [...CLIPS, ...TASKS, ...COMBOS, ...HOLDS, ...EXTREMES, ...SELF];
 
 // the torso as drawn: body skin and clothes whose main bone is hips to neck (every second vertex), for a penetration
 // measured against the surface itself; the capsules are round and the hips are not (a hand passing in front of the
@@ -191,7 +215,7 @@ export function* scenarioFrames(c: Character, name: string, h: QaHooks, every = 
   const sc = SCENARIOS.find((s) => s.name === name); if (!sc) throw new Error(`no scenario ${name}`);
   const dt = 1 / 30, frames = Math.round((sc.sec ?? 2) * 30);
   // a clean start: everything let go, the stand settled, the body at the origin facing +z
-  c.setLimbs(null); c.setHold(null); c.stopTask(); c.setProp(null); c.setKneel(false); c.setLimp(false); c.setFace(null); c.setLookTarget(null);
+  c.setLimbs(null); c.setHold(null); c.stopTask(); c.setProp(null); c.setKneel(false); c.setLimp(false); c.setFace(null); c.setLookTarget(null); c.setSelfHold(null);
   h.settle(c);
   // body space is in a 1.76 m body's metres: scaled by this body's neck height (1.57 m to 2.08 m), so a target is as
   // far from every body's shoulder

@@ -450,7 +450,7 @@ export class Combat {
   private endEncounterNow() {
     if (!this.encounter) return;
     const e = this.enc; this.enc = null;
-    this.fx.fightLights(false);
+    this.fx.fightLights(false); this.lightsArmed = false;
     this.finishRestore(e);
     e?.resolve(this.encounter.outcome ?? { id: this.encounter.id, result: 'left', flags: {}, companionLost: null, injuries: [], seconds: this.encounter.t, stats: this.encounter.sim.stats });
     this.encounter = null;
@@ -531,10 +531,14 @@ export class Combat {
   /** Called with real frame time before the game steps: hit-stop and slow motion happen here. */
   /**
    * A fight that is coming (the story's night, before its scene plays): the world's programs for the fight's light set
-   * (the fire-light pool shown) compiled now and linked in the background while the scene plays, the pool hidden again
-   * at once (no frame is drawn with it). Then the fight's start finds them built (GPU take pods8 c: 2.1 s of black).
+   * (the fire-light pool shown) compiled now and linked in the background while the scene plays. The pool STAYS shown
+   * (dark, intensity 0) from here to the fight's end: the world's light count is then the same in the scene and the
+   * fight, so nothing is built again when the fight starts (hiding it after the compile put the count back from 9 to 5,
+   * and the fight's start rebuilt every program in view: the level 14 night stall). endEncounterNow hides it.
    */
-  warmFight() { if (this.encounter || !this.d.warmBg) return; this.fx.fightLights(true); this.fx.group.visible = true; const p = this.d.warmBg(); this.fx.fightLights(false); void p.catch(() => {}); }
+  warmFight() { if (this.encounter || !this.d.warmBg) return; this.fx.fightLights(true); this.fx.group.visible = true; this.lightsArmed = true; const p = this.d.warmBg(); void p.catch(() => {}); }
+  /** The pool is shown for a coming fight (warmFight): before() keeps fx.group drawn while it is. */
+  private lightsArmed = false;
   /** The fight's start is being compiled under the black (begin, Deps.warm): the game stands still. */
   private warming = false;
   scaleTime(dt: number): number {
@@ -675,7 +679,7 @@ export class Combat {
   /** Free play: before the player controller runs. */
   before(dt: number, time: number) {
     // on another world the animals of Verdaxis are neither stepped nor drawn
-    if (!this.d.home()) { if (this.views.size) this.dropViews(); this.fx.group.visible = false; this.hud.show(false); this.engagedT = 0; this.threatT = 0; this.d.player.combat = null; return; }
+    if (!this.d.home()) { if (this.views.size) this.dropViews(); this.fx.group.visible = false; if (this.lightsArmed) { this.lightsArmed = false; this.fx.fightLights(false); } this.hud.show(false); this.engagedT = 0; this.threatT = 0; this.d.player.combat = null; return; }
     this.fx.group.visible = true;
     // a moment the story opened on its own runs on the game's clock while the game runs (its own clock otherwise)
     if (this.tensionUi.open && !this.encounter) { this.tensionFed = performance.now(); this.tensionUi.update(dt); return; }
@@ -713,7 +717,7 @@ export class Combat {
     const p = run.sim.player;
     if (P.sprinting) st.stamina = Math.max(0, st.stamina - dt * 16);
     else st.stamina = Math.min(100, st.stamina + dt * (P.speedNow > 0.5 ? 8 : 14) * this.regenMul());
-    P.model.setLimp(p.injuries.some((i) => i.id === 'sprain'));
+    // a sprain slows him (sim) but never limps him: low health shows in his breath and the picture's colour (game.ts)
     P.update(dt, D.input, !p.down && !this.setting, st.stamina, 1);
     this.present(dt, time);
     // E: feed the fire, kneel, say you are ready

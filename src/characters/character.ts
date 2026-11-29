@@ -1002,6 +1002,10 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
   const easeMorph = (k: string, v: number, r: number) => setMorph(k, (morph[k] ?? 0) + (v - (morph[k] ?? 0)) * r);
 
   let limpOn = false;
+  // a body under strain (the fever, low health): a deep slow heave of the chest and shoulders, a shiver, wet skin. Eased
+  // towards the asked values so it comes and goes without a pop; nothing here touches the legs or the gait
+  const strainGoal = { breath: 0, shiver: 0, wet: 0, rate: 1.85 }, strain = { breath: 0, shiver: 0, wet: 0 };
+  let strainPh = 0;
   // A performance (the narrator's films): clips set to exact times and weights by the film's own clock, over whatever the
   // body would play by itself (which keeps the rest of the weight). The same second always gives the same pose.
   let perf: { name: string; time: number; w: number; loop?: boolean }[] | null = null;
@@ -1138,16 +1142,23 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
   // section (torsoR, the skinned mesh), solved by the hold IK; eased in and out by its weight ----
   // (owner: "his hand penetrating his body and touching his own shoulder": the rib hold was two fixed limb directions,
   // and on a body wider or narrower than the one they were set on the hand went into the chest or up to the shoulder)
-  type SelfPart = 'ribsL' | 'ribsR' | 'shoulderL' | 'armR';
+  type SelfPart = 'ribsL' | 'ribsR' | 'shoulderL' | 'armR' | 'armL';
+  /** The hand that holds each hurt: its own side's hand (the ribs, a carried arm); only the shoulder is held across. A
+   *  hand across to the other side's ribs laid its forearm in the belly (anim_qa self_ribsR, glitch sweep 2026-11-29). */
+  const selfHand = (p: SelfPart): 'L' | 'R' => (p === 'ribsL' || p === 'armL' ? 'L' : 'R');
   let selfPart: SelfPart | null = null, selfWant = 0, selfW = 0, selfPen = 0, selfGap = 0, selfPenAt = -1;
   const selfHS: HoldSide = { at: new THREE.Vector3(), fingers: new THREE.Vector3(), palm: new THREE.Vector3() };
   const selfE = () => selfW * selfW * (3 - 2 * selfW);
+  // the wrist of a hand resting on the body: this far off the torso's surface (a hand's thickness, 4.5 cm, kept every palm
+  // 3 to 4 cm off its place: it never touched), and the way in and out bowed this much further out (anim_qa self_*,
+  // probes ~/bs-cap/pods13 self3)
+  const SELF_M = 0.03;
   const SH = { h0: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), f: new THREE.Vector3(), l: new THREE.Vector3(), n: new THREE.Vector3(), up: new THREE.Vector3(), q: new THREE.Quaternion(), p: new THREE.Vector3() };
   /** Where the palm goes (SH.p, on the skin) and the HoldSide for the wrist; the side that holds, or null. */
   function selfHoldSide(bs: Map<string, THREE.Bone>): 'L' | 'R' | null {
     if (!selfPart || !torsoR) return null;
     root.updateWorldMatrix(true, true);
-    const sd0 = selfPart === 'ribsR' ? 'L' : 'R'; bs.get(`hand${sd0}`)!.getWorldPosition(SH.h0);
+    const sd0 = selfHand(selfPart); bs.get(`hand${sd0}`)!.getWorldPosition(SH.h0);
     const fw = SH.f.set(0, 0, 1).applyQuaternion(root.getWorldQuaternion(SH.q));
     const a = bs.get(TORSO[1][0])!.getWorldPosition(SH.a), b = bs.get(TORSO[1][1])!.getWorldPosition(SH.b);
     const ax = SH.up.copy(b).sub(a); const len = ax.length(); if (len < 1e-4) return null; ax.divideScalar(len);
@@ -1163,18 +1174,20 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
       selfHS.at.lerp(SH.h0, 1 - selfE()); selfBow(bs, selfE());
       return 'R';
     }
-    if (selfPart === 'armR') {
-      // the hurt right arm carried bent, its hand resting on the front of the belly a little to his left, palm in, fingers
-      // across (was two fixed limb directions: the forearm's line across the belly fitted one body and not another)
-      const R = torsoR[1], c = SH.c.copy(a).addScaledVector(ax, len * 0.12), nx = 0.3, nf = 0.95;
+    if (selfPart === 'armR' || selfPart === 'armL') {
+      // a hurt arm carried bent, its hand resting on the front of the belly a little to the other side, palm in, fingers
+      // across (was two fixed limb directions: the forearm's line across the belly fitted one body and not another).
+      // Lyrra carries her right arm; Draxum his left (his hurt shoulder: the arm guarded, not a hand reached across to it)
+      const ms = selfPart === 'armR' ? 1 : -1;
+      const R = torsoR[1], c = SH.c.copy(a).addScaledVector(ax, len * 0.12), nx = 0.3 * ms, nf = 0.95;
       const n = SH.n.copy(left).multiplyScalar(nx).addScaledVector(fw, nf).normalize();
       const r = sc / Math.sqrt((nx / Math.max(0.03, R.x)) ** 2 + (nf / Math.max(0.03, R.f)) ** 2);
       SH.p.copy(c).addScaledVector(n, r);
-      selfHS.fingers.copy(left).addScaledVector(ax, -0.25); selfHS.fingers.addScaledVector(n, -selfHS.fingers.dot(n)).normalize();
+      selfHS.fingers.copy(left).multiplyScalar(ms).addScaledVector(ax, -0.25); selfHS.fingers.addScaledVector(n, -selfHS.fingers.dot(n)).normalize();
       selfHS.palm.copy(n).negate();
-      selfHS.at.copy(SH.p).addScaledVector(n, 0.035).addScaledVector(selfHS.fingers, -0.045);
+      selfHS.at.copy(SH.p).addScaledVector(n, SELF_M).addScaledVector(selfHS.fingers, -0.045);
       selfHS.at.lerp(SH.h0, 1 - selfE()); selfBow(bs, selfE());
-      return 'R';
+      return selfHand(selfPart);
     }
     // the lower ribs at the front of the side, on the section's ellipse (half way along the spine1 to chest line)
     const side = selfPart === 'ribsL' ? 1 : -1, R = torsoR[1];
@@ -1187,18 +1200,18 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     selfHS.fingers.copy(ax).multiplyScalar(-1).addScaledVector(SH.b.crossVectors(ax, n).multiplyScalar(side), 0.3);
     selfHS.fingers.addScaledVector(n, -selfHS.fingers.dot(n)).normalize();
     selfHS.palm.copy(n).negate();
-    selfHS.at.copy(SH.p).addScaledVector(n, 0.05).addScaledVector(selfHS.fingers, -0.045);
+    selfHS.at.copy(SH.p).addScaledVector(n, SELF_M).addScaledVector(selfHS.fingers, -0.045);
     // the hand travels from where the clip has it to the ribs and back, on a path bowed out from the body (a straight line
     // from the hand at the hip to the front of the ribs crossed the belly: 7 cm inside as it let go, inj2)
     const e = selfE();
     selfHS.at.lerp(SH.h0, 1 - e);
     selfBow(bs, e);
-    return side > 0 ? 'R' : 'L';
+    return selfHand(selfPart);
   }
   /** The wrist's goal kept off the torso by a hand's thickness, and further mid-way (e 0 or 1: at the clip's hand or on
    *  the hurt), so the hand's path bows out round the body instead of cutting through it. */
   function selfBow(bs: Map<string, THREE.Bone>, e: number) {
-    const m = 0.05 + 0.07 * Math.sin(Math.PI * clamp(e, 0, 1));
+    const m = SELF_M + 0.12 * Math.sin(Math.PI * clamp(e, 0, 1));
     for (let it = 0; it < 2; it++) for (let j = 0; j < TORSO.length; j++) {
       const A = bs.get(TORSO[j][0])!.getWorldPosition(HO.a), B = bs.get(TORSO[j][1])!.getWorldPosition(HO.b);
       if (torsoIn(j, A, B, selfHS.at, m, HO.o) > 0) selfHS.at.copy(HO.o);
@@ -1229,13 +1242,15 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
   // the goal 10 cm and more sideways, the arm folded through the body (22.7 cm) and the hand jumped 30 cm
   const FINGER_PUSH_MAX = 0.04;
   const HO = { p0: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), o: new THREE.Vector3(), q: new THREE.Vector3() };
+  // the wrist's guard off the torso: a hand's thickness, less for a palm meant to rest on the body (his own hold)
+  let wristM = 0.045;
   function holdOut(bs: Map<string, THREE.Bone>, p: THREE.Vector3, fingers?: THREE.Vector3, reach = 0) {
     if (!torsoR) return p;
     // the fingers first, their whole push capped; then the wrist
     // (not when the wrist's own goal is inside: the wrist guard takes it out, and the two pushes fought, the hand
     // jumping 10 to 20 cm on a target given inside the chest)
     let wristIn = false;
-    for (let j = 0; j < TORSO.length && !wristIn; j++) wristIn = torsoIn(j, bs.get(TORSO[j][0])!.getWorldPosition(HO.a), bs.get(TORSO[j][1])!.getWorldPosition(HO.b), p, 0.045) > 0;
+    for (let j = 0; j < TORSO.length && !wristIn; j++) wristIn = torsoIn(j, bs.get(TORSO[j][0])!.getWorldPosition(HO.a), bs.get(TORSO[j][1])!.getWorldPosition(HO.b), p, wristM) > 0;
     if (fingers && reach > 0 && !wristIn) {
       const p0 = HO.p0.copy(p);
       for (let it = 0; it < 2; it++) for (let j = 0; j < TORSO.length; j++) {
@@ -1249,7 +1264,7 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     }
     for (let j = 0; j < TORSO.length; j++) {
       const a = bs.get(TORSO[j][0])!.getWorldPosition(HO.a), b = bs.get(TORSO[j][1])!.getWorldPosition(HO.b);
-      if (torsoIn(j, a, b, p, 0.045, HO.o) > 0) p.copy(HO.o);
+      if (torsoIn(j, a, b, p, wristM, HO.o) > 0) p.copy(HO.o);
     }
     return p;
   }
@@ -1491,7 +1506,10 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     const base = root.getWorldPosition(V1).y;
     const knee = Math.min(bs.get('lowerlegL')!.getWorldPosition(V2).y, bs.get('lowerlegR')!.getWorldPosition(V3).y);
     // the knee joint sits about 6 cm above the ground it rests on
-    const drop = Math.max(0, knee - base - 0.06) * kneel;
+    // by the same eased weight as the legs: weighted by the raw kneel the hips sank ahead of the legs and then slowed
+    // differently, and the arms held in body space jerked (anim_qa e2_clay, MegaZroN's lower left arm 5.0 cm at frame 11
+    // in the full sequence; 3.7 with this)
+    const drop = Math.max(0, knee - base - 0.06) * kw;
     hipsB.position.y -= drop / fig.scale.y;
     fig.updateWorldMatrix(true, true);
   }
@@ -2017,6 +2035,20 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
         g.rotation.set(0, 0, 0);
       }
     }
+    if (strainGoal.breath > 0 || strain.breath > 0.001 || strainGoal.shiver > 0 || strain.shiver > 0.001 || strain.wet > 0.001 || strainGoal.wet > 0) {
+      const ek = 1 - Math.exp(-dt * 1.5);
+      strain.breath += (strainGoal.breath - strain.breath) * ek; strain.shiver += (strainGoal.shiver - strain.shiver) * ek; strain.wet += (strainGoal.wet - strain.wet) * ek;
+      strainPh = (strainPh + dt * strainGoal.rate) % (Math.PI * 2);
+      // the in-breath is long and the out-breath falls: a laboured, slow breath, seen from behind as the shoulders rise
+      const sb = Math.sin(strainPh), br = (sb > 0 ? sb : sb * 0.7) * 0.034 * strain.breath;
+      const sh = (Math.sin(t * 61) * 0.6 + Math.sin(t * 47 + 1.7) * 0.4) * 0.006 * strain.shiver;
+      chestB.quaternion.multiply(Q.setFromEuler(E.set(-br, 0, sh * 0.5)));
+      neckB.quaternion.multiply(Q.setFromEuler(E.set(br * 0.55, sh * 0.6, 0)));
+      bs.get('clavicleL')?.quaternion.premultiply(Q.setFromAxisAngle(V1.set(0, 0, 1), br * 0.9 + sh));
+      bs.get('clavicleR')?.quaternion.premultiply(Q.setFromAxisAngle(V1.set(0, 0, 1), -br * 0.9 - sh));
+      const su = bodyMats?.skin.userData.u as Record<string, { value: number }> | undefined;
+      if (su?.uWet) su.uWet.value = strain.wet;
+    }
     if (limbs) applyLimbs(limbs, bs, true);
     kneel += (kneelGoal - kneel) * (1 - Math.exp(-dt * 3.2));
     heels += (heelsGoal - heels) * (1 - Math.exp(-dt * 2.4));
@@ -2100,7 +2132,7 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     // the shoulder on, each within what a body does and eased, as a person reaches
     // his own hurt held (setSelfHold): the hold of that hand for this frame, unless something else is held in it
     selfW += (selfWant - selfW) * (1 - Math.exp(-dt * 3.5));
-    if (selfWant === 0 && selfW < 0.01) { if (selfPart) { const sd0 = selfPart === 'ribsR' ? 'L' : 'R', q = holdS[sd0]; if (q && !hold?.[sd0]) { q.on = false; holdW[sd0] = 0; } } selfPart = null; selfW = 0; }
+    if (selfWant === 0 && selfW < 0.01) { if (selfPart) { const sd0 = selfHand(selfPart), q = holdS[sd0]; if (q && !hold?.[sd0]) { q.on = false; holdW[sd0] = 0; } } selfPart = null; selfW = 0; }
     const holdOwn = hold, selfSd = selfW > 0 ? selfHoldSide(bs) : null, selfOn = !!selfSd && !hold?.[selfSd];
     if (selfOn) hold = { ...(hold ?? {}), [selfSd!]: selfHS };
     if (RIG_OPTS.reach && (hold || RA.on)) reachFor(bs, spine1, chestB, dt);
@@ -2165,9 +2197,15 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
       // fingers: the way they will point once turned onto the hold, eased in with it from the clip's own
       // the push that keeps them out is eased (taken whole each frame it came and went with the clip: knapping jerked 3 cm more)
       HO.q.copy(f3.getWorldPosition(V1)).sub(hd.getWorldPosition(V2)).normalize().lerp(hs.fingers, hw).normalize();
+      const own = selfOn && sd === selfSd;
+      if (own) wristM = SELF_M;
       const fp = fingerPush[sd], g0 = goal.clone(); holdOut(bs, goal, HO.q.clone(), palmLen * 2);
       fp.lerp(goal.sub(g0), 1 - Math.exp(-dt * 18)); goal.copy(g0).add(fp);
+      // his own hold's elbow: where the forearm lies outside the body (a hand across to the other side's ribs or shoulder
+      // laid the forearm's middle 1 to 2.5 cm into the belly or the chest, inj4): down and forward of the body for a hand
+      // across it, out and back for a hand on its own side
       armTo(bs, sd, up, lo, hd, goal, hw, dt);
+      wristM = 0.045;
       hd.getWorldPosition(V4s); hd.getWorldQuaternion(selfM.q0);
       const fl = selfM.a.copy(f3.getWorldPosition(V1)).sub(V4s).normalize().applyQuaternion(selfM.qi.copy(selfM.q0).invert());
       const nl = selfM.b.set(0, -1, 0); nl.addScaledVector(fl, -nl.dot(fl)).normalize();
@@ -2516,6 +2554,13 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     setLimp(on: boolean) { limpOn = on; },
     /** Whether the limp is asked (probes). */
     get limping() { return limpOn; },
+    /** A body under strain (0 to 1 each): breath = a deep slow heave (rate in radians a second), shiver, wet = sweat on
+     *  the skin. Never a limp. null eases it all away. */
+    setStrain(s: { breath?: number; shiver?: number; wet?: number; rate?: number } | null) {
+      strainGoal.breath = s?.breath ?? 0; strainGoal.shiver = s?.shiver ?? 0; strainGoal.wet = s?.wet ?? 0; strainGoal.rate = s?.rate ?? 1.85;
+    },
+    /** The strain as it is now (probes). */
+    get strain() { return { ...strain }; },
     setSplint(on: boolean) { pendingSplint = on; if (kit) kit.splint.visible = on; },
     setTagVisible(v: number) { (tag.material as THREE.SpriteMaterial).opacity = v; tag.visible = v > 0.02; },
     /** Mouth moves while > 0 (seconds of speech left). */

@@ -234,14 +234,14 @@ export function skinMaterial(sex: string, marks: string, l: SkinLook, lod: numbe
     uSkin: { value: col(l.skin) }, uShade: { value: col(l.shade) }, uLip: { value: col(l.lip) }, uGlow: { value: col(l.glow) }, uOver: { value: col(l.over) },
     uGlowK: { value: l.glowK }, uMarks: { value: texPlain(`${marks}_marks`) },
     uDetail: { value: detailTile('detail_skin') }, uScatter: { value: scatterOf(l.skin) },
-    uCloth: { value: null as THREE.Texture | null }, uUnderAccent: { value: new THREE.Color(0xffffff) }, uUnderAccentK: { value: 0 },
+    uWet: { value: 0 }, uCloth: { value: null as THREE.Texture | null }, uUnderAccent: { value: new THREE.Color(0xffffff) }, uUnderAccentK: { value: 0 },
   };
   m.userData.u = u; // stages turn a lineage's marks up and down
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     // skin a garment encloses is drawn as that garment (under.ts): aUnder = the cloth's uv, 1 when covered, its accent
     sh.vertexShader = `attribute vec4 aUnder; varying vec4 vUnder;\n` + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n  vUnder = aUnder;`);
-    sh.fragmentShader = `uniform vec3 uSkin, uShade, uLip, uGlow, uOver, uScatter, uUnderAccent; uniform float uGlowK, uUnderAccentK; uniform sampler2D uMarks, uDetail, uCloth; varying vec4 vUnder;\n` + sh.fragmentShader
+    sh.fragmentShader = `uniform vec3 uSkin, uShade, uLip, uGlow, uOver, uScatter, uUnderAccent; uniform float uGlowK, uUnderAccentK, uWet; uniform sampler2D uMarks, uDetail, uCloth; varying vec4 vUnder;\n` + sh.fragmentShader
       // subsurface look: light wraps past the terminator, further in the skin's own colour
       .replace('#include <lights_physical_pars_fragment>', THREE.ShaderChunk.lights_physical_pars_fragment.replace(
         'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );',
@@ -250,7 +250,8 @@ export function skinMaterial(sex: string, marks: string, l: SkinLook, lod: numbe
            sss *= mix( vec3( 1.0 ), sss, 0.5 );
            reflectedLight.directDiffuse += sss * directLight.color * BRDF_Lambert( material.diffuseColor ); }`))
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor = mix(0.56, 0.33, sk.g) - 0.05 * (texture2D(uDetail, vMapUv * 3.0).b - 0.5);`)
+        roughnessFactor = mix(0.56, 0.33, sk.g) - 0.05 * (texture2D(uDetail, vMapUv * 3.0).b - 0.5);
+        roughnessFactor = mix(roughnessFactor, 0.2, uWet); // sweat (Character.setStrain)`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { vec2 dn = texture2D(uDetail, vMapUv * 16.0).xy * 2.0 - 1.0; normal = normalize(normal + tbn * vec3(dn * 0.32, 0.0)); }`)
       .replace('#include <map_fragment>', /* glsl */ `

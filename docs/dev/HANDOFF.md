@@ -6,6 +6,20 @@ and owns scenes, dialogue, choices, cutscenes and voices; I do not edit its file
 
 Read first: `MECHANICS_NOTES.md` (why the rules are what they are), then `src/combat/index.ts` (the API).
 
+## 2026-11-29: glitch sweep, tenth pass (pods agent 11: worktree ~/bs-pods13, branch pods13 from main 1573c379; probes ~/bs-cap/pods13)
+NOT signed off. IN WORK; this section is kept current as it goes.
+- FEVER AND LOW HEALTH WITHOUT A LIMP (coordinator's call after the owner's "make him walk properly", ~/bs-story/DECISIONS.md):
+  game.ts no longer calls setLimp for the level-18 fever, combat.ts not for a sprain. Character.setStrain({breath, shiver,
+  wet, rate}) (non-narrator code): a deep slow heave of chest and collarbones, a shiver, sweat (skin uWet uniform: lower
+  roughness, no program change). The fever: strain + an unsteady lens (game.unsteady: slow sway and roll, after the camera
+  is set) + the red edges it had; 15 % slower (was 40 % and no run), stamina still capped and drained. Low health (under
+  40): strain and .low-health (darker, greyer edges, style.css), in and out of fights. A sprain still slows him (sim 0.82).
+- NIGHT FIGHT LIGHT COUNT: Combat.warmFight leaves the fire-light pool shown (dark) from the night scene's warm-up to the
+  fight's end (it was hidden again after the compile: 5 lights in the scene, 9 in the fight, every program rebuilt).
+- CREW HOLDS: dev/animqa.ts has self_ribsR, self_shoulderL, self_armR (standing and _walk, let go at 3.2 s; last in the
+  list so the older scenarios start as before); selfQa (dev) records the palm's distance off the torso while held.
+- KNEEL / e2_clay: RIG_OPTS.kneelV and selfV are probe switches while I measure (to be removed before landing).
+
 ## 2026-11-28 late: glitch sweep, ninth pass (pods agents 9 and 10: worktree ~/bs-pods11, branch pods11 pushed as-is, then pods12 rebased on main 734cc7c9; probes ~/bs-cap/pods9)
 NOT signed off. What changed, what the checks say, what still looks wrong (GPU notes: see the end of this section).
 - ZENVIK HEALS HIMSELF (owner 2026-11-28, verbatim: "That injured walk is very annoying, make him walk properly. He has

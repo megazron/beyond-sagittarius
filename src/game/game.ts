@@ -149,6 +149,25 @@ export class Game {
   private lastHungerWarn = 0;
   private stepWarned = false;
   private camShake = 0;
+  private lowEl: HTMLDivElement | null = null;
+  private lowShown = -1;
+  /** Low health: the picture's edges darken and lose their colour (style.css .low-health), more the lower it goes. */
+  private lowHealthLook(k: number) {
+    const q = Math.round(k * 20) / 20;
+    if (q === this.lowShown) return;
+    this.lowShown = q;
+    if (!this.lowEl) { if (q === 0) return; const d = document.createElement('div'); d.className = 'low-health'; document.body.appendChild(d); this.lowEl = d; }
+    this.lowEl.style.opacity = String(q); this.lowEl.style.display = q ? '' : 'none';
+  }
+  /** The fever's lens: a slow sway and roll, as if the eyes will not hold still (not a shake). After the camera is set. */
+  private unsteady(fev: number, time: number) {
+    if (fev < 0.01) return;
+    const c = this.player.camera, a = fev * 0.035;
+    c.position.x += Math.sin(time * 0.71) * a + Math.sin(time * 1.37 + 0.6) * a * 0.4;
+    c.position.y += Math.sin(time * 0.53 + 2.1) * a * 0.6;
+    c.rotateZ(Math.sin(time * 0.43 + 1.1) * 0.012 * fev);
+    c.rotateY(Math.sin(time * 0.37) * 0.006 * fev);
+  }
   private tmpV = new THREE.Vector3();
 
   tutorial: Tutorial;
@@ -780,8 +799,14 @@ export class Game {
     }
 
     const p = this.player;
+    // the fever (Episode Three, level 18) and low health show in his body and the picture, never in his legs (he heals
+    // himself; coordinator's call 2026-11-29 after the owner's "make him walk properly"): a deep slow breath, a shiver,
+    // sweat on the skin, an unsteady lens, and the picture's edges for low health
+    const fev = this.ep3?.feverAmount ?? 0, low = clamp((40 - st.health) / 30, 0, 1);
+    p.model.setStrain(fev > 0.01 || low > 0.01 ? { breath: Math.max(fev, low * 0.8), shiver: fev * 0.7, wet: fev * 0.85, rate: fev > low ? 1.6 : 2.2 } : null);
+    this.lowHealthLook(low);
     // a set piece has the whole frame: the survival clock and the story wait for it
-    if (this.combat?.encounter) { this.combat.frame(dt, time); return; }
+    if (this.combat?.encounter) { this.combat.frame(dt, time); this.unsteady(fev, time); return; }
     if (this.away && this.away.quiet > 0) { this.away.quiet -= dt; this.input.endFrame(); }
     // whoever this level reveals: their own story, on their own ground, as soon as the moment is free
     // a level's own ending lands first: the Vault, the Ledger, then the next person's story
@@ -792,14 +817,13 @@ export class Game {
     // (after the level's card) and never breaks into a scene (GPU takes EP3B: Bolzar's cut into 16, Lyrra's into 21)
     const between = !!who && !!this.ep3?.holdsFor(s.level);
     if (who && this.sinceLevel > (between ? 2 : 15) && !this.story.busy && !this.ui.modalOpen() && !this.mystery?.holding) { this.goAway(who.id, who.location!); return; }
-    // the fever (Episode Three, level 18): a slow walk, no run, and the breath goes quickly and comes back slowly
-    // (his fall's wounds are healed by his own body: no limp or hold for them, nothing slower; see wakeBody above)
-    const fev = this.ep3?.feverAmount ?? 0;
-    p.hurt = fev > 0 ? { speed: 1, jump: 1, sprint: fev < 0.5 } : null;
-    p.model.setLimp(fev > 0.5);
+    // the fever (Episode Three, level 18): a little slower, and the breath goes quickly and comes back slowly (stamina
+    // below). He walks and runs properly: no limp (his fall's wounds are healed by his own body; see wakeBody above)
+    p.hurt = null;
     this.combat?.before(dt, time);
-    p.update(dt, this.input, true, st.stamina, (st.health < 25 ? 0.75 : 1) * (1 - 0.4 * fev));
+    p.update(dt, this.input, true, st.stamina, (st.health < 25 ? 0.85 : 1) * (1 - 0.15 * fev));
     this.combat?.after(dt, time);
+    this.unsteady(fev, time);
     if (this.camShake > 0) {
       p.camera.position.x += (Math.random() - 0.5) * this.camShake;
       p.camera.position.y += (Math.random() - 0.5) * this.camShake;

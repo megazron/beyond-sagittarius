@@ -6,7 +6,7 @@ CHAR_BUDGET.throttle = false; CHAR_BUDGET.lodFar = Infinity; // the gate poses a
 import { voice } from '../src/core/voice';
 import { DECREEP } from '../src/characters/decreep';
 import { preloadCrew } from '../src/characters/assets';
-import { runScenario, scenarioFrames, scenarioNames, live } from './animqa';
+import { runScenario, scenarioFrames, scenarioNames, live, selfQa } from './animqa';
 
 const ids: CrewId[] = ['scientist', 'strong', 'medic', 'explorer', 'builder', 'social', 'megazron'];
 const canvas = document.getElementById('c') as HTMLCanvasElement;
@@ -361,7 +361,7 @@ const QA_CAMS: [number, number][] = [[Math.PI, 2.4], [-Math.PI / 2, 2.4], [-2.4,
 W.qaNames = (crew: boolean) => scenarioNames(crew);
 /** a body and THREE.Vector3 for close probes of authored holds (the lean-to throwing stick) */
 W.ch = (i: number) => chars[i]; W.V3 = THREE.Vector3;
-W.rigOpts = RIG_OPTS;
+W.rigOpts = RIG_OPTS; W.selfQa = selfQa;
 /** Per-frame world points of a scenario (bone names), for tracing a jerk or a penetration. */
 W.qaTrace = (i: number, name: string, bones: string[]) => {
   const c0 = chars[i]; chars.forEach((o, j) => { o.root.visible = j === i; }); c0.setGround(() => 0);
