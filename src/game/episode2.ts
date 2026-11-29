@@ -1,4 +1,4 @@
-import { E2_WORK, barkPeel, bowSaw } from '../characters/work';
+import { E2_WORK, barkPeel, bowSaw, resinStir } from '../characters/work';
 import * as THREE from 'three';
 import { audio } from '../core/audio';
 import { t } from '../i18n';
@@ -457,7 +457,8 @@ export class Episode2 {
     const z = this.z, at = this.settleWork(2.5), f = this.fwd(), r = this.right(f);
     // the clay further out: hands low at 0.42 m put his forearms into his belly (anim_qa e2_coil: 3.6 cm into the torso)
     // the resin and the bow drill further out too: at 0.42 m the bow hand sawed and the twig stirred over his lap
-    const work = at.clone().addScaledVector(f, kind === 'clay' ? 0.52 : kind === 'bark' ? E2_WORK.barkOut : E2_WORK.groundOut); work.y = this.h(work.x, work.z);
+    const work = at.clone().addScaledVector(f, kind === 'clay' ? 0.52 : kind === 'bark' ? E2_WORK.barkOut : E2_WORK.groundOut); if (kind === 'resin') work.addScaledVector(r, E2_WORK.resinSide);
+    work.y = this.h(work.x, work.z);
     const made: THREE.Object3D[] = [];
     const keep = <T extends THREE.Object3D>(o: T) => { made.push(o); return o; };
     const beats: Beat[] = [];
@@ -480,7 +481,7 @@ export class Episode2 {
       beats.push({ hold: 3.2, shot: () => this.handShot(resin.position, 0.65), run: () => {
         z.setLookTarget(resin.position);
         this.anim(3.2, (k) => {
-          const tip = resin.position.clone().add(v3(Math.cos(k * 4) * 0.025, 0.01, Math.sin(k * 4) * 0.025));
+          const st = resinStir(k), tip = resin.position.clone().add(v3(0, 0.01 + st.up, 0)).addScaledVector(f, st.f).addScaledVector(r, st.r);
           const top = tip.clone().add(v3(0, 0.22, 0)).addScaledVector(f, -0.05);
           twig.position.copy(tip.clone().lerp(top, 0.5)); twig.quaternion.setFromUnitVectors(UP, top.clone().sub(tip).normalize());
           z.setHold({ R: { at: top, fingers: tip.clone().sub(top).normalize(), palm: r.clone().negate(), radius: 0.004, grasp: true } });

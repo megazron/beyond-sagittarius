@@ -330,6 +330,8 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
   // a task in the hands (doTask): time in, length, where the hand goes, which hands
   type TaskRun = { kind: TaskKind; t: number; dur: number; at: THREE.Vector3 | null; hands: 'L' | 'R' | 'both'; prop: PropKind | null; onContact?: (() => void) | null; clipOk?: boolean; /** The task's clip, chosen on its first frame (null: the procedural reach). */ clip?: string | null; /** the work's own point (fix, use: chosen on the task's first frame) and how low it is (the crouch's weight) */ wk?: THREE.Vector3 | null; low?: number; bend?: number; /** the strokes' own uneven timing */ seed?: number };
   let task: TaskRun | null = null;
+  /** the work strokes' seeds, task by task: a golden-ratio walk (uneven pass to pass, the same in every test run) */
+  let taskSeed = 0.5;
   /** A task asked for in the last moments of the running one: it starts as that one ends. Started at once, it set the
    *  task clip's clock back to 0 while the clip still had most of its weight: the arm turned ~120 degrees in a frame
    *  (glitch watch g_e23b, Episode Two, picking things up one after another). */
@@ -2731,7 +2733,7 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
       const prop = o.prop === undefined ? TASK_PROP[kind] ?? null : o.prop;
       // drinking from a cup is one hand's; from cupped hands, both
       const hands = o.hands ?? (kind === 'type' || kind === 'carry' || (kind === 'drink' && !prop) || kind === 'gesture' || kind === 'fix' ? 'both' : 'R');
-      const next = { kind, t: 0, dur, at: o.at ? o.at.clone() : null, hands, prop, onContact: o.onContact ?? null, clipOk: kneelGoal === 0, seed: Math.random() };
+      const next = { kind, t: 0, dur, at: o.at ? o.at.clone() : null, hands, prop, onContact: o.onContact ?? null, clipOk: kneelGoal === 0, seed: (taskSeed = (taskSeed + 0.618034) % 1) };
       if (task && task.dur - task.t < 0.45 && taskEnv() > 0.01) { taskNext = next; return; }
       MA.fresh = true;
       taskNext = null;

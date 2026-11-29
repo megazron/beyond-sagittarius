@@ -11,6 +11,9 @@ import * as THREE from 'three';
  */
 export type WorkHand = { at: THREE.Vector3; fingers: THREE.Vector3; palm: THREE.Vector3; radius?: number; grasp?: boolean; along?: number };
 
+/** Smoothstep, clamped: eased at both ends. */
+const ease = (u: number) => { const x = Math.min(1, Math.max(0, u)); return x * x * (3 - 2 * x); };
+
 /** A seeded run of numbers 0..1 (the same work looks the same each time it is played, and differs pass to pass). */
 export function seeded(seed: number) { let s = (Math.floor(seed * 233280) % 233280 + 233280) % 233280; return () => (s = (s * 9301 + 49297) % 233280) / 233280; }
 
@@ -67,14 +70,25 @@ export function handDrill(s: number, base: THREE.Vector3, f: THREE.Vector3, r: T
  *  each piece is worked (m). Moved out to 0.48 and 0.55 m, the hands no longer reached the bow and the twig, and
  *  anim_qa's budgets for those scenes failed; kept where they were, with strokes that are not a metronome (bowSaw,
  *  barkPeel). NOT yet seen on the GPU. */
-export const E2_WORK = { barkY: 0.5, barkOut: 0.42, groundOut: 0.42, bowHand: 0.16 };
+export const E2_WORK = { barkY: 0.5, barkOut: 0.42, groundOut: 0.42, bowHand: 0.16, resinSide: 0.26 };
+
+/** The resin worked with the twig (Episode Two): the stone at his right knee (E2_WORK.resinSide out to his right: in
+ *  front of him the twig hand went round and round in front of his lap), the charcoal folded in a draw at a time, the
+ *  twig drawn through towards him, lifted and set in again further out. Returns, at k seconds, the tip's offset along
+ *  his facing (m, + away), to his right and up. */
+const RESIN = strokePlan(0.71, { t0: 0.3, push: [0.45, 0.6], back: [0.35, 0.45], gap: [0.15, 0.35] });
+export function resinStir(k: number) {
+  const st = strokeAt(k, RESIN);
+  return { f: 0.03 - 0.06 * st.out, r: 0.012 * Math.sin(Math.PI * st.out), up: 0.015 * st.lift };
+}
 
 /** The bow's stroke across the spindle at k seconds (m to his right of its middle, -0.18..0.18): long strokes that
  *  start slow, run faster, and a pause half way to settle the socket stone and the grip. */
 export function bowSaw(k: number) {
-  const held = Math.min(Math.max(k - 1.9, 0), 0.45), kk = k - held;
+  // the pause: the stroke's clock slowed to a stop and eased back up (a held clock stopped the bow dead in a frame)
+  const D = 0.9, x = Math.min(Math.max(k - 1.75, 0), D), held = (x - Math.sin((2 * Math.PI * x) / D) * D / (2 * Math.PI)) / 2, kk = k - held;
   const ph = 5.2 * kk + 0.9 * (1 - Math.cos(kk * 1.3));
-  return Math.sin(ph) * 0.18 * Math.min(1, k / 0.4);
+  return Math.sin(ph) * 0.18 * ease(k / 0.5);
 }
 
 /** The bark strip split along the grain at k seconds: two peels by the right thumb from the middle out to his right,
@@ -83,7 +97,7 @@ export function barkPeel(k: number) {
   for (const [a, len] of [[0.25, 0.9], [1.45, 0.8]]) {
     const u = (k - a) / len;
     if (u >= 0 && u <= 1) return 0.1 * u * u * (3 - 2 * u);
-    if (u > 1 && u < 1.35) return 0.1 * (1 - (u - 1) / 0.35);
+    if (u > 1 && u < 1.35) return 0.1 * (1 - ease((u - 1) / 0.35));
   }
   return 0;
 }
@@ -96,6 +110,48 @@ export const KNAP = { out: 0.45, y: 0.36 };
  *  their own lengths, each held a beat and eased (0 the fists in, 1 spread); VINE the place, out from the kneel spot. */
 export const VINE = { out: 0.36, y: 0.8 };
 export function vinePull(k: number) {
-  for (const [a, len] of [[0.45, 1.0], [1.85, 1.25], [3.45, 0.9]]) { const u = (k - a) / len; if (u >= 0 && u <= 1) return Math.min(1, u / 0.3) * (u < 0.7 ? 1 : 1 - (u - 0.7) / 0.3) ** 2; }
+  for (const [a, len] of [[0.45, 1.0], [1.85, 1.25], [3.45, 0.9]]) { const u = (k - a) / len; if (u >= 0 && u <= 1) return ease(u / 0.3) * (1 - ease((u - 0.7) / 0.3)); }
   return 0;
+}
+
+/** A run of work strokes (grinding, wiping, scraping): each a push out of its own length, a way back of its own length and
+ *  a pause (every third a longer one, to look, gather, set the grip), all from a seed so no two runs are the same beat.
+ *  strokeAt gives, at k seconds, how far out the stroke is (0 back, 1 out, eased at both ends: no snap) and whether the
+ *  hand is on the way back (lift 0..1, eased: a scrape or a wipe comes back off the surface, a quern's stone does not). */
+export function strokePlan(seed: number, o: { t0?: number; push: [number, number]; back: [number, number]; gap: [number, number]; n?: number }) {
+  const rnd = seeded(seed), out: { t0: number; push: number; back: number; gap: number }[] = [];
+  let t = o.t0 ?? 0.3;
+  for (let i = 0; i < (o.n ?? 16); i++) {
+    const push = o.push[0] + rnd() * (o.push[1] - o.push[0]), back = o.back[0] + rnd() * (o.back[1] - o.back[0]);
+    const gap = (o.gap[0] + rnd() * (o.gap[1] - o.gap[0])) * (i % 3 === 2 ? 2.2 : 1);
+    out.push({ t0: t, push, back, gap }); t += push + back + gap;
+  }
+  return out;
+}
+export function strokeAt(k: number, plan: ReturnType<typeof strokePlan>) {
+  for (const p of plan) {
+    if (k < p.t0) break;
+    const u = k - p.t0;
+    if (u < p.push) return { out: ease(u / p.push), lift: 0 };
+    if (u < p.push + p.back) { const v = (u - p.push) / p.back; return { out: 1 - ease(v), lift: Math.sin(Math.PI * v) }; }
+  }
+  return { out: 0, lift: 0 };
+}
+
+/** Laying thatch along an eave (Episode Three): the hands move together to the next place along it (eased), press the
+ *  bundle down and tuck it (a short push in and down), and go on; along the row and back to its start a little higher.
+ *  Returns, at k seconds, the place along the eave (m, -0.4..0.4) and the press (0..1). */
+export function thatchLay(k: number) {
+  const STEP = 0.2, N = 5, MOVE = 0.5, PRESS = 0.55;
+  let t = 0.2, i = 0;
+  const rnd = seeded(0.37);
+  for (;;) {
+    const wait = 0.15 + rnd() * 0.25, row = i % N, from = row === 0 ? (i === 0 ? 0 : N - 1) : row - 1;
+    const a = -0.4 + from * STEP, b = -0.4 + row * STEP, mv = row === 0 && i > 0 ? MOVE * 2 : MOVE;
+    if (k < t + mv) return { along: a + (b - a) * ease((k - t) / mv), press: 0 };
+    if (k < t + mv + PRESS) return { along: b, press: Math.sin(Math.PI * (k - t - mv) / PRESS) };
+    if (k < t + mv + PRESS + wait) return { along: b, press: 0 };
+    t += mv + PRESS + wait; i++;
+    if (i > 400) return { along: b, press: 0 };
+  }
 }

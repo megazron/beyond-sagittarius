@@ -15,7 +15,7 @@
 //   flags    the play capture's own pixel passes (dev/chars.ts poke): skin out through cloth, an inner garment out
 //            through an outer one, skin seen from behind; summed over the sampled views
 import { LAPQA } from '../src/characters/lapqa';
-import { DRILL, drillPasses, handDrill, KNAP, VINE, vinePull, E2_WORK, barkPeel, bowSaw } from '../src/characters/work';
+import { DRILL, drillPasses, handDrill, KNAP, VINE, vinePull, E2_WORK, barkPeel, bowSaw, resinStir } from '../src/characters/work';
 import * as THREE from 'three';
 import { graspWrist } from '../src/characters/character';
 import type { Character, CrewPose, TaskKind, PropKind, Limbs } from '../src/characters/character';
@@ -103,7 +103,7 @@ const HOLDS: Scenario[] = [
   { name: 'e2_bowdrill', sec: 3, setup: (x) => x.c.setKneel(true, true), crewOnly: true, hold: (x) => { const w = bowSaw(x.k * x.dt), o = E2_WORK.groundOut; return { L: item(x, [0, 0.37, o], [0, 0, 1], [0, -1, 0], 0.03), R: item(x, [-(0.2 + w), E2_WORK.bowHand, o - 0.02], [1, 0, 0], [0, 0, -1], 0.008) }; } },
   { name: 'e2_coil', sec: 3, setup: (x) => x.c.setKneel(true, true), crewOnly: true, hold: (x) => { const t = x.k * x.dt, y = 0.04 + 0.2 * Math.min(1, 0.1 + t / 3); return { L: grip(x, [0.1, y, 0.52], [0, 0, 1], [-1, 0, 0], 0.01), R: grip(x, [-0.1, y, 0.52 + Math.sin(t * 6) * 0.02], [0, 0, 1], [1, 0, 0], 0.01) }; } },
   { name: 'e2_clay', sec: 2, setup: (x) => x.c.setKneel(true, true), crewOnly: true, hold: (x) => ({ L: grip(x, [0.05, 0.52, 0.34], [0, 0, 1], [0, 1, 0], 0.05), R: grip(x, [-0.05, 0.58, 0.34], [0, 0, 1], [0, -1, 0], 0.05) }) },
-  { name: 'e2_resin', sec: 3, setup: (x) => x.c.setKneel(true, true), crewOnly: true, hold: (x) => { const t = x.k * x.dt; return { R: item(x, [Math.cos(t * 4) * 0.025, 0.305, E2_WORK.groundOut - 0.05 + Math.sin(t * 4) * 0.025], [0, -1, 0.2], [1, 0, 0], 0.004) }; } },
+  { name: 'e2_resin', sec: 3, setup: (x) => x.c.setKneel(true, true), crewOnly: true, hold: (x) => { const st = resinStir(x.k * x.dt); return { R: item(x, [-E2_WORK.resinSide - st.r, 0.305 + st.up, E2_WORK.groundOut - 0.05 + st.f], [0, -1, 0.2], [1, 0, 0], 0.004) }; } },
   { name: 'e2_haft', sec: 3, crewOnly: true, hold: (x) => {
     // the butt by the right hip, level, then a short thrust down at a log 1.25 m out (episode2.ts haft)
     const t = x.k * x.dt, a = Math.min(1, t / 1.0), th = t < 1.5 ? 0 : Math.min(1, (t - 1.5) / 0.18);
