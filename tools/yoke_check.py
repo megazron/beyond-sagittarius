@@ -86,7 +86,7 @@ for name, rows, grips in results:
                              ('pen', a.pen / 100, 'into the control'), ('jump', a.jump / 100, 'joint jump in one frame'),
                              ('body', 0.0, 'elbow or forearm into the torso'), ('seat', 0.0, 'arm into the seat')):
             t, shot, h = worst(k)
-            print(f'  {k:5s} worst {h[k] * 100:6.2f} cm at {t} ({shot})')
+            print(f'  {k:5s} worst {h[k] * 100:6.2f} cm at {t} ({shot})' + (f" {h.get('penAt', '')}" if k == 'pen' else ''))
             if h[k] > lim: bad.append(f'{name} {sd} {what}: {h[k] * 100:.2f} cm at {t} ({shot})')
         for shot in sorted({x[1] for x in hs}):
             sh = [x[2] for x in hs if x[1] == shot]

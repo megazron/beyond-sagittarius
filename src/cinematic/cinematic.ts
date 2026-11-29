@@ -384,6 +384,7 @@ export class Cinematic {
   /** The pilot's hands on the controls, measured a frame at a time (gripReport; null: off). */
   gripRows: GripRow[] | null = null;
   private pilotGrip = { on: false };
+  private pilotParked = false;
   private get shotNow() { const t = this.time; return this.shots.find((s) => t >= s.start && t < s.end)?.label ?? ''; }
   /** Seated on a sofa in the pull (1 sat, 0 up), the hands free or on a task, and an arm pose over the seated one. */
   private seated = new Map<Character, { k: number; hands: boolean; extra?: Limbs }>();
@@ -426,6 +427,7 @@ export class Cinematic {
     // then poses it one frame in four (not drawn): the cut into D1 showed her standing pose's arms for a frame, then her
     // hands jumped 58 cm onto the yoke (yoke_check). Hidden, the rig poses her at once the frame she shows again.
     this.pilot.root.visible = group === 'cockpit';
+    if (group === 'cockpit') this.pilot.root.matrixWorldAutoUpdate = true; // (the rig stops it while she is hidden; the shot measures her seat height at once)
     this.earth.group.visible = group === 'earth';
     this.ring.visible = group === 'earth';
     this.mars.visible = group === 'mars';
@@ -862,7 +864,7 @@ export class Cinematic {
       if (!this.gripRows.length) probe.reset();
       const seat = ins.seatParts.map((m) => new THREE.Box3().setFromObject(m));
       const on = this.pilotGrip.on;
-      this.gripRows.push({ t: +this.clockT.toFixed(3), shot: this.shotNow, L: probe.hand(this.pilot, 'L', ins.stick.matrixWorld, YCAPS, on ? { cap: 0, along: YH.L.along } : null, seat), R: probe.hand(this.pilot, 'R', ins.stick.matrixWorld, YCAPS, on ? { cap: 1, along: YH.R.along } : null, seat) });
+      this.gripRows.push({ t: +this.clockT.toFixed(3), shot: this.shotNow, L: probe.hand(this.pilot, 'L', ins.stick.matrixWorld, YCAPS, on ? { cap: 0, along: ins.yokeSocket, palm: YH.L.along } : null, seat), R: probe.hand(this.pilot, 'R', ins.stick.matrixWorld, YCAPS, on ? { cap: 1, along: ins.yokeSocket, palm: YH.R.along } : null, seat) });
     };
     shotAt(S + 42.6, S + 44.8, {
       enter: () => { this.setVisible('cockpit'); d.uBHPos.value.set(-6, 4, -160); ins.attitude(0, 0); ins.mfd(['THRUST', '112%'], ['NAV', 'DEVIATION +2.1°'], '#ffb347'); yoke(); this.pilot.setHold(YH, true); this.pilotGrip.on = true; this.pilot.setGrip('both', { shape: 'grip', radius: 0.019 });
@@ -1614,7 +1616,10 @@ export class Cinematic {
     // late: the cut frame with the last shot's arms, then a jump with no cut to hide it: Lyrra's forearm 84 and 104
     // degrees in a frame at the push-off and the pods, glitch_planet). dt 0: poses only, no time passes
     if (cut) this.animateCrew(0);
-    if (this.ins.cockpit.visible) { this.pilot.root.updateMatrixWorld(); this.pilot.animate('stand', 0, 0, this.clockT, dt); this.yokeLog(); }
+    if (this.ins.cockpit.visible) { this.pilot.root.updateMatrixWorld(); this.pilot.animate('stand', 0, 0, this.clockT, dt); this.yokeLog(); this.pilotParked = false; }
+    // hidden with her cockpit: told so once (the rig then poses her the frame she shows; never told, it posed her one
+    // frame in four as a body not drawn, and the cut's frame could be one it skipped)
+    else if (!this.pilotParked) { this.pilot.animate('stand', 0, 0, this.clockT, 0); this.pilotParked = true; }
     this.shotLabel = label;
     if (label) this.logCut(label, t < 39 ? 'journey' : 'pull');
     this.camera.lookAt(this.lookTarget);

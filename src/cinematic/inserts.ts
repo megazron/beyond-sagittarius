@@ -137,13 +137,14 @@ export function createInserts(deck: THREE.Group) {
   // the yoke: a column out of the panel, a bar and two horns; it rolls about the column and slides in and out
   // out of the panel face, at the seated pilot's reach
   const stick = new THREE.Group(); stick.position.set(0, -1.3, -0.4); cockpit.add(stick); // in reach: at -0.56 her arms ran out 5 to 10 cm short and the wrists wandered on the horns
-  // the horns: upright grips at the bar's ends (a capsule, 0.1 m between its caps' centres, 19 mm round); each hand's
-  // socket is the horn's middle
-  const HORN_R = 0.019, HORN_H = 0.05;
+  // the horns: upright grips standing up from the bar's ends (a capsule, 0.11 m between its caps' centres, 19 mm round),
+  // their lower ends at the bar's top so a hand round a horn has its little finger clear of the bar (the horn's middle
+  // was 3.5 cm over the bar's axis: the little finger and the bar met); each hand's socket a little over the middle
+  const HORN_R = 0.019, HORN_H = 0.055, SOCK_Y = 0.012;
   // She faces -z, so her left is -x: her left hand's horn is the one on -x. (Until 2026-11-29 the left hand was sent to
   // the +x horn and the right to the -x one: her arms crossed in front of her chest, a sleeve over the other horn, the
   // owner's "hands are a total glitch".)
-  const grips = { L: new THREE.Vector3(-0.17, 0.035, 0), R: new THREE.Vector3(0.17, 0.035, 0) };
+  const grips = { L: new THREE.Vector3(-0.17, 0.065, 0), R: new THREE.Vector3(0.17, 0.065, 0) };
   { const col = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.72, 14), bezel); col.rotation.x = Math.PI / 2; col.position.z = -0.36; stick.add(col);
     const bar = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.035, 0.035), metal); stick.add(bar);
     const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.04, 20), metal); hub.rotation.x = Math.PI / 2; stick.add(hub);
@@ -166,12 +167,14 @@ export function createInserts(deck: THREE.Group) {
       const q = stick.getWorldQuaternion(new THREE.Quaternion());
       for (const sd of ['L', 'R'] as const) {
         const sx = sd === 'L' ? -1 : 1, o = out[sd]; // which side of the yoke (x) this hand's horn is on
-        o.at.copy(grips[sd]).applyMatrix4(stick.matrixWorld);
+        o.at.copy(grips[sd]).add(new THREE.Vector3(0, SOCK_Y, 0)).applyMatrix4(stick.matrixWorld);
         o.fingers.set(-sx * 0.3, 0, -1).normalize().applyQuaternion(q);
         o.palm.set(-sx, 0, -0.3).normalize().applyQuaternion(q);
         if (o.wrap) { o.wrap.a.copy(grips[sd]).add(new THREE.Vector3(0, -HORN_H, 0)).applyMatrix4(stick.matrixWorld); o.wrap.b.copy(grips[sd]).add(new THREE.Vector3(0, HORN_H, 0)).applyMatrix4(stick.matrixWorld); o.wrap.r = HORN_R; }
       }
     },
+    /** Where on its horn each hand's socket is (0 the horn's lower end, 1 its upper). */
+    yokeSocket: (HORN_H + SOCK_Y) / (2 * HORN_H),
     /** The yoke's parts as capsules in its own frame (gripcheck.ts): the two horns (0 left, 1 right), the bar, the hub, the column. */
     yokeCaps: () => [
       { a: grips.L.clone().setY(grips.L.y - HORN_H), b: grips.L.clone().setY(grips.L.y + HORN_H), r: HORN_R }, { a: grips.R.clone().setY(grips.R.y - HORN_H), b: grips.R.clone().setY(grips.R.y + HORN_H), r: HORN_R },
