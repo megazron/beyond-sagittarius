@@ -1,5 +1,5 @@
 {
- "note": "tools/anim_qa.py --write-budget [--ratchet]; lower these as fixes land. Target: arm and hand penetration 0, jerk under 4 cm, holdErr under 2 cm, pixels near 0. 2026-11-23 ~09:00 (life-wip after the hold, reach, elbow and clip-pose fixes, lavapipe, every 0): armPen/handPen are now the rig's elliptic torso (Character.torsoDepth) and holdErr is gated on grasp targets, so those three were reset; meshIn (the skinned torso surface) is new. Every other metric kept the lower of old and new, except where still above the old budget: stone_carry_walk jerkCm 4.9->6.7; drill jerkCm 6.1->12.0; reach_across jerkCm 5.1->8.8; hold_jump jerkCm 13.0->15.5; x_arms_across jerkCm 9.0->32.7 (hold starts while kneeling and an extreme setLimbs after other scenarios in one page). Pixels unchanged (no rebuilt bodies in public/ yet). Slack: cm x1.1 + 1.0, pixels x1.25 + 30. 2026-11-23 ~09:30: task clips (pick up, plant, eat, drink play authored Quaternius clips): lowered 50 lines; raised task_plant arm/hand (rig measure; the real surface went 4.5 to 4.1 cm), sit_eat arm/hand and argue jerk by under 1 cm (run to run). 2026-11-29: e2_clay jerkCm back to 4.9 (it was raised to 5.5 for the kneel's leg blend; the cause was the hips' drop weighted by the raw kneel while the legs follow its eased value: now both eased, MegaZroN reads 3.7).",
+ "note": "tools/anim_qa.py --write-budget [--ratchet]; lower these as fixes land. Target: arm and hand penetration 0, jerk under 4 cm, holdErr under 2 cm, pixels near 0. 2026-11-23 ~09:00 (life-wip after the hold, reach, elbow and clip-pose fixes, lavapipe, every 0): armPen/handPen are now the rig's elliptic torso (Character.torsoDepth) and holdErr is gated on grasp targets, so those three were reset; meshIn (the skinned torso surface) is new. Every other metric kept the lower of old and new, except where still above the old budget: stone_carry_walk jerkCm 4.9->6.7; drill jerkCm 6.1->12.0; reach_across jerkCm 5.1->8.8; hold_jump jerkCm 13.0->15.5; x_arms_across jerkCm 9.0->32.7 (hold starts while kneeling and an extreme setLimbs after other scenarios in one page). Pixels unchanged (no rebuilt bodies in public/ yet). Slack: cm x1.1 + 1.0, pixels x1.25 + 30. 2026-11-23 ~09:30: task clips (pick up, plant, eat, drink play authored Quaternius clips): lowered 50 lines; raised task_plant arm/hand (rig measure; the real surface went 4.5 to 4.1 cm), sit_eat arm/hand and argue jerk by under 1 cm (run to run). 2026-11-29: e2_clay jerkCm back to 4.9 (it was raised to 5.5 for the kneel's leg blend; the cause was the hips' drop weighted by the raw kneel while the legs follow its eased value: now both eased, MegaZroN reads 3.7). 2026-11-29 (pass 11): self_ribsR, self_armL, self_armR and their _walk budgeted from CI run 46252655079 (worst over all bodies, x1.1 + 1 cm; pixels 30 as for a body with none).",
  "every": 0,
  "scenarios": {
   "stand": {
@@ -788,6 +788,72 @@
    "holdErrCm": 1.0,
    "propGapCm": 1.0,
    "mouthCm": 1.0
+  },
+  "self_ribsR": {
+   "armPenCm": 2.7,
+   "handPenCm": 2.7,
+   "meshInCm": 6.1,
+   "jerkCm": 9.5,
+   "holdErrCm": 1.0,
+   "propGapCm": 1.0,
+   "mouthCm": 1.0,
+   "skinPx": 30,
+   "clothPx": 30
+  },
+  "self_ribsR_walk": {
+   "armPenCm": 2.5,
+   "handPenCm": 2.5,
+   "meshInCm": 5.2,
+   "jerkCm": 8.6,
+   "holdErrCm": 1.0,
+   "propGapCm": 1.0,
+   "mouthCm": 1.0,
+   "skinPx": 30,
+   "clothPx": 30
+  },
+  "self_armL": {
+   "armPenCm": 2.0,
+   "handPenCm": 2.0,
+   "meshInCm": 5.2,
+   "jerkCm": 6.3,
+   "holdErrCm": 1.0,
+   "propGapCm": 1.0,
+   "mouthCm": 1.0,
+   "skinPx": 30,
+   "clothPx": 30
+  },
+  "self_armL_walk": {
+   "armPenCm": 4.0,
+   "handPenCm": 4.0,
+   "meshInCm": 5.0,
+   "jerkCm": 9.0,
+   "holdErrCm": 1.0,
+   "propGapCm": 1.0,
+   "mouthCm": 1.0,
+   "skinPx": 30,
+   "clothPx": 30
+  },
+  "self_armR": {
+   "armPenCm": 2.9,
+   "handPenCm": 2.3,
+   "meshInCm": 5.7,
+   "jerkCm": 10.5,
+   "holdErrCm": 1.0,
+   "propGapCm": 1.0,
+   "mouthCm": 1.0,
+   "skinPx": 30,
+   "clothPx": 30
+  },
+  "self_armR_walk": {
+   "armPenCm": 3.6,
+   "handPenCm": 3.6,
+   "meshInCm": 4.6,
+   "jerkCm": 9.5,
+   "holdErrCm": 1.0,
+   "propGapCm": 1.0,
+   "mouthCm": 1.0,
+   "skinPx": 30,
+   "clothPx": 30
   }
  },
  "known": {
