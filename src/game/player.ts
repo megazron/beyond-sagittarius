@@ -447,6 +447,8 @@ export class Player {
     if (this.forest.keepOff) {
       const x0 = this.camPos.x, z0 = this.camPos.z;
       this.forest.keepOff(this.camPos);
+      // (never pushed into a wall: off the tram's side into the pylon beside it, city_layout's camera probe at (-4.2, -26))
+      if ((this.camPos.x !== x0 || this.camPos.z !== z0) && this.forest.clearance(this.focus.x, this.focus.z, this.camPos.x, this.camPos.z, 0.4, 2) < 0.99) { this.camPos.x = x0; this.camPos.z = z0; }
       // the push eases in and out over a tenth of a second (the bodies hide at the lens meanwhile), never a jump
       const k = e(14); this.keepX += (this.camPos.x - x0 - this.keepX) * k; this.keepZ += (this.camPos.z - z0 - this.keepZ) * k;
       this.camPos.x = x0 + this.keepX; this.camPos.z = z0 + this.keepZ;
