@@ -986,7 +986,7 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
       for (let i = 0; i < 4; i++) { const ph = box(0.16, 0.012, 0.08, scr, sx(C + 0.4 + (i % 2) * 0.1), FLOOR + COUNTER_H + 0.006, cz0 + 0.4 + i * 0.55); ph.castShadow = false; ph.rotation.y = 0.2 * (i - 2); }
       box(0.3, 0.22, 0.36, darkM, sx(C + 0.4), FLOOR + COUNTER_H + 0.11, r.z + 1.15);
       // his phone, mended, on the counter at its front edge where the clerk set it down for you: the phone job takes it
-      const mine = box(0.075, 0.01, 0.155, new THREE.MeshStandardMaterial({ color: 0x1a1c22, emissive: 0x9fd0ff, emissiveIntensity: 0.4, roughness: 0.25 }), sx(C + 0.07), FLOOR + COUNTER_H + 0.005, 43.2);
+      const mine = box(0.075, 0.01, 0.155, new THREE.MeshStandardMaterial({ color: 0x1a1c22, emissive: 0x9fd0ff, emissiveIntensity: 0.4, roughness: 0.25 }), sx(C + 0.045), FLOOR + COUNTER_H + 0.005, 43.2);
       mine.name = 'myphone'; mine.userData.keep = true; mine.castShadow = false; jobBits.myphone = mine;
       // phones on the side walls' shelves, lit from below
       for (const [zz, dz] of [[r.z + SHOP_ROOM.half - 0.18, -1], [r.z - SHOP_ROOM.half + 0.18, 1]] as [number, number][]) for (let y = 0; y < 3; y++) {
@@ -2179,8 +2179,8 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
   });
   def('pack', () => {
     // pack: the jacket off the counter, into the open bag beside it, the bag zipped
-    const st = V(12.66, FLOOR, 62.44), jk = jobBits.jacket, bag = jobBits.bag, tj = jk.position.clone().add(V(0, 0.03, 0.05)), tb = bag.position.clone().add(V(0.05, 0.18, 0.06)), tz = bag.position.clone().add(V(-0.18, 0.18, 0.1));
-    job.pack = { stand: st, face: V(12.65, KITCHEN_TOP, 61.6), prop: { name: 'kitchen counter (jacket and bag)', box: new THREE.Box3(V(10.4, FLOOR, 61.56), V(14.6, KITCHEN_TOP, KITCHEN_FRONT)).union(boxOf(jk)).union(boxOf(bag)) },
+    const st = V(12.66, FLOOR, 62.44), jk = jobBits.jacket, bag = jobBits.bag, tj = jk.position.clone().add(V(0, 0.03, 0.05)), tb = bag.position.clone().add(V(0.05, 0.18, 0.06)), tz = bag.position.clone().add(V(0.0, 0.18, 0.11));
+    job.pack = { stand: st, face: V(12.65, KITCHEN_TOP, 61.6), prop: { name: 'kitchen counter (jacket and bag)', box: new THREE.Box3(V(10.4, FLOOR, 61.56), V(14.6, KITCHEN_TOP, KITCHEN_FRONT)).union(boxOf(jk)).union(boxOf(bag)), solid: new THREE.Box3(V(10.4, FLOOR, 61.56), V(14.6, KITCHEN_TOP, KITCHEN_FRONT)) },
       steps: [
         { kind: 'use', at: wrist(tj, st, 0.06, 0.035), touch: tj, secs: 1.1, contactAt: 0.6, contact: toHand(jk, 0.04) },
         { kind: 'use', at: wrist(tb, st, 0.06, 0.04), touch: tb, secs: 1.1, contactAt: 0.55, contact: hide(jk) },
@@ -2200,11 +2200,12 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
     // the parcel: the code on the locker's screen, its door swings open, the parcel out, held in both hands
     const scr = jobBits.lockerScreen, door = jobBits.lockerDoor, pc = jobBits.parcel, sd = -1;
     const st = V(sd * (FRONT + SHOP_ROOM.depth - 0.45 - 0.38), FLOOR, 30.0), ts = scr.position.clone().add(V(-sd * 0.02, -0.1, 0.06)), tc = pc.position.clone().add(V(-sd * 0.15, 0.02, 0));
-    job.parcel = { stand: st, face: V(sd * (FRONT + SHOP_ROOM.depth), 1.2, 30.0), prop: { name: 'Lamazon lockers', box: new THREE.Box3(V(sd * (FRONT + SHOP_ROOM.depth), FLOOR, 30 - 2.42), V(sd * (FRONT + SHOP_ROOM.depth - 0.47), FLOOR + 2.3, 30 + 2.42)) },
+    job.parcel = { stand: st, face: V(sd * (FRONT + SHOP_ROOM.depth), 1.2, 30.0), prop: { name: 'Lamazon lockers', solid: new THREE.Box3(V(sd * (FRONT + SHOP_ROOM.depth), FLOOR, 30 - 2.42), V(sd * (FRONT + SHOP_ROOM.depth - 0.45), FLOOR + 2.3, 29.99)), // (the cabinet beside the open cell: the hand goes into the cell)
+      box: new THREE.Box3(V(sd * (FRONT + SHOP_ROOM.depth), FLOOR, 30 - 2.42), V(sd * (FRONT + SHOP_ROOM.depth - 0.47), FLOOR + 2.3, 30 + 2.42)) },
       steps: [
-        { kind: 'use', at: wrist(ts, st, 0.12, 0.0), touch: ts, secs: 1.5 },
-        { kind: 'use', at: wrist(tc, st, 0.1, 0.03), touch: tc, secs: 1.3, contactAt: 0.6, contact: hide(pc), start: () => { tweens.push(((k) => (dt: number) => { k = Math.min(1, k + dt / 0.45); door.rotation.y = sd * 1.7 * k * k * (3 - 2 * k); return k < 1; })(0)); } },
-        { kind: 'carry', secs: 1.3, prop: 'box' },
+        { kind: 'use', at: wrist(ts, st, 0.07, 0.0), touch: ts, secs: 1.5 },
+        { kind: 'use', at: wrist(tc, st, 0.1, 0.03), touch: tc, inside: true, secs: 1.3, contactAt: 0.6, contact: hide(pc), start: () => { tweens.push(((k) => (dt: number) => { k = Math.min(1, k + dt / 0.45); door.rotation.y = sd * 1.7 * k * k * (3 - 2 * k); return k < 1; })(0)); } },
+        { kind: 'carry', secs: 1.3, prop: 'box', face: V(0, 1.2, 30.0) }, // turned to go, the parcel in both hands
       ] };
   });
   def('chai', () => {
@@ -2212,7 +2213,7 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
     const st = V(7.32, FLOOR, 12.56), glass = add(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.026, 0.085, 12), new THREE.MeshStandardMaterial({ color: 0xd88a3a, roughness: 0.15, transparent: true, opacity: 0.85 })));
     glass.position.set(7.02, CHAI_TOP + 0.043, 12.66); glass.name = 'chaiGlass'; glass.userData.keep = true;
     const tg = glass.position.clone().add(V(0, 0.02, 0));
-    job.chai = { stand: st, face: V(6.4, 1.2, 13.2), prop: { name: 'chai stall table (glass)', box: new THREE.Box3(V(5.72, FLOOR, 11.92), V(7.08, CHAI_TOP, 13.28)).union(boxOf(glass)) },
+    job.chai = { stand: st, face: V(6.4, 1.2, 13.2), prop: { name: 'chai stall table (glass)', box: new THREE.Box3(V(5.72, FLOOR, 11.92), V(7.08, CHAI_TOP, 13.28)).union(boxOf(glass)), solid: new THREE.Box3(V(5.72, FLOOR, 11.92), V(7.08, CHAI_TOP, 13.28)) },
       steps: [
         { kind: 'use', at: wrist(tg, st, 0.06, 0.03), touch: tg, secs: 1.2, contactAt: 0.6, contact: hide(glass) },
         { kind: 'drink', secs: 2.4 },
@@ -2227,8 +2228,8 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
   def('ring', () => {
     // the ring light: caught on the fountain's rim, picked off it
     const st = V(0.2, FLOOR, -41.33), rl = jobBits.ringLight, tr = rl.position.clone().add(V(0, 0.0, 0.08));
-    job.ring = { stand: st, face: rl.position, prop: { name: 'fountain spout', box: new THREE.Box3(V(0.28, 0.7, -41.8), V(0.44, 1.18, -41.5)) },
-      steps: [{ kind: 'use', at: wrist(tr, st, 0.06, 0.03), touch: tr, secs: 1.3, contactAt: 0.6, contact: toHand(rl, 0.03) }] };
+    job.ring = { stand: st, face: rl.position, prop: { name: 'fountain spout', box: new THREE.Box3(V(0.28, 0.7, -41.8), V(0.44, 1.18, -41.5)), solid: new THREE.Box3(V(0.31, 0.7, -41.77), V(0.41, 1.04, -41.67)) },
+      steps: [{ kind: 'use', at: wrist(tr, st, 0.06, 0.03), touch: tr, inside: true, secs: 1.3, contactAt: 0.6, contact: toHand(rl, 0.03) }] };
   });
   const tasks: AwayTask[] = TASKS.map((x) => ({ id: x.id, pos: new THREE.Vector3(x.x, hx(x.x), x.z), radius: x.r ?? 1.8, label: label(`city.task.${x.id}`), need: x.need, ...job[x.id] }));
   // townsfolk and friends answer whenever you like; they never count towards leaving
@@ -2459,7 +2460,7 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
       };
       const v = (q: THREE.Vector3) => [+q.x.toFixed(3), +q.y.toFixed(3), +q.z.toFixed(3)];
       const jobs = tasks.filter((k) => k.steps).map((k) => ({ id: k.id, stand: v(k.stand!), face: v(k.face!), prop: k.prop ? { name: k.prop.name, min: v(k.prop.box.min), max: v(k.prop.box.max) } : null,
-        steps: k.steps!.map((s) => ({ kind: s.kind, at: s.at ? v(s.at) : null, touch: s.touch ? v(s.touch) : null, surface: s.touch ? surface(s.touch, k.stand!) : null })) }));
+        steps: k.steps!.map((s) => ({ kind: s.kind, at: s.at ? v(s.at) : null, touch: s.touch ? v(s.touch) : null, inside: !!s.inside, surface: s.touch ? surface(s.touch, k.stand!) : null })) }));
       const glass = roomAt.map((r) => {
         const out = -r.side, o = new THREE.Vector3(r.side * (FRONT + 2.5), 1.5, r.z - 1.3), d = new THREE.Vector3(out, 0, 0);
         const mat = (x: THREE.Intersection) => { const m = (x.object as THREE.Mesh).material; return (Array.isArray(m) ? m[x.face?.materialIndex ?? 0] : m) as THREE.Material | undefined; };
