@@ -17,7 +17,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { mergeChildren, passMaps, watchChanges, atlasCanvases, unifyLooks } from '../../core/merge';
 import { BATCH, batchStatic, BatchPool, RunHandle } from '../../core/ibatch';
 import { tickCycles } from '../../core/cycle';
-import { buildDistricts, inOld, BOUNDS as DIST_BOUNDS } from './districts';
+import { buildDistricts, inOld, BOUNDS as DIST_BOUNDS, ROADS } from './districts';
 import { navGrid } from './navgrid';
 import { impostorBaker } from './impostor';
 import { FACADE } from './facade';
@@ -54,6 +54,12 @@ const hx = (x: number) => {
   return PROFILE[PROFILE.length - 1][1];
 };
 const FLOOR = 0.14;
+/** The flat's dining table's top (dining_table at 0.8 is 0.70 m tall). */
+const TABLE_TOP = FLOOR + 0.698;
+/** The flat's kitchen counter's top (0.92 m), its front edge (z) and its ends (x). */
+const KITCHEN_TOP = FLOOR + 0.92, KITCHEN_FRONT = 62.18;
+/** The chai stall's round table's top (round_wooden_table_01, 1.0 m). */
+const CHAI_TOP = FLOOR + 1.0;
 /** Phones: townsfolk past this many metres from the camera are not drawn. */
 const PHONE_CROWD_FAR = 34;
 /** ?lenshold=0: the old way (a body in the lens is let go and its card drawn), for an A/B of the bump fix. */
@@ -213,6 +219,24 @@ function stack(cs: HTMLCanvasElement[]) {
   return { t, tile };
 }
 const canvasOf = (t: THREE.Texture) => t.image as HTMLCanvasElement;
+/** Mum on a video call: the tablet's screen (painted, no photo): her face, a scarf, the kitchen behind her, the call's bar. */
+function mumScreen(label: (k: string) => string) {
+  return canvasTex(384, 262, (g) => {
+    const bg = g.createLinearGradient(0, 0, 0, 262); bg.addColorStop(0, '#f2d7a8'); bg.addColorStop(1, '#c98f5e'); g.fillStyle = bg; g.fillRect(0, 0, 384, 262);
+    g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(250, 20, 90, 110); g.fillStyle = 'rgba(90,60,40,.25)'; g.fillRect(30, 150, 80, 60);
+    // her: shoulders in a teal kurta, a face, dark hair in a bun, small earrings, a smile
+    g.fillStyle = '#1e7a72'; g.beginPath(); g.ellipse(192, 262, 120, 74, 0, Math.PI, 2 * Math.PI); g.fill();
+    g.fillStyle = '#b97f55'; g.fillRect(176, 160, 32, 30);
+    g.fillStyle = '#c68b60'; g.beginPath(); g.ellipse(192, 122, 46, 56, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#2a1a14'; g.beginPath(); g.ellipse(192, 82, 50, 30, 0, Math.PI, 2 * Math.PI); g.fill(); g.beginPath(); g.arc(192, 52, 20, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#2a1a14'; g.fillRect(170, 112, 14, 4); g.fillRect(200, 112, 14, 4);
+    g.strokeStyle = '#7a3b2e'; g.lineWidth = 4; g.beginPath(); g.arc(192, 140, 14, 0.2, Math.PI - 0.2); g.stroke();
+    g.fillStyle = '#e8c27a'; g.beginPath(); g.arc(146, 130, 4, 0, 7); g.arc(238, 130, 4, 0, 7); g.fill();
+    g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, 0, 384, 34); g.fillStyle = '#ffffff'; g.font = '600 20px Barlow, "Noto Sans Devanagari", "Noto Nastaliq Urdu", sans-serif'; g.fillText(label('city.call.mum'), 12, 24, 300);
+    g.fillStyle = '#ff4d4d'; g.beginPath(); g.arc(362, 17, 7, 0, 7); g.fill();
+    g.fillStyle = '#2a2d33'; g.fillRect(300, 196, 70, 54); g.fillStyle = '#9a6b4a'; g.fillRect(318, 206, 34, 40); // his own picture, small, in the corner
+  });
+}
 
 /** Shops on the bazaar: name, side (-1 west, 1 east), z, sign colours. The names are parodies on purpose. */
 export const SHOPS: { id: string; name: string; side: number; z: number; bg: string; fg: string; hue: number }[] = [
@@ -229,13 +253,16 @@ export const SHOPS: { id: string; name: string; side: number; z: number; bg: str
 const SHOP_ROOM_COUNTER = 4.9; // (SHOP_ROOM.counter: the lists below are read before SHOP_ROOM is)
 /** The player's list, top to bottom. `label` keys live in the i18n files under `city.task.*`. */
 const TASKS: { id: string; x: number; z: number; r?: number; need?: string[] }[] = [
-  { id: 'paratha', x: 12.4, z: 66.6 },
-  { id: 'pack', x: 12.0, z: 69.8, need: ['paratha'] },
-  { id: 'phone', x: FRONT + SHOP_ROOM_COUNTER - 0.55, z: 43.2, r: 1.6, need: ['pack'] }, // at the counter in the phone shop, facing the clerk (it was at the door, x 8.4)
-  { id: 'parcel', x: -8.4, z: 30, need: ['phone'] },
-  { id: 'chai', x: 7.4, z: 15.6, need: ['parcel'] },
-  { id: 'tram', x: -4.9, z: -29, need: ['chai'] }, // at the tram's door (TRAM_Z + 3)
-  { id: 'ring', x: 2.8, z: -44, r: 2.2, need: ['tram'] },
+  // (each at the spot you stand to do it, in front of the thing it is done to: the jobs below. 2026-11-29, the owner: "the
+  // tasks in the city are very improper: randomly on a wall the task is being done". The parcel was done at Lamazon's
+  // wall, the tram door's and the ring's hands went to where he stood, the paratha's plate was inside the table top)
+  { id: 'paratha', x: 10.78, z: 62.44 }, // at the kitchen counter, the plate in front of him, Mum's tablet beside it
+  { id: 'pack', x: 12.66, z: 62.44, need: ['paratha'] }, // further along the counter, the jacket and the open bag on it
+  { id: 'phone', x: FRONT + SHOP_ROOM_COUNTER + 0.1 - 0.36, z: 43.03, r: 1.6, need: ['pack'] }, // at the counter in the phone shop, facing the clerk (it was at the door, x 8.4)
+  { id: 'parcel', x: -(FRONT + 7 - 0.45 - 0.52), z: 30.0, r: 1.6, need: ['phone'] }, // in Lamazon Orbit, at the lockers on its back wall
+  { id: 'chai', x: 7.32, z: 12.56, need: ['parcel'] }, // at the chai stall's table, Skyvra across it
+  { id: 'tram', x: -3.86, z: -28.9, need: ['chai'] }, // on the kerb at the tram's door (TRAM_Z + 2.9)
+  { id: 'ring', x: 0.2, z: -41.33, r: 2.2, need: ['tram'] }, // at the fountain's rim, the ring caught on it
   { id: 'gate', x: 0, z: -72, r: 4, need: ['ring'] },
 ];
 
@@ -243,11 +270,17 @@ const TASKS: { id: string; x: number; z: number; r?: number; need?: string[] }[]
  *  of the shop's middle, `height` m high; the doorway is `door` (m from the middle, along the street); the counter
  *  runs across the room `counter` m in, and the clerk stands behind it. */
 const SHOP_ROOM = { id: 'capple', depth: 7, half: 2.9, height: 3.3, door: [0.6, 2.4] as [number, number], counter: SHOP_ROOM_COUNTER };
+/** The shops you can walk into (2026-11-29, the owner: "only one shop is where we can go inside"): each a room behind its
+ *  own front, dressed for what it sells (shopRoom below). The rest of the six are shut: shutter down, a sign on it. */
+export const ROOMS = new Set(['capple', 'lamazon', 'chai', 'dawai', 'biryani']);
+const CLOSED = new Set(['mehndi']);
+/** Is (x, z) inside one of the shop rooms? */
+export const roomOf = (x: number, z: number) => SHOPS.find((s) => ROOMS.has(s.id) && x * s.side > FRONT && x * s.side < FRONT + SHOP_ROOM.depth && Math.abs(z - s.z) < SHOP_ROOM.half) ?? null;
 /** Where the five are, and what they're doing when you get there. */
 const FRIENDS: { id: CrewId; x: number; z: number; yaw: number; pose: CrewPose }[] = [
   { id: 'strong', x: -6.6, z: 2.5, yaw: Math.PI / 2, pose: 'idle' },
   { id: 'medic', x: 7.4, z: -14, yaw: -Math.PI / 2, pose: 'idle' },
-  { id: 'explorer', x: 6.2, z: 17.4, yaw: -Math.PI / 2, pose: 'write' },
+  { id: 'explorer', x: 6.1, z: 13.95, yaw: 2.3, pose: 'write' }, // across the chai stall's table from where you stand to settle up, her ledger out (she stood 5 m up the street, writing at nothing)
   { id: 'builder', x: -4.7, z: -30.6, yaw: Math.PI / 2, pose: 'idle' }, // on the kerb (at x -4.05 he stood in the road: the detector's "walker in a lane") just past the tram's door (you come from the north: he is in front of you, not between you and the camera), out of the walkers' way
   { id: 'social', x: -7.3, z: -41, yaw: 0.3, pose: 'selfie' }, // on the pavement, back from the kerb: at x -5.4 she stood in the walking line south of the tram and filled the corner of the view as you passed
 ];
@@ -262,9 +295,42 @@ const FOLK: { id: string; x: number; z: number; yaw: number; pose: CrewPose; lin
   { id: 'kid2', x: 6.4, z: -61, yaw: -2.6, pose: 'idle', lineage: 'ulari' },
   { id: 'queue1', x: -6.6, z: 4.2, yaw: Math.PI / 2, pose: 'idle', lineage: 'tarnkin' },
   { id: 'queue2', x: -6.6, z: 5.9, yaw: Math.PI / 2, pose: 'idle', lineage: 'vael' },
-  { id: 'pharma', x: 8.9, z: -17.2, yaw: -Math.PI / 2, pose: 'idle', lineage: 'ulari' },
+  { id: 'pharma', x: FRONT + SHOP_ROOM_COUNTER + 0.95, z: -16.4, yaw: -Math.PI / 2, pose: 'idle', lineage: 'ulari' }, // behind Dawai Dome's counter (was on the pavement outside it)
   { id: 'tourist', x: 5.5, z: -36, yaw: 2.2, pose: 'selfie', lineage: 'sirelle' },
 ];
+
+/** The bazaar's cars: their lanes (x either side of the middle line), the turning circle at the top of the square
+ *  (its middle at z LOOP_S) and the one in front of the flat (LOOP_N), and their radius. South of LOOP_S - LOOP_R - 2
+ *  the street is the square: paved over, bollards across, no cars. */
+export const CAR_LANE = 1.5, LOOP_S = -16.5, LOOP_N = 70.5, LOOP_R = 2.4, SQUARE_Z = -22; // (a car 4.7 m long round a 2.4 m circle sweeps 4.3 m out: inside the kerbs, short of the bollards) // (SQUARE_Z on the ground's 2 m rows)
+/** The loop the cars drive, as points every 0.25 m: down the west lane (x -CAR_LANE, heading -z), out to the circle,
+ *  round it under the square's bollards, up the east lane, round in front of the flat. `at(s, out)` puts a car s metres
+ *  along it (x, z, yaw: yaw 0 heads +z); `pace(s)` is 1 on the straights, a walking pace round the circles. */
+export function carLoop() {
+  const pts: [number, number][] = [], shift = 5;
+  const ease = (k: number) => k * k * (3 - 2 * k);
+  // down the west lane, easing out to the circle's radius over the last `shift` metres
+  for (let z = LOOP_N; z > LOOP_S; z -= 0.25) { const k = z < LOOP_S + shift ? ease((LOOP_S + shift - z) / shift) : z > LOOP_N - shift ? ease((z - (LOOP_N - shift)) / shift) : 0; pts.push([-(CAR_LANE + (LOOP_R - CAR_LANE) * k), z]); }
+  for (let a = 0; a < Math.PI; a += 0.25 / LOOP_R) pts.push([-LOOP_R * Math.cos(a), LOOP_S - LOOP_R * Math.sin(a)]);
+  for (let z = LOOP_S; z < LOOP_N; z += 0.25) { const k = z < LOOP_S + shift ? ease((LOOP_S + shift - z) / shift) : z > LOOP_N - shift ? ease((z - (LOOP_N - shift)) / shift) : 0; pts.push([CAR_LANE + (LOOP_R - CAR_LANE) * k, z]); }
+  for (let a = 0; a < Math.PI; a += 0.25 / LOOP_R) pts.push([LOOP_R * Math.cos(a), LOOP_N + LOOP_R * Math.sin(a)]);
+  const S: number[] = [0];
+  for (let i = 1; i <= pts.length; i++) { const [ax, az] = pts[i - 1], [bx, bz] = pts[i % pts.length]; S.push(S[i - 1] + Math.hypot(bx - ax, bz - az)); }
+  const length = S[pts.length];
+  const find = (s: number) => { s = ((s % length) + length) % length; let lo = 0, hi = pts.length; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (S[m] <= s) lo = m; else hi = m; } return { i: lo, k: (s - S[lo]) / Math.max(1e-6, S[lo + 1] - S[lo]) }; };
+  return {
+    length, pts,
+    at(s: number, o: { x: number; z: number; yaw: number; v: number }) {
+      const { i, k } = find(s), [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % pts.length];
+      o.x = ax + (bx - ax) * k; o.z = az + (bz - az) * k;
+      // the heading from a little behind to a little ahead, so the body turns smoothly round the circle
+      const b = find(s - 1.2), f = find(s + 1.2), [px, pz] = pts[b.i], [nx, nz] = pts[f.i];
+      o.yaw = Math.atan2(nx - px, nz - pz); o.v = Math.cos(o.yaw) >= 0 ? 1 : -1;
+      return o;
+    },
+    pace(s: number) { const { i } = find(s), [x, z] = pts[i]; const d = Math.max(z - (LOOP_N - 6), LOOP_S + 6 - z); return d > 0 ? Math.max(0.35, 1 - d / 9) : Math.abs(x) > CAR_LANE + 0.05 ? 0.7 : 1; },
+  };
+}
 
 const TMP_C = new THREE.Color();
 /** `?probe=1`: the reflection probe (probe.ts). Off by default: on the GPU its first rounds white the picture out, and until that is found the sky alone lights the city. */
@@ -462,7 +528,7 @@ function model(name: string) {
   return p;
 }
 
-export function buildCity(label: (k: string) => string, detail = 1): AwayStage & { bind(b: StageBody): void; people: CityPerson[]; mapLayer: import('../../ui/minimap').MapLayer; drawnAs(id: string): string; readonly perfState: Record<string, unknown>; crowdState(): { near: number; bodies: number; lost: number; room?: number }; trafficState(): unknown; pedProbe(): unknown; boardingCheck(): unknown; linerDesign(): string[] | null; takeoffClearance(): unknown; takeoffMap(x: number, z: number, span?: number, G?: number): unknown; blocksAt(x: number, z: number, r?: number): unknown } {
+export function buildCity(label: (k: string) => string, detail = 1): AwayStage & { bind(b: StageBody): void; people: CityPerson[]; mapLayer: import('../../ui/minimap').MapLayer; drawnAs(id: string): string; readonly perfState: Record<string, unknown>; crowdState(): { near: number; bodies: number; lost: number; room?: number }; trafficState(): unknown; pedProbe(): unknown; boardingCheck(): unknown; linerDesign(): string[] | null; takeoffClearance(): unknown; takeoffMap(x: number, z: number, span?: number, G?: number): unknown; blocksAt(x: number, z: number, r?: number): unknown; layout(): unknown; inWall(x: number, y: number, z: number, m?: number): unknown } {
   seed = 1234567; // the same city every time
   const rich = detail >= 1; // phones get fewer props, people and lights
   const scene = new THREE.Scene();
@@ -617,10 +683,11 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
   // ---- ground: columns at the profile's breakpoints, rows every 2 m ----
   const xs = [...new Set([-26, -20, -14, ...PROFILE.flatMap(([x]) => [x, -x]), 14, 20, 26])].sort((a, b) => a - b);
   const rows = Math.round((N - S + 8) / 2), z0 = S - 4;
-  const strip = (cols: number[], tile: number) => {
-    const pos: number[] = [], uv: number[] = [], idx: number[] = [], W = cols.length;
-    for (let j = 0; j <= rows; j++) for (const x of cols) { const z = z0 + j * 2; pos.push(x, hx(x), z); uv.push(x / tile, z / tile); }
-    for (let j = 0; j < rows; j++) for (let i = 0; i < W - 1; i++) { const a = j * W + i, b = a + 1, c = a + W, d = c + 1; idx.push(a, c, b, b, c, d); }
+  /** The ground's columns from row ja to row jb (rows every 2 m from z0). */
+  const strip = (cols: number[], tile: number, ja = 0, jb = rows) => {
+    const pos: number[] = [], uv: number[] = [], idx: number[] = [], W = cols.length, n = jb - ja;
+    for (let j = ja; j <= jb; j++) for (const x of cols) { const z = z0 + j * 2; pos.push(x, hx(x), z); uv.push(x / tile, z / tile); }
+    for (let j = 0; j < n; j++) for (let i = 0; i < W - 1; i++) { const a = j * W + i, b = a + 1, c = a + W, d = c + 1; idx.push(a, c, b, b, c, d); }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
     return g;
@@ -630,11 +697,25 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
   // the road and the kerbs: the same vertices, drawn over in depth instead of lifted, never something to stand on
   const over = (m: THREE.MeshStandardMaterial, k = 2) => Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -k, polygonOffsetUnits: -k });
   const roadM = wetify(over(new THREE.MeshStandardMaterial({ color: 0x7c7779, roughness: 0.74, metalness: 0 }))); tex('road', [roadM], [1, 1]);
-  const road = add(new THREE.Mesh(strip([-4, 4], 4), roadM)); road.receiveShadow = true; road.userData.ground = false;
+  const jSq = Math.round((SQUARE_Z - z0) / 2);
+  const road = add(new THREE.Mesh(strip([-4, 4], 4, jSq), roadM)); road.receiveShadow = true; road.userData.ground = false;
+  // the square: the old road bed south of the turning circle paved in setts like the pavements, for people only
+  const settsM = over(new THREE.MeshStandardMaterial({ color: 0xcdbfae, roughness: 0.85 })); tex('pavement', [settsM], [1, 1]);
+  const setts = add(new THREE.Mesh(strip([-4, 4], 1.6, 0, jSq), settsM)); setts.receiveShadow = true; setts.userData.ground = false;
+  // the tram's rails, the street's whole length (it stood at its stop on bare paving)
+  { const rg: THREE.BufferGeometry[] = []; for (const rx of [-2.92, -1.48]) rg.push(new THREE.BoxGeometry(0.07, 0.012, N - S + 4).translate(rx, 0.006, (N + S) / 2));
+    const rails = add(new THREE.Mesh(mergeGeometries(rg)!, over(new THREE.MeshStandardMaterial({ color: 0x8a8d92, roughness: 0.35, metalness: 0.85 }), 3))); rails.receiveShadow = true; rails.userData.ground = false; }
   const kerbM = over(new THREE.MeshStandardMaterial({ color: 0xc8c0b2, roughness: 0.8 }));
   for (const sd of [-1, 1]) { const kb = add(new THREE.Mesh(strip(sd < 0 ? [-4.35, -4] : [4, 4.35], 1), kerbM)); kb.receiveShadow = true; kb.userData.ground = false; }
   const lineM = new THREE.MeshBasicMaterial({ color: 0xf2e6c8, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-  for (let z = S; z < N; z += 6) { const l = add(new THREE.Mesh(new THREE.PlaneGeometry(0.14, 3), lineM)); l.rotation.x = -Math.PI / 2; l.position.set(0, 0, z); l.userData.ground = false; }
+  for (let z = S; z < N; z += 6) { if (z < SQUARE_Z + 3 || z > LOOP_N - 6) continue; const l = add(new THREE.Mesh(new THREE.PlaneGeometry(0.14, 3), lineM)); l.rotation.x = -Math.PI / 2; l.position.set(0, 0, z); l.userData.ground = false; }
+  // bollards across the road where the square begins: the cars turn short of them
+  { const bm = new THREE.MeshStandardMaterial({ color: 0x2f3338, roughness: 0.5, metalness: 0.5 }), cap = new THREE.MeshStandardMaterial({ color: 0xe6c36a, roughness: 0.4, metalness: 0.6 });
+    for (let bx = -3.6; bx <= 3.61; bx += 1.2) {
+      const b = add(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.85, 12), bm)); b.position.set(bx, hx(bx) + 0.425, SQUARE_Z); b.castShadow = true;
+      const c = add(new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.06, 12), cap)); c.position.set(bx, hx(bx) + 0.8, SQUARE_Z);
+      blocks.push(new THREE.Box3(new THREE.Vector3(bx - 0.13, 0, SQUARE_Z - 0.13), new THREE.Vector3(bx + 0.13, 0.9, SQUARE_Z + 0.13)));
+    } }
 
   // ---- buildings ----
   const facades = [
@@ -658,6 +739,12 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
   const awningM = new THREE.MeshStandardMaterial({ map: stripeSet.t, side: THREE.DoubleSide, roughness: 0.9 });
   const lit = (map: THREE.Texture, k = 0.6) => new THREE.MeshStandardMaterial({ map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: k, roughness: 0.5 });
   const plane = (w: number, h: number, m: THREE.Material, x: number, y: number, z: number, yaw: number) => { const p = add(new THREE.Mesh(new THREE.PlaneGeometry(w, h), m)); p.position.set(x, y, z); p.rotation.y = yaw; return p; };
+  // shop glass seen from the street and from inside (both sides), its frosted band, the OPEN and CLOSED signs, a shutter
+  const glassShopM = new THREE.MeshStandardMaterial({ color: 0xa9c4d4, transparent: true, opacity: 0.2, roughness: 0.04, metalness: 0.45, side: THREE.DoubleSide, depthWrite: false });
+  const frostM = new THREE.MeshBasicMaterial({ color: 0xeef4f6, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
+  const openM = lit(canvasTex(256, 96, (g) => { g.fillStyle = '#10241a'; g.fillRect(0, 0, 256, 96); g.strokeStyle = '#6effa0'; g.lineWidth = 6; g.strokeRect(6, 6, 244, 84); g.fillStyle = '#7dffaa'; g.font = '700 54px Rajdhani, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = '#6effa0'; g.shadowBlur = 10; g.fillText('OPEN', 128, 50); }), 1.1);
+  const closedM = new THREE.MeshStandardMaterial({ roughness: 0.7, map: canvasTex(512, 170, (g) => { g.fillStyle = '#f3ecdc'; g.fillRect(0, 0, 512, 170); g.strokeStyle = '#8a2a1e'; g.lineWidth = 10; g.strokeRect(8, 8, 496, 154); g.fillStyle = '#8a2a1e'; g.font = '700 72px Rajdhani, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('CLOSED', 256, 64); g.font = '600 40px Rajdhani, "Noto Sans Devanagari", "Noto Nastaliq Urdu", sans-serif'; g.fillText('बंद  ·  بند  ·  back at 9', 256, 128, 480); }) });
+  const shutterM = new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.55, map: canvasTex(128, 1024, (g) => { for (let y = 0; y < 1024; y += 8) { const gr = g.createLinearGradient(0, y, 0, y + 8); gr.addColorStop(0, '#9aa0a6'); gr.addColorStop(0.5, '#c9cdd1'); gr.addColorStop(1, '#6f747a'); g.fillStyle = gr; g.fillRect(0, y, 128, 8); } g.fillStyle = 'rgba(60,40,30,.25)'; for (let i = 0; i < 40; i++) g.fillRect(Math.random() * 128, Math.random() * 1024, 2 + Math.random() * 10, 1 + Math.random() * 3); }) });
 
   // ---- pools of light on the paving: under the lamps and in front of every lit shop ----
   const poolTex = canvasTex(128, 128, (g) => { const r = g.createRadialGradient(64, 64, 4, 64, 64, 62); r.addColorStop(0, 'rgba(255,200,130,.9)'); r.addColorStop(1, 'rgba(255,200,130,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
@@ -665,7 +752,7 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
   const pool = (x: number, z: number, r: number) => { const m = add(new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), poolM)); m.rotation.x = -Math.PI / 2; m.position.set(x, hx(x) + 0.01, z); m.userData.ground = false; };
   // shared looks for the small shops: six lit interiors, a dozen names (desi trades in three scripts)
   const fronts = stack([20, 45, 160, 210, 300, 340].map((h) => canvasOf(shelves(h)))), frontM = lit(fronts.t, 1.1);
-  const shopSignsC = ['Sharma Nano-Tailors', 'Noor Holo-Opticals', 'Nebula Bytes', 'Lunar Lassi', 'Gupta Hover Parts', 'Haji Orbital Dry Fruits', 'Zaika Zero-G Rolls', 'Raju Neural SIMs', 'शर्मा स्पेस स्वीट्स', 'नूर होलो-मोबाइल', 'حاجی مداری میوے', 'زائقہ زیرو جی رولز']
+  const shopSignsC = ['Sharma Nano-Tailors', 'Noor Holo-Opticals', 'Nebula Bytes', 'Lunar Lassi', 'Gupta Hover Parts', 'Kaju Orbital Dry Fruits', 'Zaika Zero-G Rolls', 'Raju Neural SIMs', 'शर्मा स्पेस स्वीट्स', 'नूर होलो-मोबाइल', 'کاجو مداری میوے', 'زائقہ زیرو جی رولز']
     .map((n, i) => canvasOf(canvasTex(512, 96, (g) => { const c = ['#ffd36e', '#7fd8ff', '#ff6ec7', '#b6ff6e', '#ffffff', '#ff9f6e'][i % 6]; g.fillStyle = '#16121e'; g.fillRect(0, 0, 512, 96); g.strokeStyle = c; g.lineWidth = 5; g.strokeRect(4, 4, 504, 88); g.fillStyle = c; g.shadowColor = c; g.shadowBlur = 12; g.font = '700 46px Rajdhani, "Noto Sans Devanagari", "Noto Nastaliq Urdu", sans-serif'; g.textAlign = 'center'; g.fillText(n, 256, 64, 480); })));
   const signSet = stack(shopSignsC), signM = lit(signSet.t, 1.2);
   const shopAt = (side: number, z0b: number, z1b: number) => SHOPS.find((s) => s.side === side && s.z > z1b + 3.5 && s.z < z0b - 3.5);
@@ -675,7 +762,7 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
   const doorDarkM = new THREE.MeshStandardMaterial({ color: 0x2a1a10, emissive: 0xffb877, emissiveIntensity: 0.55, roughness: 0.9 });
   const ledgeM = new THREE.MeshStandardMaterial({ color: 0x6b4a32, roughness: 0.75 });
   const facadesOut: Facade[] = [];
-  const roomAt: { side: number; z: number; hue: number; top: number }[] = []; // the shop rooms, dressed after the street (shopRoom)
+  const roomAt: { id: string; side: number; z: number; hue: number; top: number }[] = []; // the shop rooms, dressed after the street (shopRoom)
   const greebles: Record<'ledge' | 'pipe' | 'panel', THREE.BufferGeometry[]> = { ledge: [], pipe: [], panel: [] };
   // junctions: the canyon opens to side streets, and the skyline shows down them
   const GAPS: Record<number, [number, number][]> = { 1: [[34, 26]], [-1]: [[-40, -48]] };
@@ -696,13 +783,21 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
         }
       }
       if (inFlat) len = z - FLAT.z0;
+      // a shop of the list gets a building with room for its front: 3.6 m of wall either side of its middle. It could fall
+      // across two buildings and get no front at all (the phone shop did; 2026-11-29 Lamazon's room was not built and the
+      // city stopped there): a building that would end too near one stops short of it, or reaches past it
+      if (!inFlat && !gap) for (const s of SHOPS) {
+        if (s.side !== side || s.z >= z || s.z <= z - len - 3.6) continue;
+        if (s.z + 3.6 > z) continue; // (its own north end is the building before's business: that one stopped short of it)
+        if (s.z - 3.6 < z - len) { if (z - (s.z + 3.6) >= 4) len = z - (s.z + 3.6); else len = z - (s.z - 3.6); }
+      }
       const zc = z - len / 2, floors = inFlat ? 2 : rnd() < 0.55 ? 3 : 4, h = floors * 3.3 + 0.6, depth = 12;
       if (!inFlat) facadesOut.push({ side, z0: z, z1: z - len, h });
       const fi = k % 3 === 2 ? 2 : k % 5 === 1 ? 1 : 0, wallM = pick(facadeMats[fi]);
       const face = side * FRONT, out = -side; // `out` points from the wall into the street
       // the phone shop is a room you walk into (2026-11-26, the owner: the phone job faces the clerk across a counter):
       // its block is built round the room (behind, both sides and above), not as one solid box
-      const roomShop = !inFlat ? shopAt(side, z, z - len) : undefined, room = roomShop?.id === SHOP_ROOM.id ? roomShop : null;
+      const roomShop = !inFlat ? shopAt(side, z, z - len) : undefined, room = roomShop && ROOMS.has(roomShop.id) ? roomShop : null;
       if (!inFlat && !room) solid(box(depth, h, len - 0.3, wallM, side * (FRONT + depth / 2), h / 2, zc));
       if (room) {
         const zN = zc + (len - 0.3) / 2, zS = zc - (len - 0.3) / 2, r0 = room.z - SHOP_ROOM.half, r1 = room.z + SHOP_ROOM.half, D = SHOP_ROOM.depth, RT = FLOOR + SHOP_ROOM.height;
@@ -710,7 +805,7 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
         if (zN > r1) solid(box(D, h, zN - r1, wallM, side * (FRONT + D / 2), h / 2, (zN + r1) / 2));
         if (r0 > zS) solid(box(D, h, r0 - zS, wallM, side * (FRONT + D / 2), h / 2, (zS + r0) / 2));
         cover(box(D, h - RT, r1 - r0, wallM, side * (FRONT + D / 2), (h + RT) / 2, room.z));
-        roomAt.push({ side, z: room.z, hue: room.hue, top: RT });
+        roomAt.push({ id: room.id, side, z: room.z, hue: room.hue, top: RT });
       }
       box(depth + 0.3, 0.6, len - 0.1, parapetM, side * (FRONT + depth / 2), h + 0.3, zc);
       // stepped back above the street front: upper floors 4 m behind it, so the skyline shows from the pavement
@@ -760,19 +855,43 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
         const shop = shopAt(side, z, z - len);
         if (shop) {
           for (const dz of [-3.15, 3.15]) box(0.3, 3.4, 0.3, frameM, face + out * 0.15, 1.7 + FLOOR, shop.z + dz);
-          box(0.3, 0.3, 6.6, frameM, face + out * 0.15, 3.25 + FLOOR, shop.z); if (shop.id !== SHOP_ROOM.id) box(0.35, 0.25, 6.6, frameM, face + out * 0.17, 0.12 + FLOOR, shop.z);
-          if (shop.id !== SHOP_ROOM.id) {
-            plane(6, 2.7, lit(shelves(shop.hue), 1.0), face + out * 0.03, 1.6 + FLOOR, shop.z, out > 0 ? Math.PI / 2 : -Math.PI / 2); // the lit interior, on the wall behind the glass
-            plane(6, 2.7, new THREE.MeshStandardMaterial({ color: 0x9fb8c8, transparent: true, opacity: 0.18, roughness: 0.05, metalness: 0.4 }), face + out * 0.33, 1.6 + FLOOR, shop.z, out > 0 ? Math.PI / 2 : -Math.PI / 2);
+          const room = ROOMS.has(shop.id), yawF = out > 0 ? Math.PI / 2 : -Math.PI / 2;
+          box(0.3, 0.3, 6.6, frameM, face + out * 0.15, 3.25 + FLOOR, shop.z); if (!room) box(0.35, 0.25, 6.6, frameM, face + out * 0.17, 0.12 + FLOOR, shop.z);
+          if (CLOSED.has(shop.id)) {
+            // shut today: the roller shutter down over the whole front, a sign hung on it
+            plane(6, 2.95, shutterM, face + out * 0.2, 1.62 + FLOOR, shop.z, yawF);
+            box(0.22, 0.16, 6.1, frameM, face + out * 0.2, 3.12 + FLOOR, shop.z);
+            plane(1.5, 0.5, closedM, face + out * 0.23, 1.55 + FLOOR, shop.z + 0.6, yawF);
+            blocks.push(new THREE.Box3(new THREE.Vector3(Math.min(face, face + out * 0.3), 0, shop.z - 3), new THREE.Vector3(Math.max(face, face + out * 0.3), 3.2, shop.z + 3)));
+          } else if (!room) {
+            plane(6, 2.7, lit(shelves(shop.hue), 1.0), face + out * 0.03, 1.6 + FLOOR, shop.z, yawF); // the lit interior, on the wall behind the glass
+            plane(6, 2.7, new THREE.MeshStandardMaterial({ color: 0x9fb8c8, transparent: true, opacity: 0.18, roughness: 0.05, metalness: 0.4 }), face + out * 0.33, 1.6 + FLOOR, shop.z, yawF);
           } else {
-            // glass either side of an open doorway (the north end: you come down the street from the flat)
-            const glassShop = new THREE.MeshStandardMaterial({ color: 0x9fb8c8, transparent: true, opacity: 0.18, roughness: 0.05, metalness: 0.4 });
-            const d0 = shop.z + SHOP_ROOM.door[0], d1 = shop.z + SHOP_ROOM.door[1], e0 = shop.z - SHOP_ROOM.half, e1 = shop.z + SHOP_ROOM.half;
+            // glass either side of an open doorway (the north end: you come down the street from the flat). Glass from both
+            // sides (2026-11-29, the owner: "the glass is only visible from outside; from inside it looks like a door": one
+            // sided, it was not there at all from the room, an open gap): a pane each side, a frame round each, mullions, a
+            // transom, a frosted band at eye height and the shop's name on it, and a real door: frame, header, threshold,
+            // and its glass leaf standing open into the shop
+            const d0 = shop.z + SHOP_ROOM.door[0], d1 = shop.z + SHOP_ROOM.door[1], e0 = shop.z - SHOP_ROOM.half, e1 = shop.z + SHOP_ROOM.half, gx = face + out * 0.2;
             for (const [a0, a1] of [[e0, d0], [d1, e1]]) {
-              plane(a1 - a0, 2.7, glassShop, face + out * 0.2, 1.6 + FLOOR, (a0 + a1) / 2, out > 0 ? Math.PI / 2 : -Math.PI / 2);
+              plane(a1 - a0, 2.7, glassShopM, gx, 1.6 + FLOOR, (a0 + a1) / 2, yawF);
+              plane(a1 - a0, 0.16, frostM, gx + out * 0.005, 1.2 + FLOOR, (a0 + a1) / 2, yawF);
               blocks.push(new THREE.Box3(new THREE.Vector3(Math.min(face, face + out * 0.3), 0, a0), new THREE.Vector3(Math.max(face, face + out * 0.3), 3.2, a1)));
+              box(0.12, 0.12, a1 - a0, frameM, gx, 0.3 + FLOOR, (a0 + a1) / 2); box(0.12, 0.08, a1 - a0, frameM, gx, 2.6 + FLOOR, (a0 + a1) / 2); // sill and transom
+              for (let mz = a0 + 1.3; mz < a1 - 0.4; mz += 1.3) box(0.1, 2.7, 0.06, frameM, gx, 1.6 + FLOOR, mz); // mullions
             }
             for (const dz of [d0, d1]) box(0.16, 3.2, 0.16, frameM, face + out * 0.15, 1.6 + FLOOR, dz);
+            box(0.2, 0.14, d1 - d0, frameM, face + out * 0.15, 2.35 + FLOOR, (d0 + d1) / 2); // the door's header
+            box(0.36, 0.02, d1 - d0, frameM, face + out * 0.1, FLOOR + 0.01, (d0 + d1) / 2).castShadow = false; // its threshold
+            // the leaf, hung at the far post, swung 80 degrees into the shop: a glass panel in a frame, a bar handle
+            { const hz = d1, w = d1 - d0 - 0.06, a = 1.4, ldx = -out * Math.sin(a), ldz = -Math.cos(a), cx = gx + ldx * w / 2, cz = hz + ldz * w / 2, ry = Math.atan2(ldx, ldz);
+              const lf = new THREE.Group(); lf.position.set(cx, FLOOR + 1.12, cz); lf.rotation.y = ry; add(lf);
+              const pane = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.1, 2.1), glassShopM); pane.rotation.y = Math.PI / 2; lf.add(pane);
+              for (const [fw, fh, fz, fy] of [[0.05, 2.2, -w / 2 + 0.025, 0], [0.05, 2.2, w / 2 - 0.025, 0], [0.05, 0.06, 0, 1.08], [0.05, 0.1, 0, -1.07]] as number[][]) { const f = new THREE.Mesh(new THREE.BoxGeometry(fw, fh, fz === 0 ? w : 0.05), frameM); f.position.set(0, fy, fz); lf.add(f); }
+              for (const hx2 of [-0.045, 0.045]) { const hb = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.55, 0.03), railM); hb.position.set(hx2, 0, w / 2 - 0.13); lf.add(hb); }
+              const ex = gx + ldx * w, ez = hz + ldz * w; blocks.push(new THREE.Box3(new THREE.Vector3(Math.min(gx, ex) - 0.04, 0, Math.min(hz, ez) - 0.04), new THREE.Vector3(Math.max(gx, ex) + 0.04, 2.2, Math.max(hz, ez) + 0.04))); }
+            // OPEN on the glass by the door, read from the street
+            plane(0.7, 0.26, openM, gx - out * 0.01, 1.55 + FLOOR, d0 - 0.55, yawF);
           }
           plane(6.2, 1.15, lit(sign(shop.name, shop.bg, shop.fg)), face + out * 0.32, 3.85 + FLOOR, shop.z, out > 0 ? Math.PI / 2 : -Math.PI / 2);
           if (tier === 2) { const pl = top(new THREE.PointLight(0xffc98a, 6, 9, 2)); pl.position.set(face + out * 1.6, 3.0, shop.z); }
@@ -784,6 +903,12 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
             fronts.tile(plane(3.6, 2.6, frontM, face + out * 0.03, 1.45 + FLOOR, wz, yaw).geometry, Math.floor(rnd() * 6));
             signSet.tile(plane(3.4, 0.6, signM, face + out * 0.06, 3.15 + FLOOR, wz, yaw).geometry, Math.floor(rnd() * shopSignsC.length));
             pool(face + out * 1.4, wz, 2.2);
+            // its window: glass in a frame in front of the lit inside (it was the painting alone, flat on the wall), leaving
+            // the open door (Web and Ultra) clear; the glass two-sided like the rooms'
+            { const hsh = Math.abs(Math.sin(wz * 12.9898 + side * 78.233) * 43758.5453) % 1, dzs = hsh < 0.5 ? -1 : 1, a0 = rich ? (dzs < 0 ? wz - 0.62 : wz - 1.8) : wz - 1.8, a1 = rich ? (dzs < 0 ? wz + 1.8 : wz + 0.62) : wz + 1.8;
+              plane(a1 - a0, 2.45, glassShopM, face + out * 0.13, 1.42 + FLOOR, (a0 + a1) / 2, yaw);
+              greebles.panel.push(new THREE.BoxGeometry(0.1, 0.08, a1 - a0 + 0.1).translate(face + out * 0.12, 2.68 + FLOOR, (a0 + a1) / 2).toNonIndexed(), new THREE.BoxGeometry(0.12, 0.1, a1 - a0 + 0.1).translate(face + out * 0.12, 0.2 + FLOOR, (a0 + a1) / 2).toNonIndexed());
+              for (const ez of [a0, a1]) greebles.panel.push(new THREE.BoxGeometry(0.1, 2.5, 0.08).translate(face + out * 0.12, 1.44 + FLOOR, ez).toNonIndexed()); }
             // open for business: the door at one end of the front stands open into the lit inside, and goods are set
             // out on a display ledge in front of the window (no rnd() here: the street's own sequence stays as it was)
             if (rich) {
@@ -799,7 +924,12 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
               const goods = [['brass_pot_01', 0.8], ['food_pomegranate_01', 1], ['wooden_crate_01', 0.5], ['pot_enamel_01', 0.8], ['wicker_basket_02', 0.8], ['food_apple_01', 1]] as [string, number][];
               for (let g = 0; g < (tier === 2 ? 2 : 1); g++) { const [gn, gs] = goods[Math.floor(hsh * 6 + g * 3) % goods.length]; place(gn, face + out * 0.42, FLOOR + 0.86, wz - dzs * (0.15 + g * 0.85), hsh * 6.28, gs); }
             }
-          } else place(rnd() < 0.6 ? 'rollershutter_door' : 'rollershutter_window_01', face + out * 0.02, FLOOR, wz, out > 0 ? Math.PI / 2 : -Math.PI / 2);
+          } else {
+            const door = rnd() < 0.6;
+            place(door ? 'rollershutter_door' : 'rollershutter_window_01', face + out * 0.02, FLOOR, wz, out > 0 ? Math.PI / 2 : -Math.PI / 2);
+            // shut: a card hung on the shutter says so (at the model's own middle: its origin is at one end)
+            plane(0.9, 0.3, closedM, face + out * 0.34, (door ? 1.45 : 1.2) + FLOOR, wz + (out > 0 ? -1 : 1) * (door ? 1.0 : 1.5), out > 0 ? Math.PI / 2 : -Math.PI / 2);
+          }
         }
         // an awning over the pavement: striped cloth, tilted down to the street
         // one material per stripe, shared by every awning in it: the repeat along the street is in the uvs
@@ -811,30 +941,123 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
       z -= len; k++;
     }
   }
-  // ---- the shop room's inside: floor, walls, shelves of phones under strip lights, the counter across the room ----
+  // ---- the shop rooms' insides: floor, walls, ceiling lights, and what each sells: the phone shop's counter and its
+  // shelves of phones, the parcel lockers, the chai counter and its tables, the chemist's shelves, the biryani pots ----
+  const jobBits: Record<string, THREE.Object3D> = {}; // the things the jobs are done to, by name (the city's jobs below)
+  const COUNTER_H = 0.92; // a shop counter's top above the floor (it was 1.04, a bar's height: the phone job's hand went into it)
+  // one set of materials for all the rooms (on phones every material is a draw of the whole street)
+  // (lit from inside: a warm glow of their own, or the street's violet sky light turned them lilac; plaster walls, a tiled floor)
+  const roomWallM = new THREE.MeshStandardMaterial({ color: 0xefe4d2, roughness: 0.85, emissive: 0x3a2a18, emissiveIntensity: 0.55 }), roomFloorM = new THREE.MeshStandardMaterial({ color: 0xc9b9a4, roughness: 0.45, metalness: 0.05, emissive: 0x1e150c, emissiveIntensity: 0.5 });
+  tex('plaster', [roomWallM], [2.2, 1.1], '512'); tex('pavement', [roomFloorM], [3, 2.5], '512');
+  const copperM = new THREE.MeshStandardMaterial({ color: 0x6e4526, roughness: 0.35, metalness: 0.85 });
+  const counterTopM = new THREE.MeshStandardMaterial({ color: 0xd9cfbe, roughness: 0.35 }), brassM = new THREE.MeshStandardMaterial({ color: 0xc99a3c, roughness: 0.3, metalness: 0.9 });
+  const darkM = new THREE.MeshStandardMaterial({ color: 0x23272e, roughness: 0.45, metalness: 0.4 }), boxM = new THREE.MeshStandardMaterial({ color: 0xc89b62, roughness: 0.9 });
+  const lamOrangeM = new THREE.MeshStandardMaterial({ color: 0xff9900, roughness: 0.5, metalness: 0.3 });
   for (const r of roomAt) {
     const D = SHOP_ROOM.depth, H2 = SHOP_ROOM.height, sx = (d: number) => r.side * (FRONT + d), out = -r.side, yaw = out > 0 ? Math.PI / 2 : -Math.PI / 2;
-    const inM = new THREE.MeshStandardMaterial({ color: 0xe9e6e1, roughness: 0.8 }), flM = new THREE.MeshStandardMaterial({ color: 0xcfc9c0, roughness: 0.45, metalness: 0.05 });
+    const inM = roomWallM, flM = roomFloorM;
     const fl = add(new THREE.Mesh(new THREE.PlaneGeometry(D, SHOP_ROOM.half * 2), flM)); fl.rotation.x = -Math.PI / 2; fl.position.set(sx(D / 2), FLOOR + 0.006, r.z); fl.receiveShadow = true; fl.userData.ground = true;
     const ce = add(new THREE.Mesh(new THREE.PlaneGeometry(D, SHOP_ROOM.half * 2), inM)); ce.rotation.x = Math.PI / 2; ce.position.set(sx(D / 2), r.top - 0.01, r.z);
     for (const [zz, ry] of [[r.z + SHOP_ROOM.half - 0.01, Math.PI], [r.z - SHOP_ROOM.half + 0.01, 0]] as [number, number][]) plane(D, H2, inM, sx(D / 2), FLOOR + H2 / 2, zz, ry);
-    // the back wall: lit shelves of goods (the painted room the other shops have, here as the wall it would be)
-    plane(SHOP_ROOM.half * 2, 2.7, lit(shelves(r.hue), 0.9), sx(D - 0.02), FLOOR + 1.5, r.z, yaw);
-    // two light panels in the ceiling, and on bigger screens a real light
+    // the inside of the street wall over the glass, so the room is closed above the front from in here too
+    plane(SHOP_ROOM.half * 2, r.top - FLOOR - 3.0, inM, sx(0.02), (r.top + FLOOR + 3.0) / 2, r.z, -yaw);
+    // two light panels in the ceiling, and on bigger screens a real light (the phone shop's, as before: no new lights)
     for (const dx of [D * 0.3, D * 0.72]) { const lp = add(new THREE.Mesh(new THREE.PlaneGeometry(1.2, 2.4), new THREE.MeshBasicMaterial({ color: 0xfff4e6 }))); lp.rotation.x = Math.PI / 2; lp.position.set(sx(dx), r.top - 0.02, r.z); }
-    if (tier >= 1) { const pl = top(new THREE.PointLight(0xfff1dc, tier === 2 ? 9 : 6, 9, 2)); pl.position.set(sx(D * 0.55), r.top - 0.4, r.z); }
-    // the counter across the room, a glass top with phones under it, a till; the way round it at the far end
-    const C = SHOP_ROOM.counter, cz0 = r.z - SHOP_ROOM.half + 0.6, cz1 = r.z + 1.6;
-    solid(box(0.62, 1.0, cz1 - cz0, new THREE.MeshStandardMaterial({ color: 0x2b2d33, roughness: 0.4, metalness: 0.3 }), sx(C + 0.31), FLOOR + 0.5, (cz0 + cz1) / 2));
-    box(0.66, 0.04, cz1 - cz0 + 0.04, new THREE.MeshStandardMaterial({ color: 0xbfd8e6, roughness: 0.05, metalness: 0.2, emissive: 0x334455, emissiveIntensity: 0.3 }), sx(C + 0.31), FLOOR + 1.02, (cz0 + cz1) / 2).castShadow = false;
-    const scr = new THREE.MeshStandardMaterial({ color: 0x0c0d12, emissive: 0x6fa8ff, emissiveIntensity: 0.55, roughness: 0.2 });
-    for (let i = 0; i < 5; i++) { const ph = box(0.16, 0.012, 0.08, scr, sx(C + 0.18 + (i % 2) * 0.22), FLOOR + 1.05, cz0 + 0.5 + i * 0.6); ph.castShadow = false; ph.rotation.y = 0.2 * (i - 2); }
-    box(0.3, 0.22, 0.36, new THREE.MeshStandardMaterial({ color: 0x1c1e24, roughness: 0.5 }), sx(C + 0.4), FLOOR + 1.15, r.z + 1.15);
-    // phones on the side walls' shelves, lit from below
-    for (const [zz, dz] of [[r.z + SHOP_ROOM.half - 0.18, -1], [r.z - SHOP_ROOM.half + 0.18, 1]] as [number, number][]) for (let y = 0; y < 3; y++) {
-      box(D - 3.2, 0.04, 0.3, ledgeM, sx(1.2 + (D - 3.2) / 2), FLOOR + 1.0 + y * 0.45, zz).castShadow = false;
-      if (y === 0) blocks.push(new THREE.Box3(new THREE.Vector3(Math.min(sx(1.2), sx(D - 2)), 0, zz - 0.17), new THREE.Vector3(Math.max(sx(1.2), sx(D - 2)), 2.2, zz + 0.17)));
-      for (let i = 0; i < 6; i++) box(0.09, 0.17, 0.012, scr, sx(1.5 + i * 0.6), FLOOR + 1.11 + y * 0.45, zz + dz * 0.06).castShadow = false;
+    if (r.id === 'capple' && tier >= 1) { const pl = top(new THREE.PointLight(0xfff1dc, tier === 2 ? 9 : 6, 9, 2)); pl.position.set(sx(D * 0.55), r.top - 0.4, r.z); }
+    // a counter across the room (the way round it at the far end); its top a shop's height
+    const counter = (C: number, m: THREE.Material, topM: THREE.Material) => {
+      const cz0 = r.z - SHOP_ROOM.half + 0.6, cz1 = r.z + 1.6;
+      box(0.62, COUNTER_H - 0.04, cz1 - cz0, m, sx(C + 0.31), FLOOR + (COUNTER_H - 0.04) / 2, (cz0 + cz1) / 2);
+      blocks.push(new THREE.Box3(new THREE.Vector3(Math.min(sx(C + 0.1), sx(C + 0.62)), 0, cz0), new THREE.Vector3(Math.max(sx(C + 0.1), sx(C + 0.62)), 1.0, cz1))); // (its customer side 0.1 m in)
+      box(0.66, 0.04, cz1 - cz0 + 0.04, topM, sx(C + 0.31), FLOOR + COUNTER_H - 0.02, (cz0 + cz1) / 2).castShadow = false;
+      return { cz0, cz1 };
+    };
+    const menu = (title: string, items: string[], bg: string, fg: string) => plane(2.2, 1.1, lit(canvasTex(512, 256, (g) => {
+      g.fillStyle = bg; g.fillRect(0, 0, 512, 256); g.fillStyle = fg; g.font = '700 46px Rajdhani, sans-serif'; g.textAlign = 'center'; g.fillText(title, 256, 52, 480);
+      g.font = '500 30px Rajdhani, "Noto Sans Devanagari", "Noto Nastaliq Urdu", sans-serif'; g.textAlign = 'left'; items.forEach((it, i) => g.fillText(it, 40 + (i % 2) * 240, 106 + Math.floor(i / 2) * 44, 220));
+    }), 0.5), sx(D - 0.03), FLOOR + 2.35, r.z, yaw);
+    if (r.id === 'capple') {
+      // the back wall: lit shelves of goods (the painted room the other shops have, here as the wall it would be)
+      plane(SHOP_ROOM.half * 2, 2.7, lit(shelves(r.hue), 0.9), sx(D - 0.02), FLOOR + 1.5, r.z, yaw);
+      // the counter, a glass top with phones under it, a till
+      const C = SHOP_ROOM.counter, { cz0 } = counter(C, darkM, new THREE.MeshStandardMaterial({ color: 0xbfd8e6, roughness: 0.05, metalness: 0.2, emissive: 0x334455, emissiveIntensity: 0.3 }));
+      const scr = new THREE.MeshStandardMaterial({ color: 0x0c0d12, emissive: 0x6fa8ff, emissiveIntensity: 0.55, roughness: 0.2 });
+      for (let i = 0; i < 4; i++) { const ph = box(0.16, 0.012, 0.08, scr, sx(C + 0.4 + (i % 2) * 0.1), FLOOR + COUNTER_H + 0.006, cz0 + 0.4 + i * 0.55); ph.castShadow = false; ph.rotation.y = 0.2 * (i - 2); }
+      box(0.3, 0.22, 0.36, darkM, sx(C + 0.4), FLOOR + COUNTER_H + 0.11, r.z + 1.15);
+      // his phone, mended, on the counter at its front edge where the clerk set it down for you: the phone job takes it
+      const mine = box(0.075, 0.01, 0.155, new THREE.MeshStandardMaterial({ color: 0x1a1c22, emissive: 0x9fd0ff, emissiveIntensity: 0.4, roughness: 0.25 }), sx(C + 0.07), FLOOR + COUNTER_H + 0.005, 43.2);
+      mine.name = 'myphone'; mine.userData.keep = true; mine.castShadow = false; jobBits.myphone = mine;
+      // phones on the side walls' shelves, lit from below
+      for (const [zz, dz] of [[r.z + SHOP_ROOM.half - 0.18, -1], [r.z - SHOP_ROOM.half + 0.18, 1]] as [number, number][]) for (let y = 0; y < 3; y++) {
+        box(D - 3.2, 0.04, 0.3, ledgeM, sx(1.2 + (D - 3.2) / 2), FLOOR + 1.0 + y * 0.45, zz).castShadow = false;
+        if (y === 0) blocks.push(new THREE.Box3(new THREE.Vector3(Math.min(sx(1.2), sx(D - 2)), 0, zz - 0.17), new THREE.Vector3(Math.max(sx(1.2), sx(D - 2)), 2.2, zz + 0.17)));
+        for (let i = 0; i < 6; i++) box(0.09, 0.17, 0.012, scr, sx(1.5 + i * 0.6), FLOOR + 1.11 + y * 0.45, zz + dz * 0.06).castShadow = false;
+      }
+    } else if (r.id === 'lamazon') {
+      // the parcel lockers: the whole back wall, eight doors across and five up, a screen in the middle; the one with
+      // Nuvexa's parcel in it opens when the code goes in (the parcel job)
+      const LD = 0.45, lx = D - LD, mM = railM, dM = lamOrangeM, d2M = darkM;
+      // the cabinet: a back slab and a front frame round the parcel's cell (one solid box was the cell too: the parcel sat
+      // inside it, hidden behind its face)
+      const cz = r.z - 2.4 + 0.3 + 4 * 0.6, cy = FLOOR + 0.12 + 0.22 + 2 * 0.44, C0 = cz - 0.29, C1 = cz + 0.29, Y0 = cy - 0.21, Y1 = cy + 0.21, Z0 = r.z - 2.42, Z1 = r.z + 2.42;
+      box(0.05, 2.3, 4.84, mM, sx(lx + 0.425), FLOOR + 1.15, r.z);
+      box(0.4, Y0 - FLOOR, 4.84, mM, sx(lx + 0.2), (FLOOR + Y0) / 2, r.z); box(0.4, FLOOR + 2.3 - Y1, 4.84, mM, sx(lx + 0.2), (Y1 + FLOOR + 2.3) / 2, r.z);
+      box(0.4, Y1 - Y0, C0 - Z0, mM, sx(lx + 0.2), cy, (Z0 + C0) / 2); box(0.4, Y1 - Y0, Z1 - C1, mM, sx(lx + 0.2), cy, (C1 + Z1) / 2);
+      blocks.push(new THREE.Box3(new THREE.Vector3(Math.min(sx(lx), sx(D)), 0, Z0), new THREE.Vector3(Math.max(sx(lx), sx(D)), 2.3, Z1)));
+      for (let c = 0; c < 8; c++) for (let w = 0; w < 5; w++) {
+        const zc = r.z - 2.4 + 0.3 + c * 0.6, yc = FLOOR + 0.12 + 0.22 + w * 0.44;
+        if (c === 3 && (w === 2 || w === 3)) continue; // the screen's place
+        if (c === 4 && w === 2) continue; // the parcel's door: its own, on a hinge (below)
+        box(0.03, 0.4, 0.56, (c + w) % 3 ? d2M : dM, sx(lx - 0.016), yc, zc).castShadow = false;
+      }
+      const scrZ = r.z - 2.4 + 0.3 + 3 * 0.6, scrY = FLOOR + 0.12 + 0.22 + 0.44 * 2 + 0.1;
+      const screen = box(0.03, 0.62, 0.5, new THREE.MeshStandardMaterial({ color: 0x0a0f18, emissive: 0x7fd0ff, emissiveIntensity: 0.6, roughness: 0.2, map: canvasTex(128, 160, (g) => { g.fillStyle = '#0b1a2a'; g.fillRect(0, 0, 128, 160); g.fillStyle = '#ff9900'; g.font = '700 18px Rajdhani, sans-serif'; g.textAlign = 'center'; g.fillText('LAMAZON', 64, 26); g.fillStyle = '#cfe9ff'; g.font = '500 14px Rajdhani, sans-serif'; g.fillText('ENTER CODE', 64, 48); for (let i = 0; i < 9; i++) { g.strokeStyle = '#7fd0ff'; g.strokeRect(22 + (i % 3) * 30, 60 + Math.floor(i / 3) * 30, 24, 24); g.fillText(String(i + 1), 34 + (i % 3) * 30, 77 + Math.floor(i / 3) * 30); } }) }), sx(lx - 0.016), scrY, scrZ);
+      screen.name = 'lockerScreen'; screen.userData.keep = true; jobBits.lockerScreen = screen;
+      // the parcel's locker: a dark cell behind its door, the box in it, the door on its hinge (the side nearer the screen)
+      box(0.02, 0.4, 0.56, tankM, sx(lx + 0.39), cy, cz).castShadow = false;
+      const parcel = box(0.3, 0.2, 0.36, new THREE.MeshStandardMaterial({ color: 0xc89b62, roughness: 0.9, map: canvasTex(128, 96, (g) => { g.fillStyle = '#c89b62'; g.fillRect(0, 0, 128, 96); g.fillStyle = '#8a6233'; g.fillRect(58, 0, 12, 96); g.fillStyle = '#ff9900'; g.font = '700 16px Rajdhani, sans-serif'; g.fillText('NUVEXA', 8, 86); }) }), sx(lx + 0.06 + 0.15) - r.side * 0.0, cy - 0.09, cz);
+      parcel.name = 'parcel'; parcel.userData.keep = true; jobBits.parcel = parcel;
+      const door = new THREE.Group(); door.position.set(sx(lx - 0.016), cy, cz + 0.28); add(door); door.name = 'lockerDoor'; door.userData.keep = true; jobBits.lockerDoor = door; // hung on its north edge: it opens away from the screen and from you
+      { const lf = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.4, 0.56), dM); lf.position.set(0, 0, -0.28); door.add(lf); const hn = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.05, 0.12), railM); hn.position.set(out * 0.025, 0, -0.48); door.add(hn); }
+      plane(4.8, 0.36, lit(sign('LAMAZON ORBIT · PARCEL LOCKERS', '#232f3e', '#ff9900'), 0.8), sx(lx - 0.04), FLOOR + 2.55, r.z, yaw);
+      // a returns counter and a stack of empty boxes by the south wall
+      solid(box(2.4, COUNTER_H, 0.6, d2M, sx(2.8), FLOOR + COUNTER_H / 2, r.z - SHOP_ROOM.half + 0.32));
+      for (const [bx, by, bw] of [[1.0, 0.2, 0.5], [1.1, 0.55, 0.42], [1.0, 0.85, 0.34]] as number[][]) box(bw, by > 0.5 ? 0.3 : 0.4, bw, boxM, sx(bx), FLOOR + by, r.z + SHOP_ROOM.half - 0.45);
+      blocks.push(new THREE.Box3(new THREE.Vector3(Math.min(sx(0.7), sx(1.35)), 0, r.z + SHOP_ROOM.half - 0.75), new THREE.Vector3(Math.max(sx(0.7), sx(1.35)), 1.2, r.z + SHOP_ROOM.half)));
+    } else if (r.id === 'chai') {
+      // a chai counter with its urns and glasses, the menu over it, two small tables and their stools by the window
+      plane(SHOP_ROOM.half * 2, 2.7, lit(shelves(r.hue), 0.7), sx(D - 0.02), FLOOR + 1.5, r.z, yaw);
+      const C = SHOP_ROOM.counter, { cz0, cz1 } = counter(C, ledgeM, counterTopM);
+      const brass = brassM, glassG = new THREE.MeshStandardMaterial({ color: 0xd88a3a, roughness: 0.15, transparent: true, opacity: 0.8 });
+      for (const zz of [cz0 + 0.5, cz0 + 1.3]) { const u = add(new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.2, 0.5, 20), brass)); u.position.set(sx(C + 0.36), FLOOR + COUNTER_H + 0.25, zz); u.castShadow = true; }
+      for (let i = 0; i < 6; i++) { const g = add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.025, 0.08, 10), glassG)); g.position.set(sx(C + 0.16 + (i % 2) * 0.08), FLOOR + COUNTER_H + 0.04, cz1 - 0.5 - i * 0.1); }
+      menu('CHAI COSMOS', ['Cutting chai 20', 'Masala chai 30', 'Bun maska 40', 'Samosa (2) 30', 'Nebula latte 90', 'Zero-G rusk 15'], '#3a1608', '#ffd27a');
+      for (const [tx, tz] of [[1.6, r.z - 1.6], [1.6, r.z + 0.2]] as number[][]) {
+        place('round_wooden_table_01', sx(tx), FLOOR, tz, 0, 0.62); place('folding_wooden_stool', sx(tx + 0.75), FLOOR, tz, 0.4); place('folding_wooden_stool', sx(tx), FLOOR, tz - 0.75, 1.1);
+        blocks.push(new THREE.Box3(new THREE.Vector3(Math.min(sx(tx - 0.45), sx(tx + 0.45)), 0, tz - 0.45), new THREE.Vector3(Math.max(sx(tx - 0.45), sx(tx + 0.45)), 0.8, tz + 0.45)));
+      }
+    } else if (r.id === 'dawai') {
+      // the chemist: white shelves of boxes on three walls, a counter with a till, the chemist behind it
+      const shelfT = canvasTex(512, 256, (g) => {
+        g.fillStyle = '#f4f8f7'; g.fillRect(0, 0, 512, 256); let sd = 77; const rr = () => { sd = (sd * 16807) % 2147483647; return (sd - 1) / 2147483646; };
+        for (let row = 0; row < 4; row++) { const y = 30 + row * 58; g.fillStyle = '#c9d6d2'; g.fillRect(0, y + 40, 512, 6); for (let x = 6; x < 506;) { const w = 14 + rr() * 26, h = 20 + rr() * 18; g.fillStyle = ['#ffffff', '#e8f6f2', '#0d7a5f', '#7fd8c0', '#f2c4c4', '#c4d8f2'][Math.floor(rr() * 6)]; g.fillRect(x, y + 40 - h, w - 3, h); x += w; } }
+      });
+      plane(SHOP_ROOM.half * 2, 2.4, lit(shelfT, 0.35), sx(D - 0.02), FLOOR + 1.4, r.z, yaw);
+      for (const [zz, ry] of [[r.z + SHOP_ROOM.half - 0.03, Math.PI], [r.z - SHOP_ROOM.half + 0.03, 0]] as [number, number][]) plane(D - 2.6, 2.2, lit(shelfT, 0.3), sx(1.0 + (D - 2.6) / 2), FLOOR + 1.3, zz, ry);
+      counter(SHOP_ROOM.counter, frameM, counterTopM);
+      box(0.3, 0.22, 0.36, darkM, sx(SHOP_ROOM.counter + 0.4), FLOOR + COUNTER_H + 0.11, r.z + 1.15);
+    } else if (r.id === 'biryani') {
+      // the biryani house: three big pots on the counter under their lids, the menu, tables for the queue outside
+      plane(SHOP_ROOM.half * 2, 2.7, lit(shelves(r.hue), 0.6), sx(D - 0.02), FLOOR + 1.5, r.z, yaw);
+      const C = SHOP_ROOM.counter, { cz0 } = counter(C, ledgeM, counterTopM);
+      const potM = copperM, lidM = brassM;
+      for (let i = 0; i < 3; i++) { const zz = cz0 + 0.45 + i * 0.95, pt = add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.24, 0.42, 24), potM)); pt.position.set(sx(C + 0.32), FLOOR + COUNTER_H + 0.21, zz); pt.castShadow = true; const ld = add(new THREE.Mesh(new THREE.SphereGeometry(0.3, 20, 8, 0, Math.PI * 2, 0, 0.5), lidM)); ld.position.set(sx(C + 0.32), FLOOR + COUNTER_H + 0.36, zz); }
+      menu('BIRYANI SUPERNOVA', ['Veg biryani 180', 'Egg biryani 190', 'Paneer biryani 220', 'Raita 40', 'Black-hole brownie 90', 'Lassi 60'], '#0e3a20', '#fff3c4');
+      for (const [tx, tz] of [[1.5, r.z - 1.7], [3.1, r.z - 1.7], [1.5, r.z + 0.2]] as number[][]) {
+        place('round_wooden_table_01', sx(tx), FLOOR, tz, 0, 0.62);
+        for (const [cx2, cz2, cy] of [[0.62, 0, -1.57], [-0.62, 0, 1.57]] as number[][]) place('plastic_monobloc_chair_01', sx(tx + cx2), FLOOR, tz + cz2, r.side * cy);
+        blocks.push(new THREE.Box3(new THREE.Vector3(Math.min(sx(tx - 0.45), sx(tx + 0.45)), 0, tz - 0.45), new THREE.Vector3(Math.max(sx(tx - 0.45), sx(tx + 0.45)), 0.8, tz + 0.45)));
+      }
     }
   }
   for (const [k2, m] of [['ledge', parapetM], ['pipe', railM], ['panel', frameM]] as ['ledge' | 'pipe' | 'panel', THREE.Material][]) {
@@ -951,7 +1174,7 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
     wall(x1 - XB, hgt, 0.12, (XB + x1) / 2, hgt / 2 + FLOOR, 66.4, inM); // bathroom | bedroom
     // the kitchen: a counter along the wall by the door, a hob, a sink, a tall fridge, open shelves over them
     const ctrM = new THREE.MeshStandardMaterial({ color: 0x3a4a52, roughness: 0.6 }), topM = new THREE.MeshStandardMaterial({ color: 0xd8d0c4, roughness: 0.35 });
-    solid(box(4.2, 0.88, 0.62, ctrM, x0 + 3.0, 0.44 + FLOOR, zA + 0.47)); box(4.24, 0.04, 0.66, topM, x0 + 3.0, 0.9 + FLOOR, zA + 0.47);
+    box(4.2, 0.88, 0.62, ctrM, x0 + 3.0, 0.44 + FLOOR, zA + 0.47); blocks.push(new THREE.Box3(new THREE.Vector3(x0 + 0.9, 0, zA + 0.16), new THREE.Vector3(x0 + 5.1, 1.0, zA + 0.68))); // (its front 0.1 m in: you stand right at a counter) box(4.24, 0.04, 0.66, topM, x0 + 3.0, 0.9 + FLOOR, zA + 0.47);
     box(0.56, 0.02, 0.5, new THREE.MeshStandardMaterial({ color: 0x111214, roughness: 0.3, metalness: 0.4 }), x0 + 3.9, 0.93 + FLOOR, zA + 0.47);
     box(0.5, 0.06, 0.4, new THREE.MeshStandardMaterial({ color: 0xb8bcc0, roughness: 0.2, metalness: 0.9 }), x0 + 2.2, 0.9 + FLOOR, zA + 0.47);
     solid(box(0.7, 1.9, 0.66, new THREE.MeshStandardMaterial({ color: 0xe8e6e0, roughness: 0.3, metalness: 0.2 }), x0 + 5.5, 0.95 + FLOOR, zA + 0.45));
@@ -963,16 +1186,29 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
     plane(1.6, 0.4, lit(canvasTex(512, 128, (g) => { g.fillStyle = '#20324a'; g.fillRect(0, 0, 512, 128); g.fillStyle = '#f2ead8'; g.font = '600 64px Rajdhani, sans-serif'; g.textAlign = 'center'; g.fillText('FLAT 4B', 256, 86); }), 0.3), x0 - 0.17, 2.55 + FLOOR, 65.4, -Math.PI / 2);
     // the morning's clutter: a small table, a sofa under the window, a bed in the corner, shelves, a kettle
     for (const [n, x, y, z, yaw, sc] of [
-      ['dining_table', 13.2, FLOOR, 66.4, Math.PI / 2, 0.8], ['dining_chair_02', 13.2, FLOOR, 65.4, 0, 1], ['sofa_02', 10.2, FLOOR, 71.8, Math.PI / 2, 0.9],
+      ['dining_table', 13.2, FLOOR, 66.4, Math.PI / 2, 0.8], ['dining_chair_02', 13.2, FLOOR, 67.66, Math.PI, 1], ['sofa_02', 10.2, FLOOR, 71.8, Math.PI / 2, 0.9],
       ['old_bed_frame', 19.6, FLOOR, 73.6, Math.PI / 2, 0.9], ['wooden_bookshelf_worn', 16.2, FLOOR, 75.9, Math.PI, 0.85], ['drawer_cabinet', 20.6, FLOOR, 69.2, -Math.PI / 2, 0.85],
-      ['vintage_electric_kettle', 13.4, FLOOR + 0.63, 66.7, 0.4, 1], ['wall_clock', x1 - 0.2, 2.2, 68.6, -Math.PI / 2, 1], ['potted_plant_02', 10.4, FLOOR, 76.0, 0, 0.8],
+      ['vintage_electric_kettle', 13.5, TABLE_TOP, 67.0, 0.4, 1], ['wall_clock', x1 - 0.2, 2.2, 68.6, -Math.PI / 2, 1], ['potted_plant_02', 10.4, FLOOR, 76.0, 0, 0.8],
       ['ceiling_fan', x0 + 3.5, hgt + FLOOR - 0.05, 71.5, 0, 0.8], ['cardboard_box_01', 11.0, FLOOR, 64.7, 0.3, 0.8], ['wicker_basket_01', 18.0, FLOOR, 75.8, 0, 1],
     ] as [string, number, number, number, number, number][]) place(n, x, y, z, yaw, sc);
-    for (const b of [[13.2, 66.4, 0.6, 0.8], [10.2, 71.8, 0.5, 1.0], [19.6, 73.6, 0.9, 1.1], [16.2, 75.9, 1.0, 0.3], [20.6, 69.2, 0.4, 0.6]]) blocks.push(new THREE.Box3(new THREE.Vector3(b[0] - b[2], 0, b[1] - b[3]), new THREE.Vector3(b[0] + b[2], 1, b[1] + b[3])));
-    const plate = add(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.02, 24), new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.4 }))); plate.position.set(13.1, FLOOR + 0.64, 66.2);
-    const para = add(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.012, 24), new THREE.MeshStandardMaterial({ color: 0xd9a35a, roughness: 0.8 }))); para.position.set(13.1, FLOOR + 0.66, 66.2); para.name = 'paratha'; para.userData.keep = true;
-    box(0.55, 0.4, 0.3, new THREE.MeshStandardMaterial({ color: 0x2c4a6a, roughness: 0.8 }), 12.0, FLOOR + 0.2, 70.6);
-    const jacket = box(0.5, 0.06, 0.4, new THREE.MeshStandardMaterial({ color: 0x7a3b2e, roughness: 0.95 }), 10.3, FLOOR + 0.55, 68.6); jacket.rotation.y = 0.4; jacket.name = 'jacket'; jacket.userData.keep = true;
+    for (const b of [[13.215, 66.4, 0.56, 0.9], [13.2, 67.7, 0.23, 0.3], [10.2, 71.8, 0.5, 1.0], [19.6, 73.6, 0.9, 1.1], [16.2, 75.9, 1.0, 0.3], [20.6, 69.2, 0.4, 0.6]]) blocks.push(new THREE.Box3(new THREE.Vector3(b[0] - b[2], 0, b[1] - b[3]), new THREE.Vector3(b[0] + b[2], 1, b[1] + b[3])));
+    // (the table, dining_table at 0.8, stands 0.70 m: its plate, kettle, mug and notebook were set at 0.63, inside the top)
+    // on the kitchen counter, at its front edge ("Paratha is on the counter"): at the table's 0.70 m the hand could not reach
+    // it standing, and the plate had been set at 0.63, inside the table top
+    const plate = add(new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.11, 0.02, 24), new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.4 }))); plate.position.set(10.95, KITCHEN_TOP + 0.01, KITCHEN_FRONT - 0.13); plate.name = 'plate'; plate.userData.keep = true;
+    const para = add(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.012, 24), new THREE.MeshStandardMaterial({ color: 0xd9a35a, roughness: 0.8 }))); para.position.set(10.95, KITCHEN_TOP + 0.026, KITCHEN_FRONT - 0.13); para.name = 'paratha'; para.userData.keep = true; jobBits.paratha = para;
+    // Mum is on a video call from the tablet propped against the kettle (she was a voice from nowhere: the owner, 2026-11-29,
+    // "out of nowhere Ammi is there"): its screen wakes and rings as you sit down to eat, her face on it while she talks
+    { const tab = new THREE.Group(); tab.position.set(10.58, KITCHEN_TOP, 61.78); tab.rotation.y = 0.35; add(tab); tab.name = 'mumTablet'; tab.userData.keep = true;
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.17, 0.012), new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.35, metalness: 0.4 })); body.position.set(0, 0.085, 0); body.rotation.x = -0.28; tab.add(body);
+      const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.15), new THREE.MeshBasicMaterial({ map: mumScreen(label), color: 0x0c0c0c, toneMapped: false })); scr.position.set(0, 0.085, 0.007); scr.rotation.x = -0.28; scr.name = 'mumScreen'; tab.add(scr); jobBits.mumScreen = scr;
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 0.008), body.material); leg.position.set(0, 0.075, -0.05); leg.rotation.x = 0.4; tab.add(leg); }
+    // and her note by the plate, in her hand
+    { const note = plane(0.15, 0.11, new THREE.MeshStandardMaterial({ roughness: 0.9, map: canvasTex(256, 188, (g) => { g.fillStyle = '#fbf3d9'; g.fillRect(0, 0, 256, 188); g.fillStyle = '#2a3a8a'; g.font = 'italic 600 21px Barlow, "Noto Sans Devanagari", "Noto Nastaliq Urdu", sans-serif'; label('city.note.mum').split('|').forEach((l, i) => g.fillText(l, 14, 34 + i * 30, 228)); }) }), 11.28, KITCHEN_TOP + 0.003, 62.0, 0);
+      note.rotation.set(-Math.PI / 2, 0, 0.15); note.name = 'mumNote'; note.userData.keep = true; }
+    // the bag open on the counter, the jacket folded beside it (where her note says)
+    const bag = box(0.52, 0.36, 0.28, new THREE.MeshStandardMaterial({ color: 0x2c4a6a, roughness: 0.8 }), 12.38, KITCHEN_TOP + 0.18, KITCHEN_FRONT - 0.2); bag.name = 'bag'; bag.userData.keep = true; jobBits.bag = bag;
+    const jacket = box(0.36, 0.06, 0.3, new THREE.MeshStandardMaterial({ color: 0x7a3b2e, roughness: 0.95 }), 12.9, KITCHEN_TOP + 0.03, KITCHEN_FRONT - 0.18); jacket.rotation.y = 0.15; jacket.name = 'jacket'; jacket.userData.keep = true; jobBits.jacket = jacket;
     const rug = add(new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.6), over(new THREE.MeshStandardMaterial({ roughness: 1, map: canvasTex(512, 352, (g) => {
       g.fillStyle = '#8e2b2b'; g.fillRect(0, 0, 512, 352); g.strokeStyle = '#e8c27a'; g.lineWidth = 14; g.strokeRect(20, 20, 472, 312);
       g.fillStyle = '#e8c27a'; g.beginPath(); g.moveTo(256, 110); g.lineTo(330, 176); g.lineTo(256, 242); g.lineTo(182, 176); g.closePath(); g.fill();
@@ -1004,12 +1240,12 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
     box(0.05, 0.75, 0.32, new THREE.MeshStandardMaterial({ color: 0xd9b44a, roughness: 0.95 }), x0 + 0.2, FLOOR + 1.3, 63.0);
     // the kitchen counter: a jug, a bowl, the pan on the hob; a vase on the shelf; a notebook and a mug on the table
     if (rich) {
-      place('jug_01', 10.7, FLOOR + 0.92, zA + 0.42, 0.6, 0.9); place('wooden_bowl_01', 12.7, FLOOR + 0.92, zA + 0.45, 0, 0.8);
-      place('brass_pan_01', 13.9, FLOOR + 0.94, zA + 0.47, 1.4, 1); place('ceramic_vase_01', 11.2, FLOOR + 1.57, zA + 0.2, 0, 0.6);
-      place('binder_notebook', 12.95, FLOOR + 0.63, 67.0, 0.3, 0.9); place('desk_lamp_arm_01', 20.6, FLOOR + 1.6, 68.85, -Math.PI / 2, 0.6);
+      place('jug_01', 14.4, FLOOR + 0.92, zA + 0.42, 0.6, 0.9); place('wooden_bowl_01', 14.0, FLOOR + 0.92, zA + 0.4, 0, 0.8);
+      place('brass_pan_01', 13.4, FLOOR + 0.94, zA + 0.47, 1.4, 1); place('ceramic_vase_01', 11.2, FLOOR + 1.57, zA + 0.2, 0, 0.6);
+      place('binder_notebook', 13.45, TABLE_TOP, 66.35, 0.3, 0.9); place('desk_lamp_arm_01', 20.6, FLOOR + 1.6, 68.85, -Math.PI / 2, 0.6);
       place('book_encyclopedia_set_01', 20.55, FLOOR + 1.6, 69.15, -Math.PI / 2, 1);
     }
-    const mug = add(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.1, 16), new THREE.MeshStandardMaterial({ color: 0xc23b2e, roughness: 0.5 }))); mug.position.set(13.45, FLOOR + 0.68, 65.9);
+    const mug = add(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.04, 0.1, 16), new THREE.MeshStandardMaterial({ color: 0xc23b2e, roughness: 0.5 }))); mug.position.set(13.58, TABLE_TOP + 0.05, 66.7);
     // the bathroom (x 16.5 to 21, z 61.4 to 66.4): toilet in the far corner, basin and mirror on the back wall, a shower
     // tray with a glass screen by the bedroom wall, a towel on a rail, a bath mat, a cleaner by the toilet
     const bowl = add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.16, 0.4, 20), white)); bowl.position.set(20.45, FLOOR + 0.2, 62.3); bowl.castShadow = true;
@@ -1040,9 +1276,9 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
   for (const [n, x, y, z, yaw] of [
     ['round_wooden_table_01', 6.4, FLOOR, 12.6, 0], ['brass_pot_01', 6.4, FLOOR + 0.75, 12.6, 0], ['pot_enamel_01', 6.6, FLOOR + 0.75, 12.2, 0], ['tea_set_01', 7.6, FLOOR, 10.6, 0],
     ['plastic_monobloc_chair_01', 5.3, FLOOR, 12.0, 1.2], ['plastic_monobloc_chair_01', 5.5, FLOOR, 13.6, 2.1], ['plastic_monobloc_chair_01', 6.9, FLOOR, 10.4, -0.4],
-    ['folding_wooden_stool', 7.2, FLOOR, 14.2, 0.3], ['brass_diya_lantern', 8.9, 2.6, 13.2, 0], ['caged_hanging_light', 7.8, 2.9, 12.8, 0],
+    ['folding_wooden_stool', 7.2, FLOOR, 14.2, 0.3], ['caged_hanging_light', 8.9, 2.75, 13.4, 0.6], ['caged_hanging_light', 7.8, 2.9, 12.8, 0],
   ] as [string, number, number, number, number][]) place(n, x, y, z, yaw);
-  blocks.push(new THREE.Box3(new THREE.Vector3(5.8, 0, 12), new THREE.Vector3(7.0, 1, 13.2)));
+  blocks.push(new THREE.Box3(new THREE.Vector3(5.85, 0, 12.05), new THREE.Vector3(6.95, 1, 13.15))); // (round_wooden_table_01: a 0.7 m top over its legs; you stand at its edge)
   // fruit stalls in the middle stretch, under striped canopies
   const canopyM = new THREE.MeshStandardMaterial({ map: stripeSet.t, side: THREE.DoubleSide });
   for (const [x, z] of [[-6.4, 18], [6.4, 26], [-6.4, -20], [6.4, -26]] as [number, number][]) {
@@ -1062,11 +1298,14 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
   ] as [string, number, number, number, number][]) place(n, x, y, z, yaw);
 
   // cars parked along the kerbs (drawn with the traffic below: the same saloon, cars.ts)
-  const parkedAt: [number, number, number][] = rich ? [[-3.2, 52, 0xf4f4f6], [3.2, 38, 0xffb347], [-3.2, 22, 0x2c3e94], [3.2, -22, 0xe8e2d4], [-3.2, -7, 0xc0392b], [3.2, 58, 0x16a085]] : [[-3.2, 52, 0xf4f4f6], [3.2, -22, 0xffb347]];
+  // No cars parked in the bazaar's road any more: with two lanes, the sky-rail's pylons on the middle line and the stalls'
+  // mats at the kerbs, an 8 m street has no room for them (at x 3.2 with the lanes at 1.7 every passing car drove 0.4 m
+  // through every parked one; the owner, 2026-11-29: cars through the fountain)
+  const parkedAt: [number, number, number][] = [];
   for (const [x, z] of parkedAt) blocks.push(new THREE.Box3(new THREE.Vector3(x - 0.95, 0, z - 2.4), new THREE.Vector3(x + 0.95, 1.5, z + 2.4)));
   // stalls spilling onto the road: mats of goods at the kerb
   const kerbMatM = over(new THREE.MeshStandardMaterial({ map: stripeSet.t, roughness: 1 }), 3);
-  for (const [x, z] of (rich ? [[3.3, 30], [-3.3, 10], [3.3, -32], [-3.3, -16], [3.3, 48]] : [[3.3, 30], [-3.3, -16]]) as [number, number][]) {
+  for (const [x, z] of (rich ? [[3.3, 30], [-3.3, 10], [3.3, -32], [-3.3, -1], [3.3, 48]] : [[3.3, 30], [-3.3, -1]]) as [number, number][]) {
     const mat = add(new THREE.Mesh(stripeSet.tile(new THREE.PlaneGeometry(1.3, 2.4), Math.abs(Math.round(z)) % awnings.length, true), kerbMatM)); mat.rotation.x = -Math.PI / 2; mat.position.set(x, 0, z); mat.userData.ground = false;
     for (const [n, dx, dz] of [['wicker_basket_01', 0, -0.6], ['plastic_crate_01', 0, 0.5], ['food_apple_01', 0.1, -0.6]] as [string, number, number][]) place(n, x + dx, n.startsWith('food') ? 0.3 : 0, z + dz, rnd() * 6);
     place('plastic_monobloc_chair_01', x + Math.sign(x) * 0.2, 0, z + 1.6, Math.sign(x) > 0 ? -Math.PI / 2 : Math.PI / 2);
@@ -1074,7 +1313,7 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
   }
   // hanging signs at every height, sticking out over the pavement
   {
-    const names = ['Sharma Nano-Tailors', 'Noor Holo-Opticals', 'Nebula Bytes', 'Lunar Lassi', 'Qmail Repairs', 'Gupta Hover Parts', 'Meera Laser Mehndi', 'Haji Orbital Dry Fruits', 'Zaika Zero-G Rolls', 'Raju Neural SIMs', 'Pyaar Holo-Photos', 'Saturn Sweets'];
+    const names = ['Sharma Nano-Tailors', 'Noor Holo-Opticals', 'Nebula Bytes', 'Lunar Lassi', 'Qmail Repairs', 'Gupta Hover Parts', 'Meera Laser Mehndi', 'Kaju Orbital Dry Fruits', 'Zaika Zero-G Rolls', 'Raju Neural SIMs', 'Pyaar Holo-Photos', 'Saturn Sweets'];
     const cols = ['#ffd36e', '#7fd8ff', '#ff6ec7', '#b6ff6e', '#ffffff', '#ff9f6e'];
     // one material for all of them: their canvases are stacked once the loop has drawn them
     // two faces back to back, each read from its own side (a two-sided material showed the name mirrored from behind)
@@ -1115,14 +1354,19 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
 
   // ---- traffic: taxis and cars down both lanes of the bazaar; they wait for you if you are in the way. Three
   // instanced draws (bodies, glass, lamps) for all of them and the parked ones ----
-  const traffic: { x: number; z: number; v: number; speed: number; col: THREE.Color }[] = [];
+  // The cars drive a loop: down the west lane, round a turning circle at the top of the square, up the east lane and
+  // round again in front of the flat. The square south of it is for people (2026-11-29, the owner: "the fountain is in
+  // the middle of the road lol, cars are passing through it"): the cars ran the street's whole length and wrapped, through
+  // the fountain, the tram at its stop and the ring-light job, and through the parked cars beside their lanes.
+  const LOOP = carLoop();
+  const traffic: { x: number; z: number; v: number; yaw: number; s: number; speed: number; col: THREE.Color }[] = [];
   const NCAR = rich ? 10 : 5, CK = carKit();
   const carMeshes = [new THREE.InstancedMesh(CK.bodyG, CK.carBodyM, NCAR + parkedAt.length), new THREE.InstancedMesh(CK.glassG, CK.carGlassM, NCAR + parkedAt.length), new THREE.InstancedMesh(CK.lightG, CK.carLightM, NCAR + parkedAt.length)];
   const cars = carMeshes[0];
   const carCols = [0xf4f4f6, 0xffb347, 0x2c3e94, 0xc0392b, 0x16a085, 0x1b1b1f, 0xf2d64b];
   for (let i = 0; i < NCAR; i++) {
-    const dir = i % 2 ? 1 : -1;
-    traffic.push({ x: dir * 1.7, z: S + 6 + rnd() * (N - S - 12), v: dir, speed: 6 + rnd() * 4, col: new THREE.Color(carCols[i % carCols.length]) });
+    const c = { x: 0, z: 0, v: 1, yaw: 0, s: (i + rnd() * 0.5) * LOOP.length / NCAR, speed: 6 + rnd() * 4, col: new THREE.Color(carCols[i % carCols.length]) };
+    LOOP.at(c.s, c); traffic.push(c);
     cars.setColorAt(i, traffic[i].col);
   }
   for (const m of carMeshes) { m.castShadow = tier > 0 && m !== carMeshes[2]; m.frustumCulled = false; m.matrixAutoUpdate = false; add(m); }
@@ -1133,21 +1377,23 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
   const CM = new THREE.Matrix4(), CQ = new THREE.Quaternion(), CP = new THREE.Vector3(), C1 = new THREE.Vector3(1, 1, 1), YAX = new THREE.Vector3(0, 1, 0);
   const drive = (dt: number, _time: number) => {
     traffic.forEach((c, i) => {
-      // slow for you, or for the car ahead in the lane
+      // slow for you, or for the car ahead on the loop
       let gap = 99;
       // (only someone past its front bumper, 2.4 m from its middle and a body's width more: one beside the body is not in
       // its way. Counted from its middle, a car stopped for you with you at its front wheel and waited there for good while
       // its side kept you from crossing: the P9 take, stuck behind it at (-0.4, -49) for five minutes)
-      const FRONT = 2.7;
-      if (you && Math.abs(you.position.x - c.x) < 1.6) { const ahead = (you.position.z - c.z) * c.v; if (ahead > FRONT) gap = Math.min(gap, ahead - 4.0); }
-      for (const o of traffic) if (o !== c && o.v === c.v) { const ahead = (o.z - c.z) * c.v; if (ahead > 0) gap = Math.min(gap, ahead - 6.5); }
-      // and for anyone in its lane: a card of the crowd, a body walking one, a townsperson (cars never pass through people)
-      for (const q of dense.cards) if (Math.abs(q.x - c.x) < 1.5) { const ahead = (q.z - c.z) * c.v; if (ahead > FRONT && ahead < 16) gap = Math.min(gap, ahead - 4.2); }
-      for (const q of people) if (q.fig.root.visible && Math.abs(q.pos.x - c.x) < 1.5) { const ahead = (q.pos.z - c.z) * c.v; if (ahead > FRONT && ahead < 16) gap = Math.min(gap, ahead - 4.2); }
-      const want = gap < 1 ? 0 : Math.min(c.speed, gap * 0.9);
-      c.z += c.v * want * dt;
-      if (c.z > N - 2) c.z = S + 4; if (c.z < S + 4) c.z = N - 2;
-      CP.set(c.x, 0.02, c.z); CQ.setFromAxisAngle(YAX, c.v > 0 ? 0 : Math.PI); CM.compose(CP, CQ, C1);
+      const FRONT = 2.7, fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
+      const inWay = (x: number, z: number, side: number) => { const dx = x - c.x, dz = z - c.z, al = dx * fx + dz * fz; return Math.abs(dx * fz - dz * fx) < side ? al : -1; };
+      if (you) { const ahead = inWay(you.position.x, you.position.z, 1.6); if (ahead > FRONT) gap = Math.min(gap, ahead - 4.0); }
+      for (const o of traffic) if (o !== c) { const ahead = (o.s - c.s + LOOP.length) % LOOP.length; if (ahead > 0) gap = Math.min(gap, ahead - 6.5); }
+      // and for anyone in its way: a card of the crowd, a body walking one, a townsperson (cars never pass through people)
+      for (const q of dense.cards) { const ahead = inWay(q.x, q.z, 1.5); if (ahead > FRONT && ahead < 16) gap = Math.min(gap, ahead - 4.2); }
+      for (const q of people) if (q.fig.root.visible) { const ahead = inWay(q.pos.x, q.pos.z, 1.5); if (ahead > FRONT && ahead < 16) gap = Math.min(gap, ahead - 4.2); }
+      // round the turning circles at a walking pace
+      const want = gap < 1 ? 0 : Math.min(c.speed * LOOP.pace(c.s), gap * 0.9);
+      c.s = (c.s + want * dt) % LOOP.length;
+      LOOP.at(c.s, c);
+      CP.set(c.x, 0.02, c.z); CQ.setFromAxisAngle(YAX, c.yaw); CM.compose(CP, CQ, C1);
       for (const m of carMeshes) m.setMatrixAt(i, CM);
     });
     for (const m of carMeshes) m.instanceMatrix.needsUpdate = true;
@@ -1239,10 +1485,16 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
   }
 
   // ---- the square, the fountain, the gate and the liner ----
-  const fountain = add(new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.6, 0.7, 32), parapetM)); fountain.position.set(0, 0.35, -44); fountain.castShadow = fountain.receiveShadow = true; solid(fountain);
+  // in the square, where the street is for people now (the cars turn at the bollards); its collision round, not the
+  // 5.2 m square box it was (you stood half a metre off its rim on the diagonal)
+  const fountain = add(new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.45, 0.7, 40), parapetM)); fountain.position.set(0, 0.35, -44); fountain.castShadow = fountain.receiveShadow = true;
+  for (const [hx2, hz2] of [[1.73, 1.73], [2.4, 0.95], [0.95, 2.3]]) blocks.push(new THREE.Box3(new THREE.Vector3(-hx2, 0, -44 - hz2), new THREE.Vector3(hx2, 0.7, -44 + hz2)));
+  // the square dressed as a place to sit: benches facing the fountain either side, planters down the old road bed
+  for (const [bx, bz, by] of [[-3.3, -47.5, Math.PI / 2], [3.3, -47.5, -Math.PI / 2]] as number[][]) { place('painted_wooden_bench', bx, 0, bz, by); blocks.push(new THREE.Box3(new THREE.Vector3(bx - 0.45, 0, bz - 0.95), new THREE.Vector3(bx + 0.45, 0.9, bz + 0.95))); }
+  for (const [px, pz] of [[-3.2, -26], [3.2, -24.5], [3.2, -36], [-3.2, -54], [3.2, -54], [-3.2, -62], [3.2, -62]] as number[][]) { if (px < 0 && pz > -39 && pz < -25) continue; place('planter_box_01', px, 0, pz, 0); blocks.push(new THREE.Box3(new THREE.Vector3(px - 0.55, 0, pz - 0.55), new THREE.Vector3(px + 0.55, 0.8, pz + 0.55))); }
   const water = add(new THREE.Mesh(new THREE.CircleGeometry(2.25, 32), new THREE.MeshStandardMaterial({ color: 0x4a9fc4, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.85 })));
   water.rotation.x = -Math.PI / 2; water.position.set(0, 0.62, -44);
-  const ringLight = add(new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.03, 8, 24), new THREE.MeshBasicMaterial({ color: 0xffffff }))); ringLight.position.set(1.6, 0.66, -43.4); ringLight.rotation.x = -Math.PI / 2;
+  const ringLight = add(new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.03, 8, 24), new THREE.MeshBasicMaterial({ color: 0xffffff }))); ringLight.position.set(0.35, 0.715, -41.72); ringLight.rotation.x = -Math.PI / 2; ringLight.name = 'ringlight'; jobBits.ringLight = ringLight; // caught on the rim, half over the water
   // the boarding gateway: two pylons with light running up them, a floating ring of panels, the departures board
   const gateM = new THREE.MeshStandardMaterial({ color: 0xe8edf2, metalness: 0.4, roughness: 0.25 });
   const cyan = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x6ff7ff).multiplyScalar(2.4), toneMapped: false });
@@ -1894,10 +2146,87 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
     chats.push({ members, next: Math.random() * 3, who: 0 });
   });
 
-  // what a task uses up goes: the paratha is eaten, the jacket goes in the bag (both stayed where they were)
-  const gone: Record<string, string> = { paratha: 'paratha', pack: 'jacket' };
-  const tasks: AwayTask[] = TASKS.map((x) => ({ id: x.id, pos: new THREE.Vector3(x.x, hx(x.x), x.z), radius: x.r ?? 1.8, label: label(`city.task.${x.id}`), need: x.need,
-    run: gone[x.id] ? () => { const o = scene.getObjectByName(gone[x.id]); if (o) o.visible = false; } : undefined }));
+  // ---- the jobs: each done at its own thing, from the spot in front of it, the hands on it ----
+  // stand: where he stands (the task's place); face: what he faces; steps: one move of the hands after another (the wrist's
+  // goal set off the surface so the palm, not the wrist, is on it), what each takes or opens at its moment of contact;
+  // prop: the box of the thing (tools/city_layout.py: every job's touch points on its prop, its stand clear and reachable)
+  const tweens: ((dt: number) => boolean)[] = [];
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const boxOf = (o: THREE.Object3D, pad = 0) => { o.updateWorldMatrix(true, true); const b = new THREE.Box3().setFromObject(o); return b.expandByScalar(pad); };
+  /** The wrist's goal for a palm on a point: back towards him along the floor (`back` m) and up (`up` m). */
+  const wrist = (touch: THREE.Vector3, from: THREE.Vector3, back: number, up: number) => { const d = V(touch.x - from.x, 0, touch.z - from.z).normalize(); return touch.clone().addScaledVector(d, -back).add(V(0, up, 0)); };
+  const hide = (o: THREE.Object3D | undefined) => () => { if (o) o.visible = false; };
+  /** Into the right hand (the bone), as it is in the world now: a jacket picked up goes with the hand. */
+  const toHand = (o: THREE.Object3D | undefined, drop = 0) => (hand?: THREE.Object3D | null) => { if (!o || !hand) { if (o) o.visible = false; return; } hand.updateWorldMatrix(true, false); const at = hand.getWorldPosition(new THREE.Vector3()).add(V(0, -drop, 0)); hand.attach(o); o.position.copy(hand.worldToLocal(at)); };
+  const job: Record<string, Partial<AwayTask>> = {};
+  // (a job whose thing is not there is left without its steps, and said so: tools/city_layout.py fails on it; the city
+  // must never stop building for one: a missing locker wall stopped it, 2026-11-29)
+  const def = (id: string, fn: () => void) => { try { fn(); } catch (e) { delete job[id]; console.error(`city: the ${id} job has no thing to be done at`, e); } };
+  def('paratha', () => {
+    // eat Mum's paratha: off the plate on the counter, eaten, Mum on the tablet's call beside it
+    const st = V(10.78, FLOOR, 62.44), para = jobBits.paratha, tp = para.position.clone().add(V(0, 0.01, 0.04));
+    const scr = jobBits.mumScreen as THREE.Mesh, scrM = scr.material as THREE.MeshBasicMaterial;
+    job.paratha = { stand: st, face: V(10.95, KITCHEN_TOP, 61.6), prop: { name: 'kitchen counter (plate)', box: new THREE.Box3(V(10.4, FLOOR, 61.56), V(14.6, KITCHEN_TOP, KITCHEN_FRONT)) },
+      steps: [
+        { kind: 'use', at: wrist(tp, st, 0.06, 0.035), touch: tp, secs: 1.2, contactAt: 0.6, contact: hide(para), start: () => { scrM.color.setHex(0xffffff); } },
+        { kind: 'eat', secs: 2.8 },
+        { kind: 'eat', secs: 1.6, start: () => { tweens.push(((k) => (dt: number) => { k += dt; if (k > 2.5) { scrM.color.setHex(0x0c0c0c); return false; } return true; })(0)); } },
+      ] };
+  });
+  def('pack', () => {
+    // pack: the jacket off the counter, into the open bag beside it, the bag zipped
+    const st = V(12.66, FLOOR, 62.44), jk = jobBits.jacket, bag = jobBits.bag, tj = jk.position.clone().add(V(0, 0.03, 0.05)), tb = bag.position.clone().add(V(0.05, 0.18, 0.06)), tz = bag.position.clone().add(V(-0.18, 0.18, 0.1));
+    job.pack = { stand: st, face: V(12.65, KITCHEN_TOP, 61.6), prop: { name: 'kitchen counter (jacket and bag)', box: new THREE.Box3(V(10.4, FLOOR, 61.56), V(14.6, KITCHEN_TOP, KITCHEN_FRONT)) },
+      steps: [
+        { kind: 'use', at: wrist(tj, st, 0.06, 0.035), touch: tj, secs: 1.1, contactAt: 0.6, contact: toHand(jk, 0.04) },
+        { kind: 'use', at: wrist(tb, st, 0.06, 0.04), touch: tb, secs: 1.1, contactAt: 0.55, contact: hide(jk) },
+        { kind: 'use', at: wrist(tz, st, 0.06, 0.04), touch: tz, secs: 1.1 },
+      ] };
+  });
+  def('phone', () => {
+    // the phone: his mended phone on the counter's front edge, taken up, a look at the screen
+    const ph = jobBits.myphone, st = V(FRONT + SHOP_ROOM.counter + 0.1 - 0.36, FLOOR, 43.03), tp = ph.position.clone().add(V(0, 0.006, 0));
+    job.phone = { stand: st, face: V(FRONT + SHOP_ROOM.counter + 0.9, 1.4, 43.2), prop: { name: 'Capple counter', box: new THREE.Box3(V(FRONT + SHOP_ROOM.counter, FLOOR, 43.2 - 2.3), V(FRONT + SHOP_ROOM.counter + 0.66, FLOOR + COUNTER_H, 43.2 + 1.6)) },
+      steps: [
+        { kind: 'use', at: wrist(tp, st, 0.07, 0.035), touch: tp, secs: 1.3, contactAt: 0.62, contact: hide(ph) },
+        { kind: 'type', secs: 2.2, prop: 'phone' },
+      ] };
+  });
+  def('parcel', () => {
+    // the parcel: the code on the locker's screen, its door swings open, the parcel out, held in both hands
+    const scr = jobBits.lockerScreen, door = jobBits.lockerDoor, pc = jobBits.parcel, sd = -1;
+    const st = V(sd * (FRONT + SHOP_ROOM.depth - 0.45 - 0.52), FLOOR, 30.0), ts = scr.position.clone().add(V(-sd * 0.02, -0.1, 0.06)), tc = pc.position.clone().add(V(-sd * 0.15, 0.02, 0));
+    job.parcel = { stand: st, face: V(sd * (FRONT + SHOP_ROOM.depth), 1.2, 30.0), prop: { name: 'Lamazon lockers', box: new THREE.Box3(V(sd * (FRONT + SHOP_ROOM.depth), FLOOR, 30 - 2.42), V(sd * (FRONT + SHOP_ROOM.depth - 0.47), FLOOR + 2.3, 30 + 2.42)) },
+      steps: [
+        { kind: 'use', at: wrist(ts, st, 0.12, 0.0), touch: ts, secs: 1.5 },
+        { kind: 'use', at: wrist(tc, st, 0.1, 0.03), touch: tc, secs: 1.3, contactAt: 0.6, contact: hide(pc), start: () => { tweens.push(((k) => (dt: number) => { k = Math.min(1, k + dt / 0.45); door.rotation.y = sd * 1.7 * k * k * (3 - 2 * k); return k < 1; })(0)); } },
+        { kind: 'carry', secs: 1.3, prop: 'box' },
+      ] };
+  });
+  def('chai', () => {
+    // the chai: a glass off the stall's table, drunk, Skyvra across it with her ledger
+    const st = V(7.32, FLOOR, 12.56), glass = add(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.026, 0.085, 12), new THREE.MeshStandardMaterial({ color: 0xd88a3a, roughness: 0.15, transparent: true, opacity: 0.85 })));
+    glass.position.set(7.02, CHAI_TOP + 0.043, 12.66); glass.name = 'chaiGlass'; glass.userData.keep = true;
+    const tg = glass.position.clone().add(V(0, 0.02, 0));
+    job.chai = { stand: st, face: V(6.4, 1.2, 13.2), prop: { name: 'chai stall table (glass)', box: new THREE.Box3(V(5.72, FLOOR, 11.92), V(7.08, CHAI_TOP, 13.28)).union(boxOf(glass)) },
+      steps: [
+        { kind: 'use', at: wrist(tg, st, 0.06, 0.03), touch: tg, secs: 1.2, contactAt: 0.6, contact: hide(glass) },
+        { kind: 'drink', secs: 2.4 },
+      ] };
+  });
+  def('tram', () => {
+    // the tram door: a hand flat on its leaf, holding it while Bolzar fixes the latch
+    const st = V(-3.86, hx(-3.86), -28.9), tl = V(-2.2 - 1.255 - 0.015, 1.22, -28.72);
+    job.tram = { stand: st, face: V(-3.4, 1.2, -28.85), prop: { name: 'tram door', box: new THREE.Box3(V(-2.2 - 1.27, 0.55, TRAM_Z + 2.91 - 0.64), V(-2.2 - 1.24, 2.6, TRAM_Z + 2.91 + 0.64)) },
+      steps: [{ kind: 'use', at: wrist(tl, st, 0.11, 0.0), touch: tl, secs: 2.6 }] };
+  });
+  def('ring', () => {
+    // the ring light: caught on the fountain's rim, picked off it
+    const st = V(0.2, FLOOR, -41.33), rl = jobBits.ringLight, tr = rl.position.clone().add(V(0, 0.02, 0.05));
+    job.ring = { stand: st, face: rl.position, prop: { name: 'fountain rim', box: new THREE.Box3(V(-0.6, 0, -41.8), V(1.3, 0.7, -41.55)) }, // (the rim's near side: the basin's water is not solid)
+      steps: [{ kind: 'pickup', at: wrist(tr, st, 0.04, 0.02), touch: tr, prop: null, contactAt: 0.42, contact: toHand(rl, 0.03) }] };
+  });
+  const tasks: AwayTask[] = TASKS.map((x) => ({ id: x.id, pos: new THREE.Vector3(x.x, hx(x.x), x.z), radius: x.r ?? 1.8, label: label(`city.task.${x.id}`), need: x.need, ...job[x.id] }));
   // townsfolk and friends answer whenever you like; they never count towards leaving
   for (const p of people) if (!p.walk && !p.id.startsWith('group')) tasks.push({ id: `talk.${p.id}`, pos: p.pos, radius: 1.6, label: label('city.talk'), optional: true, repeat: true });
 
@@ -1947,20 +2276,38 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
   const clearance = (fx: number, fz: number, cx: number, cz: number) => {
     let best = 1;
     const dx = cx - fx, dz = cz - fz;
-    for (const k of wallsNear(Math.min(fx, cx) - 0.3, Math.min(fz, cz) - 0.3, Math.max(fx, cx) + 0.3, Math.max(fz, cz) + 0.3)) {
+    for (const k of wallsNear(Math.min(fx, cx) - WALL_M, Math.min(fz, cz) - WALL_M, Math.max(fx, cx) + WALL_M, Math.max(fz, cz) + WALL_M)) {
       const b = blocks[k];
       if (b.max.y < 1.5) continue;
+      // the margin is WALL_M, or less when you stand nearer the wall than that: the line then starts outside the grown
+      // box and the wall still counts. It was skipped (its entry was behind you), so with your back to a wall the camera
+      // swung straight through it and showed the street through the building (the owner, 2026-11-29)
+      const ex = Math.max(b.min.x - fx, 0, fx - b.max.x), ez = Math.max(b.min.z - fz, 0, fz - b.max.z), m = Math.min(WALL_M, Math.max(0.04, Math.hypot(ex, ez) - 0.1));
       let t0 = 0, t1 = 1;
-      for (const [o, d, lo, hi] of [[fx, dx, b.min.x - WALL_M, b.max.x + WALL_M], [fz, dz, b.min.z - WALL_M, b.max.z + WALL_M]] as [number, number, number, number][]) {
+      for (const [o, d, lo, hi] of [[fx, dx, b.min.x - m, b.max.x + m], [fz, dz, b.min.z - m, b.max.z + m]] as [number, number, number, number][]) {
         if (Math.abs(d) < 1e-9) { if (o < lo || o > hi) { t0 = 2; break; } continue; }
         let a = (lo - o) / d, c = (hi - o) / d; if (a > c) [a, c] = [c, a];
         t0 = Math.max(t0, a); t1 = Math.min(t1, c);
       }
-      if (t0 <= t1 && t0 > 0.02 && t0 < best) best = t0;
+      if (t0 <= t1 && t0 < best) best = t0;
     }
     return best;
   };
 
+  /** The lens keeps 1.5 m off the tram's body (x -3.5..-0.9 at its widest, rounded ends). */
+  const tramOff = (p: THREE.Vector3) => {
+      const x0 = -3.45, x1 = -0.95, z0 = TRAM_Z - 6.4, z1 = TRAM_Z + 6.4, M = 1.5;
+      const nx = Math.max(x0, Math.min(p.x, x1)), nz = Math.max(z0, Math.min(p.z, z1)), dx = p.x - nx, dz = p.z - nz, d = Math.hypot(dx, dz);
+      if (d >= M) return;
+      if (d > 1e-4) { p.x = nx + (dx / d) * M; p.z = nz + (dz / d) * M; return; }
+      const o = [[p.x - x0, -1, 0], [x1 - p.x, 1, 0], [p.z - z0, 0, -1], [z1 - p.z, 0, 1]].sort((a, b) => a[0] - b[0])[0];
+      p.x += o[1] * (o[0] + M); p.z += o[2] * (o[0] + M);
+  };
+  /** Inside a wall (a collision box at least 1.5 m tall, grown by m)? */
+  const inWallAt = (x: number, y: number, z: number, m: number) => {
+    for (const k of wallsNear(x - m, z - m, x + m, z + m)) { const b = blocks[k]; if (b.max.y >= 1.5 && y > b.min.y - m && y < b.max.y + m && x > b.min.x - m && x < b.max.x + m && z > b.min.z - m && z < b.max.z + m) return b; }
+    return null;
+  };
   // ---- the boarding and the take-off (boarding.ts): the six walk up the gantry into the liner one after another, its
   // hatch shuts and it lifts off over the city. The camera is the game's own ----
   /** board in this order; he (the player) goes last and looks back */
@@ -2022,7 +2369,8 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
           g.fillStyle = '#f2ebdd'; g.fillText(label(st.side > 0 ? 'city.map.fountain' : 'city.map.statue'), X(X2(FRONT + SIDE_L + 8)), Y(zc) + 22);
         }
         W(FRONT, FRONT + FLAT_D, FLAT_Z0, FLAT_Z1, '#b39a6e'); // the flat
-        { const r = SHOPS.find((x) => x.id === SHOP_ROOM.id)!; W(r.side * FRONT, r.side * (FRONT + SHOP_ROOM.depth), r.z - SHOP_ROOM.half, r.z + SHOP_ROOM.half, '#b39a6e'); } // the phone shop's room
+        for (const r of SHOPS) if (ROOMS.has(r.id)) W(r.side * FRONT, r.side * (FRONT + SHOP_ROOM.depth), r.z - SHOP_ROOM.half, r.z + SHOP_ROOM.half, '#b39a6e'); // the shops you can walk into
+        W(-4, 4, S - 30, SQUARE_Z, '#8b8378'); // the square: no road
         W(-12, 12, S - 30, S - 1.5, '#6f6a62'); // the gate plaza
         W(-3, 3, S - 2.5, S - 0.5, '#e8a33d');
         g.font = '600 13px Barlow, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -2037,12 +2385,14 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
         if (!street(ax, az) || !street(bx, bz)) return nav.route(ax, az, bx, bz);
         const inFlat = (x: number, z: number) => x > FRONT && x < FRONT + FLAT_D && z > FLAT_Z0 && z < FLAT_Z1;
         const pts: [number, number][] = [[ax, az]];
+        // within the flat, or within one shop: straight there (sent along the pavement's lane, the walk from the bedroom to
+        // the kitchen went out at the street wall and stayed against it)
+        if ((inFlat(ax, az) && inFlat(bx, bz)) || (roomOf(ax, az) && roomOf(ax, az) === roomOf(bx, bz))) return [[ax, az], [bx, bz]];
         if (inFlat(ax, az) && !inFlat(bx, bz)) pts.push([FRONT + 0.8, 65.4], [FRONT - 1.2, 65.4]);
-        // the phone shop: in and out by its doorway
-        const shopR = SHOPS.find((x) => x.id === SHOP_ROOM.id)!, inShop = (x: number, z: number) => x * shopR.side > FRONT && x * shopR.side < FRONT + SHOP_ROOM.depth && Math.abs(z - shopR.z) < SHOP_ROOM.half;
-        const dz = shopR.z + (SHOP_ROOM.door[0] + SHOP_ROOM.door[1]) / 2, sd = shopR.side;
-        if (inShop(ax, az) && !inShop(bx, bz)) pts.push([sd * (FRONT + 1.2), dz], [sd * (FRONT - 1.2), dz]);
-        const tail: [number, number][] = inFlat(bx, bz) && !inFlat(ax, az) ? [[FRONT - 1.2, 65.4], [FRONT + 0.8, 65.4]] : inShop(bx, bz) && !inShop(ax, az) ? [[sd * (FRONT - 1.2), dz], [sd * (FRONT + 1.2), dz]] : [];
+        // a shop room: in and out by its doorway
+        const rA = roomOf(ax, az), rB = roomOf(bx, bz), doorZ = (r: typeof rA) => r!.z + (SHOP_ROOM.door[0] + SHOP_ROOM.door[1]) / 2;
+        if (rA && rA !== rB) pts.push([rA.side * (FRONT + 1.2), doorZ(rA)], [rA.side * (FRONT - 1.2), doorZ(rA)]);
+        const tail: [number, number][] = inFlat(bx, bz) && !inFlat(ax, az) ? [[FRONT - 1.2, 65.4], [FRONT + 0.8, 65.4]] : rB && rB !== rA ? [[rB.side * (FRONT - 1.2), doorZ(rB)], [rB.side * (FRONT + 1.2), doorZ(rB)]] : [];
         const [cx, cz] = pts[pts.length - 1], [ex, ez] = tail[0] ?? [bx, bz];
         const laneOf = (x: number) => (x < 0 ? -1 : 1) * Math.max(5.4, Math.min(6.8, Math.abs(x))); // the middle of the pavement, clear of the awnings and the stalls
         // across the road: where nothing stands in the way from pavement to pavement (a straight line at the goal's z ran
@@ -2091,6 +2441,40 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
       },
     },
     /** Test hook: the walls (collision boxes) within r of a point, [x0, z0, x1, z1, y1] each, and how many come from where. */
+    /** Test hook (tools/city_layout.py): the jobs (where you stand, what you face, the prop's box, each step's touch point
+     *  and whether a surface is there: a ray down onto it, or across onto its face, must meet something within a few cm of
+     *  it), the walls, the cars' loop and the districts' roads, the props as placed, the people standing, and the shop
+     *  fronts' glass seen from inside each room (a ray from the room out through the front must meet the glass). */
+    layout() {
+      const R = new THREE.Raycaster(); R.camera = new THREE.PerspectiveCamera(); // (sprites need a camera to be hit; they are left out anyway)
+      const hits = (o: THREE.Vector3, d: THREE.Vector3, far: number) => { R.set(o, d); R.far = far; return R.intersectObjects([oldTown], true).filter((h) => !inBody(h.object) && !(h.object as THREE.Sprite).isSprite && (h.object.visible || !h.object.name)); }; // (a stretch of street far from the camera is hidden, not gone: its merged meshes still count; a named thing hidden is taken)
+      const surface = (q: THREE.Vector3, from: THREE.Vector3) => {
+        const down = hits(q.clone().add(new THREE.Vector3(0, 0.25, 0)), new THREE.Vector3(0, -1, 0), 0.4)[0];
+        const dir = new THREE.Vector3(q.x - from.x, 0, q.z - from.z).normalize(), across = hits(q.clone().addScaledVector(dir, -0.35), dir, 0.6)[0];
+        return { down: down ? +(0.25 - down.distance).toFixed(3) : null, across: across ? +(across.distance - 0.35).toFixed(3) : null, what: (down ?? across)?.object.name || (down ?? across)?.object.type || null };
+      };
+      const v = (q: THREE.Vector3) => [+q.x.toFixed(3), +q.y.toFixed(3), +q.z.toFixed(3)];
+      const jobs = tasks.filter((k) => k.steps).map((k) => ({ id: k.id, stand: v(k.stand!), face: v(k.face!), prop: k.prop ? { name: k.prop.name, min: v(k.prop.box.min), max: v(k.prop.box.max) } : null,
+        steps: k.steps!.map((s) => ({ kind: s.kind, at: s.at ? v(s.at) : null, touch: s.touch ? v(s.touch) : null, surface: s.touch ? surface(s.touch, k.stand!) : null })) }));
+      const glass = roomAt.map((r) => {
+        const out = -r.side, o = new THREE.Vector3(r.side * (FRONT + 2.5), 1.5, r.z - 1.3), d = new THREE.Vector3(out, 0, 0);
+        const mat = (x: THREE.Intersection) => { const m = (x.object as THREE.Mesh).material; return (Array.isArray(m) ? m[x.face?.materialIndex ?? 0] : m) as THREE.Material | undefined; };
+        const all = hits(o, d, 3.5), h = all.find((x) => mat(x)?.transparent);
+        return { id: r.id, fromInside: h ? +h.distance.toFixed(2) : null, first: all.slice(0, 3).map((x) => [+x.distance.toFixed(2), x.object.name || x.object.type, mat(x)?.type ?? '', !!mat(x)?.transparent]) };
+      });
+      const props: [string, number, number, number][] = [];
+      for (const e of placed.values()) for (const m of e.at) { TMP_V.setFromMatrixPosition(m); props.push([e.name, +TMP_V.x.toFixed(2), +TMP_V.y.toFixed(2), +TMP_V.z.toFixed(2)]); }
+      return {
+        jobs, glass, props, spawn: [12.4, 68.4], rooms: roomAt.map((r) => r.id),
+        blocks: blocks.map((b) => [+b.min.x.toFixed(3), +b.min.z.toFixed(3), +b.max.x.toFixed(3), +b.max.z.toFixed(3), +b.min.y.toFixed(2), +b.max.y.toFixed(2)]),
+        loop: LOOP.pts.filter((_q, i) => i % 2 === 0).map(([x, z], i, a) => { const [nx, nz] = a[(i + 1) % a.length], [px, pz] = a[(i - 1 + a.length) % a.length]; return [+x.toFixed(3), +z.toFixed(3), +Math.atan2(nx - px, nz - pz).toFixed(4)]; }),
+        car: { halfLength: 2.35, halfWidth: 1.0 }, square: SQUARE_Z,
+        roads: dist.driven(),
+        people: people.filter((q) => !q.walk).map((q) => [q.id, +q.pos.x.toFixed(2), +q.pos.z.toFixed(2)]),
+      };
+    },
+    /** Test hook: is the point inside a wall (a collision box at least 1.5 m tall, grown by `m`)? Its box if so. */
+    inWall(x: number, y: number, z: number, m = 0.1) { const b = inWallAt(x, y, z, m); return b ? [+b.min.x.toFixed(2), +b.min.z.toFixed(2), +b.max.x.toFixed(2), +b.max.z.toFixed(2), +b.max.y.toFixed(2)] : null; },
     blocksAt(x: number, z: number, r = 0.4) { return wallsNear(x - r, z - r, x + r, z + r).map((k) => { const b = blocks[k]; return [k, +b.min.x.toFixed(2), +b.min.z.toFixed(2), +b.max.x.toFixed(2), +b.max.z.toFixed(2), +b.max.y.toFixed(2)]; }).filter((b) => x > (b[1] as number) - r && x < (b[3] as number) + r && z > (b[2] as number) - r && z < (b[4] as number) + r); },
     /** Test hook: how a person is drawn now: a body, a card standing in for one, or (never, within sight) nothing. */
     crowdNear() { return crowdK; },
@@ -2122,12 +2506,12 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
       // why someone near is a card (tools/pedglitch.js logs it with each cardClose): the townsfolk's bodies used and the
       // cap left, the painted crowd's bodies wanted, and the looks of the pool's free bodies
       const diag = { used: usedLog, left: bodiesLeft, cardsNear, pinned: crowdPinned + pedPinned, want: wantLog.length, held: byCard.size, free: crowdPool.filter((b) => b.card < 0).map((b) => b.look), cut, view: [+VIEW_C.x.toFixed(2), +VIEW_C.y.toFixed(2), +VIEW_C.z.toFixed(2), +CAM_F0.x.toFixed(3), +CAM_F0.z.toFixed(3)], folk: people.filter((q) => q.fig.root.visible && Math.hypot(q.pos.x - VIEW_C.x, q.pos.z - VIEW_C.z) < CROWD_FAR && inView(q.pos.x, q.pos.y, q.pos.z)).map((q) => q.id) };
-      return { diag, peds: out, cars: [...d.cars, ...(oldTown.visible ? traffic.map((c) => [c.x, c.z, c.v > 0 ? 0 : Math.PI]) : [])], far: dense.far, old: oldTown.visible, crossing: dist.peds.flatMap((q, i) => (q.mode === 'cross' ? ['d:' + i] : [])) };
+      return { diag, peds: out, cars: [...d.cars, ...(oldTown.visible ? traffic.map((c) => [c.x, c.z, c.yaw]) : [])], far: dense.far, old: oldTown.visible, crossing: dist.peds.flatMap((q, i) => (q.mode === 'cross' ? ['d:' + i] : [])) };
     },
     /** Test hook (tools/traffic_smoke.py): the cars and the people, old town and districts, this frame. */
     trafficState() {
       const d = dist.traffic();
-      const cars = [...d.cars, ...traffic.map((c) => [c.x, c.z, c.v > 0 ? 0 : Math.PI])];
+      const cars = [...d.cars, ...traffic.map((c) => [c.x, c.z, c.yaw])];
       const peds = [...d.peds, ...dense.cards.map((q) => [q.x, q.z, 0]), ...people.filter((q) => q.fig.root.visible).map((q) => [q.pos.x, q.pos.z, 0])];
       return { cars, peds, old: oldTown.visible };
     },
@@ -2164,8 +2548,11 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
       for (const k of wallsNear(p.x - WALL_M, p.z - WALL_M, p.x + WALL_M, p.z + WALL_M)) {
         const b = blocks[k]; if (b.max.y < 1.5 || p.y > b.max.y + 0.3) continue;
         const cx = Math.max(b.min.x, Math.min(p.x, b.max.x)), cz = Math.max(b.min.z, Math.min(p.z, b.max.z)), dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz);
-        if (d >= WALL_M || d < 1e-4) continue; // (inside one: the clearance pull deals with that)
-        p.x = cx + (dx / d) * WALL_M; p.z = cz + (dz / d) * WALL_M;
+        // no further off than you are yourself (the clearance's own margin): pushed out to 0.7 m from a wall you stood
+        // with your back to, the lens went past your head and looked back at your face
+        const fm = you ? Math.min(WALL_M, Math.max(0.04, Math.hypot(Math.max(b.min.x - you.position.x, 0, you.position.x - b.max.x), Math.max(b.min.z - you.position.z, 0, you.position.z - b.max.z)) - 0.1)) : WALL_M;
+        if (d >= fm || d < 1e-4) continue; // (inside one: the clearance pull deals with that)
+        p.x = cx + (dx / d) * fm; p.z = cz + (dz / d) * fm;
       }
       // and off cars (a box 2.3 m by 1 m either way of its middle, in its own heading): walking in the road the lens sat
       // against a car's grille (the 1.2.0 store take t03)
@@ -2179,16 +2566,17 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
           p.x = x + nal * fx + nac * fz; p.z = z + nal * fz - nac * fx;
         };
         dist.eachCar(car);
-        if (oldTown.visible) for (const c of traffic) car(c.x, c.z, c.v > 0 ? 0 : Math.PI);
+        if (oldTown.visible) for (const c of traffic) car(c.x, c.z, c.yaw);
       }
       // the tram's body (x -3.5..-0.9 at its widest, rounded ends): the lens keeps 1.5 m off it
-      if (p.y > 4.6) return;
-      const x0 = -3.45, x1 = -0.95, z0 = TRAM_Z - 6.4, z1 = TRAM_Z + 6.4, M = 1.5;
-      const nx = Math.max(x0, Math.min(p.x, x1)), nz = Math.max(z0, Math.min(p.z, z1)), dx = p.x - nx, dz = p.z - nz, d = Math.hypot(dx, dz);
-      if (d >= M) return;
-      if (d > 1e-4) { p.x = nx + (dx / d) * M; p.z = nz + (dz / d) * M; return; }
-      const o = [[p.x - x0, -1, 0], [x1 - p.x, 1, 0], [p.z - z0, 0, -1], [z1 - p.z, 0, 1]].sort((a, b) => a[0] - b[0])[0];
-      p.x += o[1] * (o[0] + M); p.z += o[2] * (o[0] + M);
+      if (p.y <= 4.6) tramOff(p);
+      // whatever the pushes did, the lens never ends inside a wall: back towards you until it is out (the tram's push
+      // put it inside the lamp post beside its door, city_layout's camera probe)
+      if (you && inWallAt(p.x, p.y, p.z, 0.12)) {
+        const fx = you.position.x, fz = you.position.z, x0 = p.x, z0 = p.z; let lo = 0, hi = 1;
+        for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (inWallAt(fx + (x0 - fx) * m, p.y, fz + (z0 - fz) * m, 0.12)) hi = m; else lo = m; }
+        p.x = fx + (x0 - fx) * lo; p.z = fz + (z0 - fz) * lo;
+      }
     },
     // the hero views: stepping out of the flat, the square (only once you have held the tram's door, and past the tram's
     // south end at z -38.5: at z -40..-30 it took the camera on any walk beside the tram), and the run to the gate (after the ring)
@@ -2210,7 +2598,13 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
         }
       }
       dist.carCollide(p, r);
-      for (const c of traffic) { const dx = p.x - c.x; if (Math.abs(dx) < 0.95 + r && Math.abs(p.z - c.z) < 2.4 + r && p.y < 1.4) p.x = c.x + Math.sign(dx || 1) * (0.95 + r); }
+      // the cars, in their own heading (round the turning circles they are not along the street): out through the nearer side
+      for (const c of traffic) {
+        if (p.y >= 1.4) break;
+        const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), dx = p.x - c.x, dz = p.z - c.z, al = dx * fx + dz * fz, ac = dx * fz - dz * fx;
+        if (Math.abs(al) >= 2.4 + r || Math.abs(ac) >= 0.95 + r) continue;
+        const sa = Math.sign(ac || 1) * (0.95 + r); p.x = c.x + al * fx + sa * fz; p.z = c.z + al * fz - sa * fx;
+      }
       for (const q of people) { const dx = p.x - q.pos.x, dz = p.z - q.pos.z, dd = Math.hypot(dx, dz); if (dd < r + 0.3 && dd > 1e-6) { p.x = q.pos.x + dx / dd * (r + 0.3); p.z = q.pos.z + dz / dd * (r + 0.3); } }
     },
     bind(b) { you = b.root; /* no lineage tricks on the last normal day: the city only wants to know where you are */ },
@@ -2223,6 +2617,7 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
     },
     update(dt, time, cam) {
       clock = time; tickCycles(time);
+      for (let i = tweens.length - 1; i >= 0; i--) if (!tweens[i](dt)) tweens.splice(i, 1); // a locker door opening, a screen going dark
       shadowFrame++;
       if (talking) {
         // the one you spoke to turns to you (a little first, the head and eyes do the rest) and looks you in the eye
