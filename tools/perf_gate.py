@@ -26,7 +26,10 @@ ap.add_argument('--settle', type=float, default=300, help='seconds of wall clock
 a = ap.parse_args()
 
 # x, z, yaw
-SPOTS = {'flat': (12.4, 68.4, 3.14), 'bazaar': (6.0, 46.0, 3.14), 'crowd': (-5.5, 0.0, 0.0), 'gate': (0.0, -60.0, 3.14),
+# the bazaar spot looks south down the street at its fixed people (the taxi driver on the kerb 4 m on, the chai stall's three
+# beyond): looking north from z 46 or 50 it saw only the two seeded walkers, wherever a change to the layout's random draws
+# put them (mobile: 1 body drawn, under BODY_FLOOR, cityfix4 CI)
+SPOTS = {'flat': (12.4, 68.4, 3.14), 'bazaar': (6.0, 26.0, 0.0), 'crowd': (-5.5, 0.0, 0.0), 'gate': (0.0, -60.0, 3.14),
          'square': (60.0, 30.0, -1.5708), 'downtown': (175.0, 70.0, -1.5708), 'market': (-96.0, 40.0, 3.14), 'waterfront': (-270.0, 60.0, 3.14), 'park': (10.0, 200.0, 3.14)}
 # draws, triangles, bodies (the player aside is included in bodies: cap + 1)
 # The budgets are set from this test's own counts under software GL (1.2: phones 44 to 94 draws and up to 0.58 M
