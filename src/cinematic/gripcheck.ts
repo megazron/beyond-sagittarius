@@ -21,6 +21,8 @@ export interface HandRow { gap: number; pen: number; penAt: string; off: number;
 export interface GripRow { t: number; shot: string; L: HandRow | null; R: HandRow | null }
 
 const V = () => new THREE.Vector3();
+/** From the palm's bone line to the skin of the palm (m): a palm on a grip has its bone line this far off the grip's surface. */
+const PALM_T = 0.02;
 function segDist(p: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3, out?: THREE.Vector3) {
   const ab = V().subVectors(b, a), t = THREE.MathUtils.clamp(V().subVectors(p, a).dot(ab) / Math.max(1e-12, ab.lengthSq()), 0, 1);
   const q = (out ?? V()).copy(a).addScaledVector(ab, t);
@@ -71,7 +73,7 @@ export class GripProbe {
       // the palm's grip point (just under the knuckles) against the socket, on the grip's axis at `along`
       const socket = q.a.clone().lerp(q.b, sock.along);
       const gp = loc(wrist.clone().lerp(kn, sock.palm));
-      off = Math.abs(segDist(gp, q.a, q.b) - q.r - 0.016) + Math.abs(V().subVectors(gp, socket).dot(V().subVectors(q.b, q.a).normalize()));
+      off = Math.abs(segDist(gp, q.a, q.b) - q.r - PALM_T) + Math.abs(V().subVectors(gp, socket).dot(V().subVectors(q.b, q.a).normalize()));
     }
     // jumps in the control's frame
     const key = `${(c as unknown as { id?: string }).id ?? ''}${sd}`, now = [shoulder, elbow, wrist, ...tips].map(loc), prev = this.last.get(key);
@@ -87,10 +89,11 @@ export class GripProbe {
       seatD = Math.max(seatD, cl.equals(p) ? Math.min(p.x - bx.min.x, bx.max.x - p.x, p.y - bx.min.y, bx.max.y - p.y, p.z - bx.min.z, bx.max.z - p.z) : -cl.distanceTo(p));
     }
     const lw = loc(wrist);
-    // the hand on the grip on its own side of the body: its shoulder and the grip on the same side of the control's
-    // middle (a left hand on the right horn crosses the arms in front of the chest)
-    const ls = loc(shoulder), gx = sock ? lc[sock.cap].a.x : 0;
-    const side = sock ? Math.abs(gx) < 1e-3 || Math.sign(ls.x) === Math.sign(gx) : true;
+    // the hand on its own side of the body: its wrist on its shoulder's side of the body's middle (a left hand on the
+    // right horn crosses the arms in front of the chest)
+    // (in the body's own frame: the control rolls, and in its frame a shoulder crossed its middle)
+    const bs = c.root.worldToLocal(shoulder.clone()), bw = c.root.worldToLocal(wrist.clone());
+    const side = sock ? Math.sign(bs.x) === Math.sign(bw.x) : true;
     const f4 = (v: number) => +v.toFixed(4);
     return { gap: f4(gap), pen: f4(pen), penAt, off: f4(off), jump: f4(jump), body: f4(body), seat: f4(seatD), side, wrist: lw.toArray().map(f4), tips: tips.map((p) => loc(p).toArray().map(f4)), roots: joints.filter((_, i) => i % 4 === 0).map((p) => loc(p).toArray().map(f4)), elbow: loc(elbow).toArray().map(f4) };
   }
