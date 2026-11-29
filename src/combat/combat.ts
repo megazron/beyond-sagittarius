@@ -657,7 +657,7 @@ export class Combat {
       const [what, arg] = id.split(':');
       if (what === 'summon') this.encounter?.summon(arg as SpeciesId, arg === 'skritch' ? 4 : arg === 'nibbet' ? 3 : 1);
       else if (what === 'trap') { this.setting = { kind: arg as TrapId, t: 0 }; this.d.player.act('fix', null, TRAPS[arg as TrapId].setTime); audio.sample('wood', 0.5, { delay: 0.3 }); }
-      else if (what === 'make') { if (sim.craft(arg as WeaponId)) { audio.sample('wood', 0.5); if (arg !== 'arrow' && arg !== 'dart') sim.equip(arg as WeaponId); this.d.player.act('fix', null, 1.2); } }
+      else if (what === 'make') { if (sim.craft(arg as WeaponId)) { audio.sample('wood', 0.5); if (arg !== 'arrow' && arg !== 'dart') sim.equip(arg as WeaponId); this.d.player.act('fix', null, 2.4); } }
       else if (what === 'pull') sim.pullRattle();
       else if (what === 'treat') {
         if (arg === 'sprain') { sim.inv.branch--; sim.inv.vine--; }

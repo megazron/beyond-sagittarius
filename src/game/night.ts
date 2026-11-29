@@ -1,3 +1,4 @@
+import { VINE, strokeAt, strokePlan, vinePull } from '../characters/work';
 import * as THREE from 'three';
 import { createHound } from '../world/predator';
 import { audio } from '../core/audio';
@@ -82,6 +83,20 @@ export class FirstNight {
     const butt = this.kneel.clone().addScaledVector(f, 0.32).addScaledVector(r, -0.9).add(new THREE.Vector3(0, 0.42, 0));
     return { butt, dir: r.clone().add(new THREE.Vector3(0, 0.12, 0)).addScaledVector(f, 0.15).normalize() };
   }
+  /** The shaft while he scrapes its point: its foot on the ground out past his knees, leant back up past his right
+   *  shoulder, the left hand holding it at his chest and the right working the point at his shoulder's height. (It lay
+   *  across his lap with the flake stroked along it in front of his hips at 1.6 Hz: owner, it read as something else
+   *  entirely.) */
+  private upright(camp: THREE.Vector3) {
+    const { f, r } = this.axes(camp);
+    const butt = this.kneel.clone().addScaledVector(f, 0.55).addScaledVector(r, 0.12); butt.y = this.world.terrain.height(butt.x, butt.z) + 0.01;
+    return { butt, dir: new THREE.Vector3(0, 0.95, 0).addScaledVector(f, -0.1).addScaledVector(r, 0.28).normalize() };
+  }
+  /** From in front of him and to his right, at his eyes' height: the point, both hands and his face over them. */
+  private pointShot(camp: THREE.Vector3) {
+    const { f, r } = this.axes(camp), U = this.upright(camp), mid = this.along(U.butt, U.dir, 1.1);
+    return { from: mid.clone().addScaledVector(f, -0.35).addScaledVector(r, 0.75).add(new THREE.Vector3(0, 0.12, 0)).addScaledVector(f, 0.9), to: mid.clone().add(new THREE.Vector3(0, -0.05, 0)), push: 0.02 };
+  }
   /** From the fire's side, low: his hands, the stick and his face bent over it. */
   private scrapeShot(camp: THREE.Vector3, dist = 1.15) {
     // in front of him and off to his left, away from the flames (from the fire's side the flames filled the lens)
@@ -98,26 +113,26 @@ export class FirstNight {
   spear(made: () => void) {
     const z = this.z;
     let camp = new THREE.Vector3();
-    const scrape = (sec: number) => {
-      const t0 = performance.now(), L = this.lap(camp), { f } = this.axes(camp);
+    // the right draws the flake up the point, comes back off the wood, a stroke at a time (uneven, a pause to look)
+    const plan = strokePlan(0.29, { t0: 0.3, push: [0.5, 0.7], back: [0.35, 0.45], gap: [0.1, 0.3] });
+    const scrape = (sec: number, from = 0) => {
+      const t0 = performance.now(), L = this.upright(camp), { f } = this.axes(camp);
       this.layStick(L.butt, L.dir);
       const step = () => {
         const k = (performance.now() - t0) / 1000; if (k > sec) return;
-        // the left hand holds the shaft, the right draws the flake along it towards the point, lifts, comes back
-        const stroke = (k * 1.6) % 1, at = 0.95 + Math.min(stroke, 0.75) / 0.75 * 0.4;
-        const lift = stroke > 0.75 ? 0.035 : 0;
+        const st = strokeAt(k + from, plan), at = 1.02 + 0.26 * st.out;
         z.setHold({
-          L: { at: this.along(L.butt, L.dir, 0.55), fingers: f.clone(), palm: L.dir.clone().negate(), radius: 0.018, grasp: true },
-          R: { at: this.along(L.butt, L.dir, at).add(new THREE.Vector3(0, 0.022 + lift, 0)), fingers: L.dir.clone(), palm: new THREE.Vector3(0, -1, 0), grasp: true },
+          L: { at: this.along(L.butt, L.dir, 0.82).addScaledVector(f, -0.02), fingers: this.axes(camp).r.clone(), palm: f.clone(), radius: 0.018, grasp: true },
+          R: { at: this.along(L.butt, L.dir, at).addScaledVector(f, -0.022 - 0.03 * st.lift), fingers: L.dir.clone(), palm: f.clone(), grasp: true },
         });
-        if (stroke < 0.75 && Math.random() < 0.12) audio.sample('wood', 0.15, { rate: 2.2 });
+        if (st.lift === 0 && st.out > 0.05 && st.out < 0.95 && Math.random() < 0.12) audio.sample('wood', 0.15, { rate: 2.2 });
         requestAnimationFrame(step);
       };
       requestAnimationFrame(step);
     };
     this.playScene([
-      { hold: 2.4, shot: () => cover.mid(z, 0.8, 2.3), run: () => { camp = this.sitAtFire(); z.setProp('flake'); z.setLimbs({ bend: 0.35 }); this.ui.memory('e1.sp.drax', 9); scrape(2.4); z.setLookTarget(this.along(this.lap(camp).butt, this.lap(camp).dir, 1.2)); } },
-      { hold: 2.4, shot: () => this.scrapeShot(camp), run: () => scrape(2.4) },
+      { hold: 2.4, shot: () => cover.mid(z, 0.8, 2.3), run: () => { camp = this.sitAtFire(); z.setProp('flake'); z.setLimbs({ bend: 0.35 }); this.ui.memory('e1.sp.drax', 9); scrape(2.4); z.setLookTarget(this.along(this.upright(camp).butt, this.upright(camp).dir, 1.15)); } },
+      { hold: 2.4, shot: () => this.pointShot(camp), run: () => scrape(2.4, 2.4) },
       { hold: 1.6, shot: () => this.cookShot(camp), run: () => { z.setProp(null); this.cook(camp, 1.6); z.setLookTarget(camp.clone().add(new THREE.Vector3(0, 0.2, 0))); audio.sample('amb_fire', 0.2); } },
     ], () => this.turn(made, camp));
   }
@@ -197,8 +212,9 @@ export class FirstNight {
   private vines(camp: THREE.Vector3) {
     const z = this.z, { f, r } = this.axes(camp);
     const spear = z.root.getObjectByName('heldSpear'), spearOn = !!spear?.visible;
-    // v4: in front of his lap where the spear lay (f -0.1 put his fists behind his back in e169v4)
-    const work = this.kneel.clone().addScaledVector(f, 0.3).add(new THREE.Vector3(0, 0.45, 0));
+    // held up in front of his chest, the elbows out (in front of his lap, as v4 had it, the fists coming together and
+    // apart over and over read as something else entirely: owner; f -0.1 put his fists behind his back in e169v4)
+    const work = this.kneel.clone().addScaledVector(f, VINE.out).add(new THREE.Vector3(0, VINE.y, 0));
     // the vine: a green line from fist to fist that sags as they come together and pulls straight as they spread, its
     // loose ends hanging out of each fist
     // v4: thicker and a lighter, living green with a little sheen (the 7 mm dark green line was lost at dusk at 540p)
@@ -211,8 +227,9 @@ export class FirstNight {
       const step = () => {
         const k = (performance.now() - t0) / 1000;
         if (k > sec) { for (const m of segs) m.removeFromParent(); return; }
-        // the vine between his fists, bent and pulled: the hands come together and spread again
-        const w = 0.16 + 0.1 * Math.sin(k * 3.2);
+        // the vine between his fists, tested: three hard pulls of their own lengths (the hands spread, the vine goes
+        // straight, held a beat, eased), the grip moved along it between them
+        const w = 0.14 + 0.13 * vinePull(k);
         const a = work.clone().addScaledVector(r, -w), b = work.clone().addScaledVector(r, w);
         const sag = a.clone().lerp(b, 0.5).add(new THREE.Vector3(0, -Math.max(0, 0.3 - w) * 0.9 - 0.01, 0));
         lay(segs[0], a, sag); lay(segs[1], sag, b);
@@ -227,7 +244,7 @@ export class FirstNight {
       // framed on the vine itself: from in front of him (the fire behind the lens, lighting him), low, his fists and face
       // the spear just made rides his right hand (story.ts): laid down while both fists work the vine, on the cut (it
       // went through the fist that held the vine: GPU take e169v6)
-      { key: 'e1.vn.1', who: 'scientist', shot: () => ({ from: work.clone().addScaledVector(f, 0.95).addScaledVector(r, -0.3).add(new THREE.Vector3(0, 0.12, 0)), to: work.clone().add(new THREE.Vector3(0, 0.1, 0)), push: 0.02 }), run: () => { if (spear) spear.visible = false; pull(5); z.setLookTarget(work); audio.sample('leather', 0.3, { rate: 0.6 }); } },
+      { key: 'e1.vn.1', who: 'scientist', shot: () => ({ from: work.clone().addScaledVector(f, 1.05).addScaledVector(r, -0.35).add(new THREE.Vector3(0, 0.22, 0)), to: work.clone().add(new THREE.Vector3(0, 0.08, 0)), push: 0.02 }), run: () => { if (spear) spear.visible = false; pull(5); z.setLookTarget(work); audio.sample('leather', 0.3, { rate: 0.6 }); } },
       { key: 'e1.vn.2', who: 'scientist', shot: () => cover.mid(z, -0.7, 2.2), run: () => { if (spear) spear.visible = spearOn; z.setHold(null); z.setLookTarget(this.kneel.clone().addScaledVector(f, -4).add(new THREE.Vector3(0, 0.3, 0))); this.after(0.8, () => audio.sample('cb_rattle', 0.3)); }, after: 0.4 },
       // (a decision, branch/moments.ts) where the stones go: far out on the path or close round the fire; the night remembers
       { choice: 'e1d.vines', shot: () => cover.mid(z, 0.6, 2.4) },
