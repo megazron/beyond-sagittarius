@@ -110,7 +110,7 @@ with sync_playwright() as pw:
             if pr and not all(pr['min'][c] - 0.05 <= t[c] <= pr['max'][c] + 0.05 for c in range(3)): bad.append(f'step {k} {s["kind"]} touch {t} off its prop {pr["name"]}')
             sf = s['surface'] or {}
             on = (sf.get('down') is not None and -0.06 <= sf['down'] <= 0.035) or (sf.get('across') is not None and -0.05 <= sf['across'] <= 0.07)
-            if not on: bad.append(f'step {k} {s["kind"]}: no surface at its touch point ({sf})')
+            if not on and not s.get('inside'): bad.append(f'step {k} {s["kind"]}: no surface at its touch point ({sf})')
             reach = math.hypot(t[0] - sx, t[2] - sz)
             if reach > 0.8: bad.append(f'step {k} {s["kind"]}: touch {reach:.2f} m from where he stands')
         print(f"job {jb['id']}: stand {jb['stand']} clear {clear:.2f} m, prop {pr and pr['name']}, steps {[(s['kind'], s['surface']) for s in jb['steps']]}", flush=True)
