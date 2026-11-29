@@ -154,6 +154,10 @@ def main():
                   + ''.join(f"\n     n/a {t['kind']}/{t['on']}: {t['why']}" for t in na)
                   + f"; clip probe {sum(1 for c in clip_tests if c.get('caught'))}/{sum(1 for c in clip_tests if c.get('ran'))}", flush=True)
             if tour: print('   tour: ' + ', '.join(q['what'] for q in tour), flush=True)
+            # where he stood while a point was passed over (the trace's rows for it: time, x, z): CI keeps no files
+            for k in (wp or {}).get('stuck', []):
+                rows = [r for r in trace if r[4] == k][-6:]
+                print(f"   stuck at {tour[k]['what']} ({tour[k]['x']:.2f}, {tour[k]['z']:.2f}): " + '; '.join(f"{r[0]} s ({r[1]}, {r[3]})" for r in rows), flush=True)
             for k, e in first.items():
                 print(f"   first {k}: {e['who']} at {e['t']} s, {e['detail']} at {e['at']}", flush=True)
             if bad > a.allow: fails.append(f'{name}: {bad} glitches')
