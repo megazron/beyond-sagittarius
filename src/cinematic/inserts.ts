@@ -78,6 +78,7 @@ export function createInserts(deck: THREE.Group) {
   // A small flight deck: the pilot's seat facing -z, a yoke out of the instrument panel, a glare shield over three
   // displays, side consoles with a throttle, the canopy frame open to space. Dark, matte surfaces so the only bright
   // things are the displays, the buttons and the black hole through the canopy.
+  const seatParts: THREE.Mesh[] = []; // the pilot's seat: the arms are kept out of it (gripcheck.ts)
   const cockpit = new THREE.Group(); cockpit.position.set(30, 0, 0); deck.parent ? deck.parent.add(cockpit) : deck.add(cockpit);
   const att = canvasScreen(0.42, 0.3, 512), mfdL = canvasScreen(0.34, 0.26, 512), mfdR = canvasScreen(0.34, 0.26, 512);
   const hull = new THREE.MeshStandardMaterial({ color: 0x2b3038, metalness: 0.35, roughness: 0.62 });
@@ -123,9 +124,9 @@ export function createInserts(deck: THREE.Group) {
     caps.forEach(([x, y, z, rx, c]) => { const m = new THREE.Mesh(capG, new THREE.MeshBasicMaterial({ color: new THREE.Color(cols[c % cols.length]).multiplyScalar(c % 4 === 0 ? 1.4 : 0.55) })); m.position.set(x, y, z); m.rotation.x = rx + Math.PI / 2 * (Math.abs(rx) > 0.3 ? 0 : 0); cockpit.add(m); });
     // the seat: cushion, back with bolsters, headrest, on a pedestal
     box(0.18, 0.4, 0.18, trim, 0, -2.0, -0.05);
-    box(0.56, 0.1, 0.52, fabric, 0, -1.75, -0.12);
-    box(0.56, 0.78, 0.1, fabric, 0, -1.3, 0.2, 0.12);
-    for (const sx of [-1, 1]) box(0.08, 0.6, 0.16, fabric, sx * 0.3, -1.36, 0.16, 0.12);
+    seatParts.push(box(0.56, 0.1, 0.52, fabric, 0, -1.75, -0.12));
+    seatParts.push(box(0.56, 0.78, 0.1, fabric, 0, -1.3, 0.2, 0.12));
+    for (const sx of [-1, 1]) seatParts.push(box(0.08, 0.6, 0.16, fabric, sx * 0.3, -1.36, 0.16, 0.12));
     box(0.32, 0.2, 0.09, fabric, 0, -0.82, 0.28, 0.12);
     // the throttle on the left console
     const thr = box(0.025, 0.16, 0.025, trim, -0.56, -1.66, -0.45, 0.3); void thr;
@@ -136,11 +137,17 @@ export function createInserts(deck: THREE.Group) {
   // the yoke: a column out of the panel, a bar and two horns; it rolls about the column and slides in and out
   // out of the panel face, at the seated pilot's reach
   const stick = new THREE.Group(); stick.position.set(0, -1.3, -0.4); cockpit.add(stick); // in reach: at -0.56 her arms ran out 5 to 10 cm short and the wrists wandered on the horns
-  const grips = { L: new THREE.Vector3(0.17, 0.02, 0), R: new THREE.Vector3(-0.17, 0.02, 0) };
+  // the horns: upright grips at the bar's ends (a capsule, 0.1 m between its caps' centres, 19 mm round); each hand's
+  // socket is the horn's middle
+  const HORN_R = 0.019, HORN_H = 0.05;
+  // She faces -z, so her left is -x: her left hand's horn is the one on -x. (Until 2026-11-29 the left hand was sent to
+  // the +x horn and the right to the -x one: her arms crossed in front of her chest, a sleeve over the other horn, the
+  // owner's "hands are a total glitch".)
+  const grips = { L: new THREE.Vector3(-0.17, 0.035, 0), R: new THREE.Vector3(0.17, 0.035, 0) };
   { const col = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.72, 14), bezel); col.rotation.x = Math.PI / 2; col.position.z = -0.36; stick.add(col);
     const bar = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.035, 0.035), metal); stick.add(bar);
     const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.04, 20), metal); hub.rotation.x = Math.PI / 2; stick.add(hub);
-    for (const sx of [-1, 1]) { const horn = new THREE.Mesh(new THREE.CapsuleGeometry(0.019, 0.1, 4, 12), new THREE.MeshStandardMaterial({ color: 0x101215, roughness: 0.75 })); horn.position.set(sx * 0.17, 0.035, 0); stick.add(horn); } }
+    for (const sd of ['L', 'R'] as const) { const horn = new THREE.Mesh(new THREE.CapsuleGeometry(HORN_R, HORN_H * 2, 4, 12), new THREE.MeshStandardMaterial({ color: 0x101215, roughness: 0.75 })); horn.position.copy(grips[sd]); stick.add(horn); } }
   // the displays' own glow on her from below (cool, soft: the orange lamp here lit her harsh orange)
   const cockLight = new THREE.PointLight(0x9cc4ff, 1.3, 3, 2); cockLight.position.set(0, -1.0, -1.0); cockpit.add(cockLight);
   const cockKey = new THREE.PointLight(0xcfe6ff, 3, 6, 1.8); cockKey.position.set(0.5, 0.1, 0.6); cockpit.add(cockKey);
@@ -149,19 +156,26 @@ export function createInserts(deck: THREE.Group) {
   cockpit.visible = false;
 
   return {
-    cockpit, stick,
-    /** World points (wrists) and directions for the pilot's hands on the yoke's horns, refreshed each frame. */
-    yokeHold(out: { L: { at: THREE.Vector3; fingers: THREE.Vector3; palm: THREE.Vector3 }; R: { at: THREE.Vector3; fingers: THREE.Vector3; palm: THREE.Vector3 } }) {
+    cockpit, stick, seatParts,
+    /** The pilot's grips on the yoke, refreshed each frame from where the yoke is: each hand's socket on its horn (the
+     *  horn's middle: the palm closes on it, Character.setHold grasp), the fingers' way across the horn (level, forward
+     *  and a little in, square to the horn so they wrap it), the palm facing in onto it, and the horn itself as the
+     *  handle the fingers close on (wrap). */
+    yokeHold(out: { L: { at: THREE.Vector3; fingers: THREE.Vector3; palm: THREE.Vector3; wrap?: { a: THREE.Vector3; b: THREE.Vector3; r: number } }; R: { at: THREE.Vector3; fingers: THREE.Vector3; palm: THREE.Vector3; wrap?: { a: THREE.Vector3; b: THREE.Vector3; r: number } } }) {
       stick.updateWorldMatrix(true, false);
       const q = stick.getWorldQuaternion(new THREE.Quaternion());
       for (const sd of ['L', 'R'] as const) {
-        const sx = sd === 'R' ? -1 : 1, o = out[sd]; // facing -z, the rig's right hand is on -x (measured)
-        // the wrist sits just outside and behind the horn; the fingers go forward round it; the palm faces in
-        o.at.copy(grips[sd]).add(new THREE.Vector3(sx * 0.045, -0.02, 0.07)).applyMatrix4(stick.matrixWorld);
-        o.fingers.set(-sx * 0.35, -0.15, -1).applyQuaternion(q);
-        o.palm.set(-sx, 0, 0.15).applyQuaternion(q);
+        const sx = sd === 'L' ? -1 : 1, o = out[sd]; // which side of the yoke (x) this hand's horn is on
+        o.at.copy(grips[sd]).applyMatrix4(stick.matrixWorld);
+        o.fingers.set(-sx * 0.3, 0, -1).normalize().applyQuaternion(q);
+        o.palm.set(-sx, 0, -0.3).normalize().applyQuaternion(q);
+        if (o.wrap) { o.wrap.a.copy(grips[sd]).add(new THREE.Vector3(0, -HORN_H, 0)).applyMatrix4(stick.matrixWorld); o.wrap.b.copy(grips[sd]).add(new THREE.Vector3(0, HORN_H, 0)).applyMatrix4(stick.matrixWorld); o.wrap.r = HORN_R; }
       }
     },
+    /** The yoke's parts as capsules in its own frame (gripcheck.ts): the two horns (0 left, 1 right), the bar, the hub, the column. */
+    yokeCaps: () => [
+      { a: grips.L.clone().setY(grips.L.y - HORN_H), b: grips.L.clone().setY(grips.L.y + HORN_H), r: HORN_R }, { a: grips.R.clone().setY(grips.R.y - HORN_H), b: grips.R.clone().setY(grips.R.y + HORN_H), r: HORN_R },
+      { a: new THREE.Vector3(-0.17, 0, 0), b: new THREE.Vector3(0.17, 0, 0), r: 0.0175 }, { a: new THREE.Vector3(0, 0, -0.02), b: new THREE.Vector3(0, 0, 0.02), r: 0.045 }, { a: new THREE.Vector3(0, 0, -0.72), b: new THREE.Vector3(0, 0, -0.02), r: 0.024 }],
     /** D: what the two side displays say. */
     mfd(left: string[], right: string[], color = '#7fe9ff') { writeScreen(mfdL, left, color, '#04080c', 0.2); writeScreen(mfdR, right, color, '#04080c', 0.2); },
     /** A3: needle angle in radians from straight up (negative is left). */

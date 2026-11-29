@@ -6,8 +6,9 @@ import { audio } from '../core/audio';
 import { voice } from '../core/voice';
 import { Cutscene, Beat, addCutsceneRig, type SceneBranch } from './cutscene';
 import { departScene, fightScene, stageDeck, seatAt } from './scenes';
+import { GripProbe, type Capsule, type GripRow } from './gripcheck';
 import { t } from '../i18n';
-import { createCharacter, Character, CrewId, CrewPose, type Face, type Limbs } from '../characters/character';
+import { createCharacter, Character, CrewId, CrewPose, type Dir, type Face, type Limbs } from '../characters/character';
 import { flail, mixLimbs, nz, FALL, STANDING } from './montage';
 import { defaultLook, type PlayerLook, type CrewSkins } from '../characters/custom';
 import { createInserts, type Inserts } from './inserts';
@@ -380,6 +381,10 @@ export class Cinematic {
   /** The pilot's wrists in the yoke's own frame, a row a frame while the cockpit shows (yokeReport; null: off). */
   yokeRows: { t: number; L: number[]; R: number[] }[] | null = null;
   private yokeLog = () => {};
+  /** The pilot's hands on the controls, measured a frame at a time (gripReport; null: off). */
+  gripRows: GripRow[] | null = null;
+  private pilotGrip = { on: false };
+  private get shotNow() { const t = this.time; return this.shots.find((s) => t >= s.start && t < s.end)?.label ?? ''; }
   /** Seated on a sofa in the pull (1 sat, 0 up), the hands free or on a task, and an arm pose over the seated one. */
   private seated = new Map<Character, { k: number; hands: boolean; extra?: Limbs }>();
 
@@ -816,24 +821,46 @@ export class Cinematic {
     // Two-hand grip on the horns (the owner: "the hand placement when steering is glitching"). Each hand closes round
     // its horn (grasp: the palm on the horn's outer side, the fingers round its front, curled to its 19 mm), turns with
     // the yoke at once (rigid), and the pilot is posed after the yoke has moved each frame (see update)
-    const YH = { L: { at: V(0, 0, 0), fingers: V(0, 0, -1), palm: V(1, 0, 0), radius: 0.019, grasp: true, along: 0.5, rigid: true }, R: { at: V(0, 0, 0), fingers: V(0, 0, -1), palm: V(-1, 0, 0), radius: 0.019, grasp: true, along: 0.5, rigid: true } };
-    const HORN = { L: V(0.17, 0.03, 0), R: V(-0.17, 0.03, 0) };
-    const yoke = (local: number, haul: number) => { // she hauls back and fights the roll; the hands go with the yoke
-      // a slow haul and roll she fights, a small tremor of effort on top (the 11 Hz rattle read as the hands glitching)
-      // on the film's own clock, not each shot's: restarted at every cut, the roll jumped 0.1 rad and the hands chased it
-      const tt = this.clockT; void local;
-      ins.stick.position.z = -0.4 + 0.05 * haul + Math.sin(tt * 2.3) * 0.004;
-      ins.stick.rotation.z = Math.sin(tt * 1.9) * 0.12 * haul + Math.sin(tt * 4.1) * 0.006;
-      ins.yokeHold(YH);
-      for (const sd of ['L', 'R'] as const) YH[sd].at.copy(HORN[sd]).applyMatrix4(ins.stick.matrixWorld);
+    // Each hand is on its horn's socket (inserts.ts yokeHold): the palm closed on the horn's outer side, the fingers
+    // wrapped round its front, each joint closed until it rests on the horn (wrap), the hand turned with the yoke at once
+    // (rigid), the elbows out and down clear of her body and the seat's bolsters (elbow), on from the cut's first frame
+    // (setHold instant: eased in, the hands flew onto the yoke inside D1)
+    const wrapOf = () => ({ a: V(0, 0, 0), b: V(0, 0, 0), r: 0.019 });
+    const YH = { L: { at: V(0, 0, 0), fingers: V(0, 0, -1), palm: V(1, 0, 0), radius: 0.019, grasp: true, along: 0.88, rigid: true, elbow: [0.85, -1, -0.15] as Dir, wrap: wrapOf() },
+      R: { at: V(0, 0, 0), fingers: V(0, 0, -1), palm: V(-1, 0, 0), radius: 0.019, grasp: true, along: 0.88, rigid: true, elbow: [0.85, -1, -0.15] as Dir, wrap: wrapOf() } };
+    // The flight, on the film's own clock from the cockpit's first frame (each shot restarting it made the roll jump at
+    // cuts): the pull rolls the liner and drops its nose, slowly, then hard once the correction fails (D3's display); she
+    // hauls the yoke back and turns it against the roll, and the buffeting shakes it. The yoke shows her inputs and the
+    // attitude display shows the flight, from the same numbers; her hands go with the yoke because they are on it.
+    const D0 = S + 42.6;
+    const flight = () => {
+      const tau = Math.max(0, this.clockT - D0), fail = clamp((tau - 6.4) / 7.2, 0, 1);
+      const roll = 0.08 + 0.03 * tau + easeInOut(fail) * 0.9, pitch = -0.1 - 0.5 * fail;
+      const haul = 0.6 + 0.4 * smoothstep(0, 6.4, tau), buffet = 0.3 + 0.7 * smoothstep(4, 13, tau);
+      return { roll, pitch, haul, buffet, tt: this.clockT };
     };
+    const yoke = (_local?: number, _haul?: number) => {
+      const f = flight(), tt = f.tt;
+      ins.stick.position.z = -0.4 + 0.05 * f.haul + Math.sin(tt * 2.3) * 0.004 * f.buffet;
+      // turned against the roll (a wheel has its stops: 0.5 rad), the buffet on top
+      ins.stick.rotation.z = -0.5 * Math.tanh(1.2 * f.roll) + (Math.sin(tt * 4.1) * 0.006 + Math.sin(tt * 7.3) * 0.003) * f.buffet;
+      ins.yokeHold(YH);
+      return f;
+    };
+    const YCAPS: Capsule[] = ins.yokeCaps();
+    const probe = new GripProbe();
     this.yokeLog = () => {
       if (!this.yokeRows) return;
       const inv = ins.stick.matrixWorld.clone().invert(), w = (o: THREE.Object3D) => o.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv).toArray().map((v) => +v.toFixed(4));
       this.yokeRows.push({ t: +this.clockT.toFixed(3), L: w(this.pilot.handL), R: w(this.pilot.handR) });
+      if (!this.gripRows) return;
+      if (!this.gripRows.length) probe.reset();
+      const seat = ins.seatParts.map((m) => new THREE.Box3().setFromObject(m));
+      const on = this.pilotGrip.on;
+      this.gripRows.push({ t: +this.clockT.toFixed(3), shot: this.shotNow, L: probe.hand(this.pilot, 'L', ins.stick.matrixWorld, YCAPS, on ? { cap: 0, along: YH.L.along } : null, seat), R: probe.hand(this.pilot, 'R', ins.stick.matrixWorld, YCAPS, on ? { cap: 1, along: YH.R.along } : null, seat) });
     };
     shotAt(S + 42.6, S + 44.8, {
-      enter: () => { this.setVisible('cockpit'); d.uBHPos.value.set(-6, 4, -160); ins.attitude(0, 0); ins.mfd(['THRUST', '112%'], ['NAV', 'DEVIATION +2.1°'], '#ffb347'); yoke(0, 0.6); this.pilot.setHold(YH); this.pilot.setGrip('both', { shape: 'grip', radius: 0.019 });
+      enter: () => { this.setVisible('cockpit'); d.uBHPos.value.set(-6, 4, -160); ins.attitude(0, 0); ins.mfd(['THRUST', '112%'], ['NAV', 'DEVIATION +2.1°'], '#ffb347'); yoke(); this.pilot.setHold(YH, true); this.pilotGrip.on = true; this.pilot.setGrip('both', { shape: 'grip', radius: 0.019 });
         // in a chair: thighs forward, shins down; the hip joints just above the cushion (top at y -1.69)
         this.pilot.setLimbs({ legL: [0.06, -0.12, 1], legR: [-0.06, -0.12, 1], shinL: [0.04, -1, 0.12], shinR: [-0.04, -1, 0.12] });
         const r = this.pilot.root; r.position.y = -2.2; r.updateMatrixWorld(true);
@@ -841,9 +868,9 @@ export class Cinematic {
         r.position.y = -1.69 + 0.09 - hipH; },
       update: (k, local) => {
         lens(24); const c = ins.cockpit.position; this.camera.position.copy(c).add(V(0.62, -0.62, 0.95)); this.lookTarget.copy(c).add(V(-0.12, -1.18, -1.6));
-        yoke(local, 0.6 + 0.2 * k);
+        const f = yoke();
         this.pilot.setLookTarget(c.clone().add(V(0, -0.7, -3))); this.pilot.setFace({ frown: 0.6, squint: 0.4 });
-        ins.attitude(0.08 + local * 0.03, -0.1);
+        ins.attitude(f.roll, f.pitch);
         this.shake = 0.01;
       },
     });
@@ -852,7 +879,7 @@ export class Cinematic {
     this.vcue(S + 45.0, 'pull.pilot', () => { ui.subtitle('pull.pilot', 'crew.pilot.name'); this.pilot.say(voice.duration('pull.pilot') ?? 3.9); });
     shotAt(S + 44.8, S + 49.0, {
       update: (k, local) => {
-        yoke(local, 0.8 + 0.2 * smoothstep(0.5, 3.5, local));
+        yoke();
         // from just over the glare shield, a little right of the column: both horns and both hands clear of the hub, her
         // face above them in the same frame (the camera sits between the shield's back edge, z -1.15, and the yoke)
         lens(26); const g = ins.stick.getWorldPosition(new THREE.Vector3()), hp = head(this.pilot, -0.1);
@@ -863,13 +890,13 @@ export class Cinematic {
     });
     // D3 insert: the attitude display straight on, the side displays at its edges; the horizon rolls the wrong way
     this.vcue(S + 49.3, 'pull.ai1', () => { ui.subtitle('pull.ai1'); audio.thud(); });
-    this.cue(S + 56.2, () => { ui.subtitle(null); this.pilot.setHold(null); this.pilot.setGrip('both', null); this.pilot.setLimbs(null); });
+    this.cue(S + 56.2, () => { ui.subtitle(null); this.pilotGrip.on = false; this.pilot.setHold(null); this.pilot.setGrip('both', null); this.pilot.setLimbs(null); });
     shotAt(S + 49.0, S + 56.2, {
       update: (k, local) => {
-        yoke(local, 1);
+        const f = yoke();
         lens(50); const a = ins.attAt, c0 = a.getWorldPosition(new THREE.Vector3()), n = V(0, 0, 1).applyQuaternion(a.getWorldQuaternion(new THREE.Quaternion()));
         this.camera.position.copy(c0).addScaledVector(n, 0.8); this.lookTarget.copy(c0);
-        ins.attitude(0.2 + easeInOut(k) * 0.9, -0.1 - 0.5 * k, local > 0.4);
+        ins.attitude(f.roll, f.pitch, local > 0.4);
         if (local > 0.4) ins.mfd(['THRUST', local > 3 ? 'OVERSTRESS' : '118%'], ['NAV', `DEVIATION +${(2.1 + local * 1.3).toFixed(1)}°`], local > 3 ? '#ff5a3a' : '#ffb347');
       },
     });
