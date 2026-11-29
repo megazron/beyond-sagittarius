@@ -79,6 +79,11 @@ export interface Quality {
   shadowInterval: number;
   /** GTAO samples per pixel. */
   aoSamples: number;
+  /** The low-end phone preset (QualityChoice 'low'): Mobile's code paths (its name is 'mobile') with less of everything,
+   *  no bloom and no grain. */
+  lite: boolean;
+  /** Frames drawn a second at most (0 = the display's rate): phones are capped for battery and heat (Settings can change it). */
+  fpsCap: number;
 }
 
 export type TexSize = '512' | '1k' | '2k' | '4k';
@@ -135,6 +140,8 @@ const PRESETS: Record<QualityName, Quality> = {
     shadowInterval: 3,
     fpsTarget: 30,
     fxaa: false,
+    lite: false,
+    fpsCap: 60,
   },
   web: {
     name: 'web',
@@ -184,6 +191,8 @@ const PRESETS: Record<QualityName, Quality> = {
     shadowInterval: 2,
     fpsTarget: 58,
     fxaa: true,
+    lite: false,
+    fpsCap: 0,
   },
   ultra: {
     name: 'ultra',
@@ -233,6 +242,8 @@ const PRESETS: Record<QualityName, Quality> = {
     shadowInterval: 2,
     fpsTarget: 34,
     fxaa: true,
+    lite: false,
+    fpsCap: 0,
   },
   // Desktop build only: everything WebGL2 can do, no budget for phones or Pages.
   cinematic: {
@@ -283,8 +294,44 @@ const PRESETS: Record<QualityName, Quality> = {
     shadowInterval: 1,
     fpsTarget: 0,
     fxaa: false,
+    lite: false,
+    fpsCap: 0,
   },
 };
+
+/**
+ * Low: mid-range and older Android phones (chosen automatically from the device, Settings can change it). It is the
+ * Mobile preset (same name, so every phone path in the game applies) drawn at a lower resolution, with a smaller and
+ * shorter sun shadow redrawn less often, thinner plants, a nearer horizon under more fog, no bloom or grain, and 30
+ * frames a second.
+ */
+const LOW: Quality = {
+  ...PRESETS.mobile,
+  maxPixelRatio: 1,
+  minPixelRatio: 0.5,
+  shadowMapSize: 512,
+  shadowRange: 30,
+  shadowInterval: 4,
+  treeCount: 750,
+  plantCount: 500,
+  rockCount: 300,
+  grassCount: 4500,
+  grassRadius: 13,
+  grassBlades: 3,
+  foliageDetail: 0.42,
+  viewDistance: 240,
+  fogDensity: 0.0042,
+  bloomStrength: 0,
+  grain: 0,
+  lodDistances: [22, 70],
+  lite: true,
+  fpsCap: 30,
+};
+
+/** What Settings offers and saves: a preset name, or 'low' (the Mobile preset's low-end form). */
+export type QualityChoice = QualityName | 'low';
+export const choiceOf = (q: Quality): QualityChoice => (q.lite ? 'low' : q.name);
+const presetOf = (c: QualityChoice): Quality => (c === 'low' ? LOW : PRESETS[c]);
 
 const KEY = 'bs-quality';
 
@@ -295,11 +342,11 @@ const KEY = 'bs-quality';
  */
 export function detectQuality(): Quality {
   const url = new URLSearchParams(location.search).get('quality');
-  if (isQuality(url)) return PRESETS[url];
+  if (isQuality(url)) return presetOf(url);
   const saved = localStorage.getItem(KEY);
-  if (isQuality(saved)) return PRESETS[saved];
-  if (desktop && isQuality(desktop.quality)) return PRESETS[desktop.quality]; // the desktop build passes 'auto' unless told otherwise
-  if (isPhone()) return PRESETS.mobile;
+  if (isQuality(saved)) return presetOf(saved);
+  if (desktop && isQuality(desktop.quality)) return presetOf(desktop.quality); // the desktop build passes 'auto' unless told otherwise
+  if (isPhone()) return lowEndPhone() ? LOW : PRESETS.mobile;
   // first run: a safe default for the graphics chip in this machine (Settings can always raise it)
   const tier = gpuTier();
   if (tier === 'low') return PRESETS.mobile;
@@ -325,7 +372,30 @@ export function gpuTier(): 'low' | 'mid' | 'high' {
   return 'mid';
 }
 
-export function saveQualityChoice(q: QualityName) {
+/**
+ * A phone that should start on Low: 4 GB of memory or less as the browser reports it (Chrome on Android reports memory
+ * in steps up to 8 GB; Safari reports none; core counts say little, mid-range phones have eight), or an older phone
+ * graphics chip by name. Mid-range Android phones of
+ * 2022 and before (4 GB, Adreno 6xx below 640, Mali-G5x and G7x) land here.
+ */
+export function lowEndPhone(): boolean {
+  const n = navigator as Navigator & { deviceMemory?: number };
+  if (typeof n.deviceMemory === 'number' && n.deviceMemory <= 4) return true;
+  const gpu = gpuName();
+  return /Adreno \(TM\) ([1-5]\d\d|6[0-3]\d)\b|Mali-[GT][0-7]\d\b|PowerVR|Mali-4\d\d/i.test(gpu);
+}
+
+function gpuName(): string {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2') ?? document.createElement('canvas').getContext('webgl');
+    const ext = gl?.getExtension('WEBGL_debug_renderer_info');
+    const name = String(gl && ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl?.getParameter(gl.RENDERER) ?? '');
+    gl?.getExtension('WEBGL_lose_context')?.loseContext(); // the probe's context is let go at once (phones allow few)
+    return name;
+  } catch { return ''; }
+}
+
+export function saveQualityChoice(q: QualityChoice) {
   localStorage.setItem(KEY, q);
 }
 
@@ -333,8 +403,8 @@ export function qualityFromUrl(): boolean {
   return new URLSearchParams(location.search).has('quality');
 }
 
-function isQuality(v: string | null): v is QualityName {
-  return v === 'mobile' || v === 'web' || v === 'ultra' || v === 'cinematic';
+function isQuality(v: string | null): v is QualityChoice {
+  return v === 'mobile' || v === 'low' || v === 'web' || v === 'ultra' || v === 'cinematic';
 }
 
 /** Touch-first device with a small screen (phones, small tablets). */

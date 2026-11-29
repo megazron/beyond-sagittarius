@@ -713,6 +713,8 @@ export class Renderer {
     }
     this.bloom = new UnrealBloomPass(new THREE.Vector2(W, H), quality.bloomStrength * 0.32, 0.5, 1.15);
     this.composer.addPass(this.bloom);
+    // Low (phones that run slow or hot): no bloom, its dozen half-to-tiny passes cost more than they show on a small screen
+    if (quality.lite) this.bloom.enabled = false;
     this.composer.addPass(new OutputPass());
     if (quality.fxaa) this.composer.addPass(new FXAAPass());
     this.final = new ShaderPass(FinalShader);
@@ -1010,7 +1012,9 @@ export class Renderer {
     // resolution changes first: a new pixel ratio resizes (and so clears) the canvas, and done after the frame was drawn
     // it put a black frame on screen every time it stepped (each 0.8 s or so while it settles: the black frames in the
     // pull's GPU captures)
-    if (this.quality.dynamicResolution) this.adaptResolution(dt, time);
+    // a frame cap under the preset's target (behind the pause menu, or chosen in Settings) is not a slow frame: no drop
+    if (this.quality.dynamicResolution && !this.holdAdapt) this.adaptResolution(dt, time);
+    else if (this.holdAdapt) this.frameTimes.length = 0;
     this.final.uniforms.uTime.value = time;
     { const h = hurtNow(HURT_TMP); (this.final.uniforms.uHurt.value as THREE.Vector4).set(h.blur, h.double, h.tunnel, h.desat); (this.final.uniforms.uHurtB.value as THREE.Vector3).set(h.red, h.flash, h.black); }
     if (this.volumetric) this.volumetric.source = (this.renderPass.scene.userData.post as PostSource | undefined) ?? null;
@@ -1057,6 +1061,8 @@ export class Renderer {
     u.uHeatN.value = n;
   }
 
+  /** Set by the frame loop while it draws under the preset's frame-rate target on purpose (main.ts fpsCap). */
+  holdAdapt = false;
   private lastDrop: { pr: number; avg: number } | null = null;
   private noDropUntil = 0;
   private dropFails = 0;

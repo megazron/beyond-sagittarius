@@ -57,6 +57,9 @@ SPOTS = {'flat': (12.4, 68.4, 3.14), 'bazaar': (6.0, 50.0, 3.14), 'crowd': (-5.5
 # total instead made them blink out and back 46-82 m off as the near bodies came and went (detector p30/ped_e1_mobile:
 # 9 vanishFar, 9 appearFar), so the budget counts them: cap 11 + you + 4 far, the two at your elbow aside.
 BUDGET = {'mobile': (145, 760_000, 16), 'web': (580, 1_450_000, 34), 'ultra': (1420, 4_200_000, 36)}
+# Low (2026-11-29, phone agent): the Mobile preset with less of everything (core/quality.ts), so it may never draw more
+# than Mobile is allowed; its own CI job (perf_gate_low) runs it apart from the other three
+BUDGET['low'] = BUDGET['mobile']
 
 class H(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *x, **k): pass
@@ -90,7 +93,7 @@ fails, report = [], {}
 with sync_playwright() as pw:
     b = pw.chromium.launch(headless=True, args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'])
     for q in a.quality.split(','):
-        page = b.new_page(viewport={'width': 844, 'height': 390} if q == 'mobile' else {'width': 960, 'height': 540})
+        page = b.new_page(viewport={'width': 844, 'height': 390} if q in ('mobile', 'low') else {'width': 960, 'height': 540})
         errs = []; page.on('pageerror', lambda e: errs.append(str(e)[:200]))
         # a shader that does not compile draws nothing and throws nothing (main 3b1eef8: the facade buildings were gone
         # for an hour, every gate green): ?shadercheck=1 makes three log it, and that fails this gate
