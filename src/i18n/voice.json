@@ -621,7 +621,8 @@
       "Bolzar": "builder",
       "Nuvexa": "social",
       "Draxum": "strong",
-      "Lyrra": "medic"
+      "Lyrra": "medic",
+      "Mum": "ammi"
     },
     "direction": {
       "ammi": {
@@ -688,7 +689,8 @@
         "बोल्ज़ार": "builder",
         "नुवेक्सा": "social",
         "ड्रैक्सम": "strong",
-        "लिर्रा": "medic"
+        "लिर्रा": "medic",
+        "माँ": "ammi"
       },
       "ur": {
         "امی": "ammi",
@@ -699,7 +701,8 @@
         "بولزار": "builder",
         "نووِیکسا": "social",
         "ڈریکسم": "strong",
-        "لِرّا": "medic"
+        "لِرّا": "medic",
+        "ماں": "ammi"
       }
     },
     "split_l": {

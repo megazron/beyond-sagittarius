@@ -1354,7 +1354,7 @@ window.addEventListener('resize', () => {
     get recorded() { return { v: 1, saves: rec.saves.map((x) => JSON.parse(x)), points: rec.points }; },
   },
   /** Language coverage (tools/l10n_smoke.py): text shown and lines heard in English for want of a translation or a take. */
-  get l10n() { return { text: [...englishShown], voice: [...voice.english], lang: settings.lang }; },
+  get l10n() { return { text: [...englishShown], voice: [...voice.english], lang: settings.lang, last: voice.lastKey, played: voice.played }; },
   get state() { return state; },
   get mode() { return game?.mode; },
   get ready() { return worldReady; },

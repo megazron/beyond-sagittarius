@@ -383,6 +383,7 @@
   "src/narrator/bs3.ts:pick:export const bs3Lines = (lang = 'en'): [string, number][] => bs3Plan(lang).L.sli": "a parameter default only: every caller passes voice.spoken (vault.ts)",
   "src/narrator/bs3.ts:pick:export function bs3Film(v: Vault, lang = 'en'): Film {": "a parameter default only: every caller passes voice.spoken (vault.ts)",
   "src/narrator/bs3.ts:pick:export function bs3Plan(lang = 'en') {": "a parameter default only: every caller passes voice.spoken (vault.ts)",
+  "src/ui/board.ts:<div class=\"my-still \"": "markup (a class list and a style), not text",
   "src/ui/fit.ts:Assemble the beacon": "a CSS class list or an svg attribute, not text",
   "src/ui/fit.ts:Draxum Korrath-Vel": "a CSS class list or an svg attribute, not text",
   "src/ui/fit.ts:Flint ×2, Hammerstone ×1, Dry moss ×3": "a CSS class list or an svg attribute, not text",

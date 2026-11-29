@@ -29,8 +29,21 @@ Hinglish, and the texts are all English even in Hinglish"; "keep hinglish option
 - FOR MEGAZRON'S AGENT (your file, I did not edit it): `src/narrator/vault.ts` ledgerInk() draws the Ledger page's ink
   in English in every language ('THE LAST LEDGER', the date line, NAME/FROM/TO/COST). Listed as PENDING in
   l10n_allow.json; please move it to keys (hi/ur/hl) when you next touch the film.
-- CI: `l10n_check` (text and code, strict). Voice joins it once the missing takes are recorded.
+- VOICE TAKES: 115 new Hindi and 115 new Urdu takes (generate_voice.py --device cuda, same casting as every other
+  take of each speaker, mouth tracks by lipsync.py): the city's multi-speaker lines, the pull, the city's people and
+  every missing ~f take; the ~f takes of e1.st.fail, e1.fi.sci and e3m.fr.slip re-read with their new feminine text.
+  generate_voice rewrote index.json in its own format and re-rendered existing takes it was handed: I put the
+  existing takes back from git and added only the new keys, in the file's own format.
+- CI: `l10n_check` = `l10n_audit.py --strict` (text, voice and code); `l10n_smoke` (tools/l10n_smoke.py) plays the
+  opening, a cutscene, level 1's start, a closing beat and the Ledger in hi, ur and hl and fails on any line heard in
+  English (`voice.english`) or key shown in English (`englishShown`).
 - Machine-authored translations: they need a native reader before release.
+- THE MOTHER (owner: no religion-coded words): my Hinglish says "Maa" for her everywhere (hl.json and l10n.sealed);
+  voice.json scenes already map "Mum:", "माँ:" and "ماں:" to her voice (speaker id stays `ammi`), so the city agent's
+  rename keeps the multi-speaker lines voiced. Her Hindi/Urdu takes still say the old word until they are re-voiced
+  with the renamed text (generate_voice re-renders a line whose text changed). Other religion-coded words I met, not
+  changed by me: the shop "Haji Orbital Dry Fruits" (city.ts sign list; "Haji" is a pilgrim's title), the Urdu
+  e3d.hm.joke ("سلام", where Hindi says "नमस्ते"), and "rooh"/"ruhaani" (soul) in the Mir lines, which read neutral.
 ## 2026-11-28 late: glitch sweep, ninth pass (pods agents 9 and 10: worktree ~/bs-pods11, branch pods11 pushed as-is, then pods12 rebased on main 734cc7c9; probes ~/bs-cap/pods9)
 NOT signed off. What changed, what the checks say, what still looks wrong (GPU notes: see the end of this section).
 - ZENVIK HEALS HIMSELF (owner 2026-11-28, verbatim: "That injured walk is very annoying, make him walk properly. He has
