@@ -139,9 +139,12 @@ export class FirstNight {
 
   /** The point in the coals, both hands on the shaft turning it. `deep`: in the flame itself. */
   private cook(camp: THREE.Vector3, sec: number, deep = false) {
-    const z = this.z, { f } = this.axes(camp), t0 = performance.now();
+    const z = this.z, { f, r } = this.axes(camp), t0 = performance.now();
     const tip = camp.clone().add(new THREE.Vector3(0, deep ? 0.28 : 0.1, 0)).addScaledVector(f, deep ? 0.05 : -0.18);
-    const butt = tip.clone().addScaledVector(tip.clone().sub(this.kneel.clone().add(new THREE.Vector3(0, 0.45, 0))).normalize(), -1.66);
+    // the shaft held at his right side, over his hip (aimed at his own middle, 45 cm up, it ran from behind him through
+    // his lap to the fire)
+    const side = this.kneel.clone().addScaledVector(r, 0.32).addScaledVector(f, 0.12).add(new THREE.Vector3(0, 0.66, 0));
+    const butt = tip.clone().addScaledVector(tip.clone().sub(side).normalize(), -1.66);
     const dir = tip.clone().sub(butt).normalize();
     this.layStick(butt, dir);
     const step = () => {

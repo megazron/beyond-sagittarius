@@ -414,8 +414,11 @@ export class Episode3 extends Episode2 {
     const head = this.mesh(new THREE.OctahedronGeometry(0.06, 1), std(0x4a5a4a, { roughness: 0.4 }), slab.position.clone().add(v3(0, 0.07, 0)));
     head.scale.set(0.8, 0.35, 1.5);
     const top = slab.position.clone().add(v3(0, 0.07, 0));
+    // long strokes out along the stone and back, each its own length, a pause to look at the edge (was a sine at
+    // 0.7 Hz that came back to 38 cm in front of his lap)
+    const rub = strokePlan(0.67, { t0: 0.3, push: [0.55, 0.75], back: [0.45, 0.6], gap: [0.08, 0.25] });
     const grip = (k: number) => {
-      const w = Math.sin(k * 4.2) * 0.12, c = top.clone().addScaledVector(f, w);
+      const w = -0.05 + 0.17 * strokeAt(k, rub).out, c = top.clone().addScaledVector(f, w);
       head.position.copy(c); head.rotation.y = z.root.rotation.y;
       z.setHold({ L: { at: c.clone().addScaledVector(r, -0.06).add(v3(0, 0.03, 0)), fingers: f.clone(), palm: UP.clone().negate(), radius: 0.03, grasp: true }, R: { at: c.clone().addScaledVector(r, 0.06).add(v3(0, 0.03, 0)), fingers: f.clone(), palm: UP.clone().negate(), radius: 0.03, grasp: true } });
     };
@@ -778,20 +781,28 @@ export class Episode3 extends Episode2 {
     });
   }
 
+  /** The digging stick, standing: held up at his chest in both hands, its point out in front on the soil, lifted and
+   *  jabbed down a stroke at a time with a lever and a breath between (src/characters/work.ts strokePlan). It was held at
+   *  his hips, the stick running from his crotch to the ground, pumped up and down at 1 Hz: the owner's complaint. */
+  private digStick(stick: THREE.Mesh, tipAt: THREE.Vector3, f: THREE.Vector3, r: THREE.Vector3, seed: number) {
+    const jab = strokePlan(seed, { t0: 0.25, push: [0.4, 0.55], back: [0.17, 0.22], gap: [0.25, 0.45] });
+    return (k: number) => {
+      const u = strokeAt(k, jab).out, tip = tipAt.clone().add(v3(0, 0.02 + u * 0.14, 0)), top = tip.clone().addScaledVector(f, -0.35).add(v3(0, 1.08, 0));
+      const d = tip.clone().sub(top).normalize();
+      stick.position.copy(tip).lerp(top, 0.5); stick.quaternion.setFromUnitVectors(UP, d.clone().negate());
+      this.z.setHold({ R: { at: top.clone().addScaledVector(d, 0.08), fingers: r.clone().negate(), palm: f.clone(), radius: 0.02, grasp: true }, L: { at: top.clone().addScaledVector(d, 0.24), fingers: r.clone().negate(), palm: f.clone(), radius: 0.02, grasp: true } });
+    };
+  }
+
   /** At the old camp: a ditch round the floor and out to the low side first (the flood came over it). */
   private async ditchScene() {
     const S = this.live();
     this.busy = true;
     const z = this.z, H = this.house(), dig = H.at.clone().addScaledVector(H.a, -2.4).addScaledVector(H.b, 0.6); dig.y = this.h(dig.x, dig.z);
-    const me = this.settle(dig.clone().addScaledVector(H.a, -0.6), dig, true);
+    const me = this.settle(dig.clone().addScaledVector(H.a, -0.6), dig, false);
     const f = this.fwd(), r = this.right(f);
     const stick = this.mesh(new THREE.CylinderGeometry(0.018, 0.012, 1.1, 6), std(0x6a5440), dig.clone());
-    const stroke = (k: number) => {
-      const u = Math.abs(Math.sin(k * 3.4)), tip = dig.clone().add(v3(0, 0.02 + u * 0.12, 0)), top = tip.clone().addScaledVector(f, -0.55).add(v3(0, 0.75, 0));
-      const d = tip.clone().sub(top).normalize();
-      stick.position.copy(tip).lerp(top, 0.5); stick.quaternion.setFromUnitVectors(UP, d.clone().negate());
-      z.setHold({ R: { at: top.clone().addScaledVector(d, 0.08), fingers: r.clone().negate(), palm: f.clone(), radius: 0.02, grasp: true }, L: { at: top.clone().addScaledVector(d, 0.3), fingers: r.clone().negate(), palm: f.clone(), radius: 0.02, grasp: true } });
-    };
+    const stroke = this.digStick(stick, dig, f, r, 0.53);
     stroke(0);
     await new Promise<void>((go) => this.scene([
       { hold: 3.0, shot: () => this.wide(me, 4.0, 0.7, 0.6), run: () => { z.setLookTarget(dig); S.anim(3, (k) => { stroke(k); if (Math.random() < 0.04) audio.sample('stone', 0.15, { rate: 0.6 }); }); } },
@@ -814,19 +825,22 @@ export class Episode3 extends Episode2 {
     this.buildHouse(1);
     const post = H.at.clone().addScaledVector(H.a, -1.6).addScaledVector(H.b, 1.3); post.y = this.h(post.x, post.z);
     const out = H.b.clone().addScaledVector(H.a, -0.4).normalize();
-    this.settle(post.clone().addScaledVector(out, 0.6), post, true, true);
+    this.settle(post.clone().addScaledVector(out, 0.75), post, true, true);
     const f = this.fwd(), r = this.right(f);
     const pm = this.mesh(new THREE.CylinderGeometry(0.06, 0.065, 1.75, 7).translate(0, 0.875, 0), std(0x5a4636, { roughness: 0.95 }), post.clone());
     const stones: THREE.Mesh[] = [];
     for (let i = 0; i < 7; i++) { const an = (i / 7) * Math.PI * 2, p = post.clone().add(v3(Math.cos(an) * 0.17, 0.03, Math.sin(an) * 0.17)); stones.push(this.mesh(new THREE.DodecahedronGeometry(0.045, 0), std(0x777066), p)); }
     const foot = post.clone().addScaledVector(f, -0.15);
+    // the stones rammed in round the foot: lifted and brought down hard, a blow at a time, uneven, with pauses (was a
+    // bounce at 1.6 Hz, 45 cm out in front of his lap)
+    const pound = strokePlan(0.41, { t0: 0.3, push: [0.3, 0.42], back: [0.13, 0.17], gap: [0.15, 0.4] });
     const ram = (k: number) => {
-      const yb = 0.06 + Math.abs(Math.sin(k * 5.2)) * 0.13;
+      const yb = 0.06 + strokeAt(k, pound).out * 0.15;
       z.setHold({ L: { at: foot.clone().addScaledVector(r, -0.1).add(v3(0, yb, 0)), fingers: f.clone(), palm: UP.clone().negate(), radius: 0.03 }, R: { at: foot.clone().addScaledVector(r, 0.1).add(v3(0, yb, 0)), fingers: f.clone(), palm: UP.clone().negate(), radius: 0.03 } });
     };
     ram(0);
     // from his side, low, 0.8 m off: both hands, the post's foot and the stones in frame
-    const insert = (): Shot => { const from = foot.clone().addScaledVector(r, 0.78).addScaledVector(f, 0.3).add(v3(0, 0.4, 0)); from.y = Math.max(from.y, this.h(from.x, from.z) + 0.3); return { from, to: foot.clone().add(v3(0, 0.16, 0)), fov: 30, push: 0.012, aperture: 0.004, lightAt: foot.clone().add(v3(0, 0.1, 0)) }; };
+    const insert = (): Shot => { const from = foot.clone().addScaledVector(r, 0.78).addScaledVector(f, 0.3).add(v3(0, 0.62, 0)); from.y = Math.max(from.y, this.h(from.x, from.z) + 0.3); return { from, to: foot.clone().add(v3(0, 0.16, 0)), fov: 30, push: 0.012, aperture: 0.004, lightAt: foot.clone().add(v3(0, 0.1, 0)) }; };
     this.scene([
       { hold: 4.2, shot: insert, run: () => { z.setLookTarget(foot); S.anim(4.2, (k) => { ram(k); if (Math.random() < 0.05) audio.sample('stone', 0.14, { rate: 0.75 }); }); } },
     ], () => { S.end(); pm.removeFromParent(); for (const s of stones) s.removeFromParent(); this.clearHands(); open(); });
@@ -1579,12 +1593,7 @@ export class Episode3 extends Episode2 {
     const me = this.settle(start, start.clone().addScaledVector(H.a, -3), false);
     const f = this.fwd(), r = this.right(f);
     const stick = this.mesh(new THREE.CylinderGeometry(0.018, 0.012, 1.1, 6), std(0x6a5440), me.clone());
-    const stroke = (k: number) => {
-      const u = Math.abs(Math.sin(k * 3.0)), tip = me.clone().addScaledVector(f, 0.55).add(v3(0, 0.02 + u * 0.14, 0)), top = tip.clone().addScaledVector(f, -0.5).add(v3(0, 0.8, 0));
-      const d = tip.clone().sub(top).normalize();
-      stick.position.copy(tip).lerp(top, 0.5); stick.quaternion.setFromUnitVectors(UP, d.clone().negate());
-      z.setHold({ R: { at: top.clone().addScaledVector(d, 0.08), fingers: r.clone().negate(), palm: f.clone(), radius: 0.02, grasp: true }, L: { at: top.clone().addScaledVector(d, 0.32), fingers: r.clone().negate(), palm: f.clone(), radius: 0.02, grasp: true } });
-    };
+    const stroke = this.digStick(stick, me.clone().addScaledVector(f, 0.55), f, r, 0.19);
     stroke(0);
     this.scene([
       { hold: 3.6, shot: () => ({ from: me.clone().addScaledVector(r, 3.4).addScaledVector(f, 1.2).add(v3(0, 1.2, 0)), to: me.clone().addScaledVector(f, 0.6).add(v3(0, 0.7, 0)), fov: 40, push: 0.02 }), run: () => { z.setLookTarget(me.clone().addScaledVector(f, 0.6)); S.anim(3.6, (k) => { stroke(k); if (Math.random() < 0.04) audio.sample('stone', 0.12, { rate: 0.6 }); }); } },
@@ -2415,8 +2424,11 @@ export class Episode3 extends Episode2 {
       const haft = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.012, 5, 14, Math.PI * 0.9), std(0x7a5e44)); sickle.add(haft);
       for (let i = 0; i < 5; i++) { const a = 0.25 + i * 0.5, b = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.004, 0.018), std(0x8a8a90, { roughness: 0.3 })); b.position.set(Math.cos(a) * 0.145, Math.sin(a) * 0.145, 0); b.rotation.z = a + Math.PI / 2; sickle.add(b); }
       this.group.add(sickle);
-      const cutAt = me.clone().addScaledVector(f, 0.45).addScaledVector(r, 0.1).add(v3(0, 0.34, 0));
-      const swing = (k: number) => { const u = Math.sin(k * 3.4); const p = cutAt.clone().addScaledVector(r, u * 0.18); sickle.position.copy(p); sickle.lookAt(p.clone().add(f)); sickle.rotateZ(u * 0.6);
+      // out past his knees and to his right: a cut drawn through the stems towards him, the blade carried back over them
+      // (was a steady swing side to side at 0.5 Hz, 45 cm out in front of his lap)
+      const cutAt = me.clone().addScaledVector(f, 0.55).addScaledVector(r, 0.16).add(v3(0, 0.34, 0));
+      const cut = strokePlan(0.89, { t0: 0.2, push: [0.35, 0.45], back: [0.5, 0.65], gap: [0.15, 0.35] });
+      const swing = (k: number) => { const st = strokeAt(k, cut), u = 1 - 2 * st.out; const p = cutAt.clone().addScaledVector(r, u * 0.18).add(v3(0, 0.06 * st.lift, 0)); sickle.position.copy(p); sickle.lookAt(p.clone().add(f)); sickle.rotateZ(u * 0.6);
         z.setHold({ R: { at: p.clone().add(v3(0, 0.05, 0)), fingers: f.clone(), palm: r.clone().negate(), radius: 0.02, grasp: true }, L: { at: cutAt.clone().addScaledVector(r, -0.12).add(v3(0, 0.12, 0)), fingers: f.clone(), palm: r.clone(), radius: 0.03, grasp: true } }); };
       swing(0);
       // the threshing stone and the winnowing tray, beside the field
