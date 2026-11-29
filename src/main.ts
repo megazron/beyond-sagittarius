@@ -26,6 +26,7 @@ import { ep3Ready } from './game/branch/episode3';
 import { UI } from './ui/ui';
 import { Cinematic } from './cinematic/cinematic';
 import { World } from './world/world';
+import { patchSceneFog } from './world/atmosphere';
 import { Player } from './game/player';
 import { Input } from './game/input';
 import { Game } from './game/game';
@@ -146,6 +147,15 @@ const vault = new Vault((k, sp) => ui.subtitle(k, sp), quality.name === 'mobile'
 film.small = quality.name === 'mobile';
 film.onWarmWorld = () => film.warmWorld((sc, cam) => { void renderer.prewarm(sc, cam, undefined, 15000).catch(() => {}); });
 const world = new World(quality);
+// A warm-up of the world compiles its materials as the draw will see them: the world puts its atmosphere into new
+// materials ('|atmo' in the program key) only on its own update tick, which does not run in the film. The cast and the
+// play's bodies put into the world for the film's warm-up were compiled without it, and the world's first draw built
+// all 41 programs again (GPU takes pods9 b1 and pods13 c1: 1.9 s and 6.2 s frozen; keys ~/bs-cap/pods13/key2.log)
+{
+  const prewarm = renderer.prewarm.bind(renderer), warm = renderer.warm.bind(renderer);
+  renderer.prewarm = (sc, cam, progress, maxMs) => { if (sc === world.scene) patchSceneFog(sc); return prewarm(sc, cam, progress, maxMs); };
+  renderer.warm = (sc, cam, ao) => { if (sc === world.scene) patchSceneFog(sc); return warm(sc, cam, ao); };
+}
 // a stage left behind is freed on the GPU, except whatever the planet and the films still draw (core/disposeTree.ts)
 setDisposeKeep(() => [world.scene, cine.scene]);
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 2400);

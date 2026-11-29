@@ -569,6 +569,9 @@ export class Montage {
       for (const x of saved) { if (x.parent) x.parent.add(x.c.root); else x.c.root.removeFromParent(); x.c.root.visible = x.v; }
       for (const [o, v] of shown) o.visible = v;
     }
+    // the cast now carry the world's atmosphere in their materials (main.ts patches the world before a warm-up): their
+    // programs for the film's own set, where they are drawn until the hit, are built too
+    compile(this.set.scene, this.set.camera);
   }
 
   /** Rolls the sequence; `done` fires at the end or on a skip. */

@@ -32,17 +32,28 @@ NOT signed off. Batch 1 = commit "Glitch sweep, tenth pass" on pods13 (CI run 46
   finger joints sit 1 to 2.7 cm under the clothes' skinned surface (meshIn). New anim_qa scenarios self_ribsR, self_armL,
   self_armR (+ _walk), last in the list; NOT budgeted yet (no budget entry = not gated): add them from CI's numbers.
 - KNEEL / e2_clay: the 5.0 cm jerk reproduces only in the full sequence (3.7 alone). Cause: kneelLegs dropped the hips
-  by the raw kneel while the legs follow its smoothstep. Now the drop uses the same eased weight: 3.7 in the full
-  sequence (fresh page), nothing else of MegaZroN's over budget. Budget restored to 4.9.
+  by the raw kneel while the legs follow its smoothstep. Budget restored to 4.9. But CI (run 46224961557) with the drop
+  on the smoothstep too: e2_bark/e2_coil arm and hand penetration 0.1 to 0.2 over and e2_resin jerk 0.2 over (Draxum,
+  Lyrra, first 3 to 4 frames: the hips sink slower). Ease-out on both (local anim_qa aqa1): worse first-frame jerks.
+  kneel4 (all seven bodies, full sequence, fresh page each): legs 0.5 mix + raw drop: e2_vine jerk 5.3 > 5.2; legs eased
+  + drop half way: e2_coil handPen 6.4 > 6.3 (e2_clay 4.4); legs 0.5 + drop eased: both. kneel5 (drop 0.3, 0.2, legs 0.75 +
+  drop 0.4) no better: the variants differ by the measures' own run-to-run noise (0.1 cm). Chosen: legs eased (the snap
+  fix whole), hips by (kneel + kw) / 2. If CI's anim_qa misses by 0.1, the other candidate is legs half eased + raw drop.
 - NIGHT FIGHT LIGHT COUNT: Combat.warmFight leaves the fire-light pool shown (dark) from the night's warm-up to the
   fight's end (hidden again after the compile, the scene drew 5 lights and the fight 9). GPU c1 (batch 1): the fight's
   start then built 3 programs (was 30), BUT the warm-up a tick into the scene built 34 programs IN VIEW: 7.7 s frozen.
   Batch 2: episode2 night() passes warmFight to passTime as `warm`: it runs under the time-pass black (hour set, pool
   shown) and the fade back in waits for the link (12 s cap). Not yet seen on the GPU.
-- FILM WORLD WARM-UP DOES NOT MATCH THE DRAW: GPU c1 with the warm-up at beat 88: the world's first draw at beat 240
-  still built all 41 programs (6.2 s frozen, worse than 1.9 s at hit-16). The warm-up's keys differ from the draw's.
-  ~/bs-cap/pods13/keyprobe.py (SwiftShader) diffs the full keys (queued, key1.log). Batch 2 puts the trigger back to
-  hit-16 until the cause is known.
+- FILM WORLD WARM-UP DID NOT MATCH THE DRAW: GPU c1 with the warm-up at beat 88: the world's first draw at beat 240
+  still built all 41 programs (6.2 s frozen, worse than 1.9 s at hit-16). keyprobe.py (SwiftShader, ultra, key2.log):
+  the draw's keys end in '|atmo', the warm-up's do not. world.ts patches its atmosphere into new materials only on its
+  own 2 s update tick (patchSceneFog), which does not run in the film. main.ts now wraps renderer.prewarm and
+  renderer.warm: a warm-up of world.scene patches it first. Montage.warmWorld then also warms the film's own set (the
+  cast carry the patch from then on). The trigger is back at hit-16. NOT yet seen on the GPU (take c2 queued).
+- WAKE RECOVERY CAMERA: the wake's camera is game.ts updateWake (arrivals.ts' scientist shots are not used: camera
+  false). It blended into the play camera behind him from 17.5 to 21 s, over the recovery (20.1 to 21.6 s). Now from
+  18.4 s it swings to in front of him on his right (him right of frame, clear of the chapter title), holds, and the play
+  camera takes over with a cut at 22.2 s. NOT yet seen on the GPU (c2).
 - FILM: GPU b1 film_end: a 4.6 s visible freeze early in the film (beat 16, the corridor, open.film cheat path) and a
   1.9 s visible freeze at beat 240 as the world is first drawn (Montage.warmWorld ran at hit-16 = 232, 3 s before).
   warmWorld now runs from the landings (beat 88). The beat-16 freeze: not looked at yet (check the New Game path).

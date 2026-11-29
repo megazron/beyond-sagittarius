@@ -499,9 +499,7 @@ const scientist: ArrivalDef = {
     key(21.6, UP, { limbs: { ...ARMS_DOWN }, bend: 0, face: { squint: 0.05 }, look: [0, 0.05] }),
     key(22.2, UP, { limbs: { ...ARMS_DOWN }, bend: 0, face: {}, look: [0, 0] }),
   ],
-  // (from 19.6, once he is up: in front of him, a little to his right, so the recovery is seen. The one camera behind him
-  // filmed the breath, the hand coming off and the shoulder roll from his back: GPU take pods9 b1)
-  shots: [{ t0: 0, t1: 19.6, from: [0, 1.5, -3], to: [0, 0.5, 0], fov: 50 }, { t0: 19.6, t1: 99, from: [1.3, 1.5, 4.1], to: [0, 1.2, 2], from2: [1.1, 1.45, 3.9], to2: [0, 1.25, 2], fov: 40 }],
+  shots: [{ t0: 0, t1: 99, from: [0, 1.5, -3], to: [0, 0.5, 0], fov: 50 }],
   fx: [
     { t: 0, blur: 1, double: 0.02, muffle: 1, ring: 1, black: 0.3 }, { t: 1.6, blur: 0.8, double: 0.015, muffle: 0.95, ring: 0.9 }, { t: 4, blur: 0.45, double: 0.008, muffle: 0.8, ring: 0.7 },
     { t: 7.6, blur: 0.3, double: 0.004, muffle: 0.6, ring: 0.5 }, { t: 8.2, blur: 0.35, tunnel: 0.35, red: 0.25, muffle: 0.55, ring: 0.5 }, { t: 9.4, blur: 0.15, tunnel: 0.1, muffle: 0.45, ring: 0.4 },

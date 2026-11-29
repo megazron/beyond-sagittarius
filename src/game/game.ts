@@ -737,10 +737,21 @@ export class Game {
     if (out) {
       const Y = this.player.yaw, pp = this.player.pos, r = new THREE.Vector3(Math.cos(Y), 0, -Math.sin(Y)), f = new THREE.Vector3(-Math.sin(Y), 0, -Math.cos(Y));
       scripted.position.copy(pp).addScaledVector(r, 2.3).addScaledVector(f, 0.4).add(new THREE.Vector3(Math.sin(w * 0.9) * 0.02, 0.75 + smoothstep(16, 19, w) * 0.5, 0));
+      const at = pp.clone().addScaledVector(f, -0.25).add(new THREE.Vector3(0, 0.35 + smoothstep(16, 19, w) * 0.6, 0));
+      // once he is up, round to in front of him (on his right), held through the recovery (a long breath, the hand off
+      // the ribs, the shoulder roll: arrivals.ts 20.1 to 21.6 s), him on the right of the frame clear of the chapter's
+      // title: the blend into the play camera behind him ran over the recovery and it was seen from his back (GPU take
+      // pods9 b1). The play camera takes over with a cut at the end
+      const k = easeInOut(smoothstep(18.4, 19.8, w));
+      if (k > 0) {
+        const front = pp.clone().addScaledVector(r, 1.15).addScaledVector(f, 2.1).add(new THREE.Vector3(0, 1.45, 0));
+        scripted.position.lerp(front, k);
+        at.lerp(pp.clone().addScaledVector(r, 0.55).add(new THREE.Vector3(0, 1.2, 0)), k);
+      }
       scripted.up.set(0, 1, 0);
-      scripted.lookAt(pp.clone().addScaledVector(f, -0.25).add(new THREE.Vector3(0, 0.35 + smoothstep(16, 19, w) * 0.6, 0)));
+      scripted.lookAt(at);
     }
-    const blend = easeInOut(smoothstep(17.5, 21, w));
+    const blend = out ? 0 : easeInOut(smoothstep(17.5, 21, w));
     cam.position.lerpVectors(scripted.position, tpPos, blend);
     cam.quaternion.slerpQuaternions(scripted.quaternion, tpQuat, blend);
     this.player.model.root.visible = out || blend > 0.05;
