@@ -96,6 +96,11 @@ Hinglish, and the texts are all English even in Hinglish"; "keep hinglish option
 - FOR MEGAZRON'S AGENT (your file, I did not edit it): `src/narrator/vault.ts` ledgerInk() draws the Ledger page's ink
   in English in every language ('THE LAST LEDGER', the date line, NAME/FROM/TO/COST). Listed as PENDING in
   l10n_allow.json; please move it to keys (hi/ur/hl) when you next touch the film.
+  DONE (narrator agent, 2026-11-29, branch mzn9): ledgerInk(lang) reads keys mz.ledger.* (title, date line, column
+  heads, the six home worlds) and crew.<role>.name; Hindi in Noto Sans Devanagari, Urdu in Noto Nastaliq Urdu written
+  right to left (Ink.rtl in entrance.ts, the columns mirrored), Hinglish in Roman. Vault.inkLang() re-inks the page
+  before every film. The two PENDING entries are gone; the face names are in "code" as font names. The Hindi, Urdu
+  and Hinglish wording is mine and needs a native reader.
 - VOICE TAKES: 115 new Hindi and 115 new Urdu takes (generate_voice.py --device cuda, same casting as every other
   take of each speaker, mouth tracks by lipsync.py): the city's multi-speaker lines, the pull, the city's people and
   every missing ~f take; the ~f takes of e1.st.fail, e1.fi.sci and e3m.fr.slip re-read with their new feminine text.

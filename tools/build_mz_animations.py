@@ -8,8 +8,9 @@ facing +Z. The film puts his root there and the stool where the capture's stool 
   mz_sit_idle   seated, small shifts, there and back       (loop)
   mz_sit_talk   seated; arms, hands and head of the standing talk loop on the seated loop, same length and clock (loop)
   mz_stand_up   up off the stool and a step away           (once)
-  mz_walk_in    a captured walk (CMU 07_01), in its own frame: it ends at the origin facing +Z as one foot passes
-                the other, where mz_sit_down starts; walkFrom (json) is where it comes from                 (once)
+  mz_walk_in    a captured slow walk that comes to a stop (CMU 16_34 "slow walk, stop"), in its own frame: it ends
+                standing at the origin facing +Z, where mz_sit_down starts; walkFrom (json) is where it comes
+                from                                                                                       (once)
 Run through ~/bin/heavy (numpy + the MakeHuman reference rig).
 """
 import json, os, sys
@@ -25,7 +26,12 @@ UP = (16.9, 19.3)         # up and away
 FPS = B.FPS
 
 
-WALK = '07_01'
+# (07_01 was a brisk 1.75 m/s walk at his 2.08 m, leaning 11 degrees back with the chin 22 down, cut at a passing foot
+# and played slowed to 0.8 and slower still into the stop: it read as slow motion, never as a man stopping. 16_34 is a
+# slow walk that stops on its own feet (scored with ~/megazron/films/v3e/walk_eval.py against 07_04/05, 08_04/11, 16_33,
+# 37_01, 82_09/14, 120_19, 132_45/46, 137_33: about 1.2 m/s and a 1.4 m stride at his height, 116 steps a minute,
+# upright, a small arm swing, no knee pop); it plays at its own speed)
+WALK = '16_34'
 
 
 def qmul(a, b):
@@ -73,17 +79,98 @@ def stand_means(ref, bones):
     return out
 
 
+def leg_ik(ref, T, hips, i, s, target):
+    """Upper and lower leg so the ankle reaches `target` (world), the knee kept in its own plane; the foot keeps its
+    world turn."""
+    from scipy.spatial.transform import Rotation
+    Rw, Pw = B.fk(ref, T, hips, i)
+    a, b, c = Pw[f'upperleg{s}'], Pw[f'lowerleg{s}'], Pw[f'foot{s}']
+    l1 = np.linalg.norm(ref.p(f'lowerleg{s}') - ref.p(f'upperleg{s}')); l2 = np.linalg.norm(ref.p(f'foot{s}') - ref.p(f'lowerleg{s}'))
+    t = target - a; d = float(np.clip(np.linalg.norm(t), abs(l1 - l2) + 1e-3, (l1 + l2) * 0.999)); tn = B.norm(t)
+    pole = b - a; pl = B.norm(pole - tn * (pole @ tn))
+    cosA = (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)
+    knee = a + tn * (l1 * cosA) + pl * (l1 * np.sqrt(max(0.0, 1 - cosA ** 2))); ank = a + tn * d
+    u0 = B.norm(ref.p(f'lowerleg{s}') - ref.p(f'upperleg{s}')); f0 = B.norm(ref.p(f'foot{s}') - ref.p(f'lowerleg{s}'))
+    h0 = np.cross(u0, f0); u1 = B.norm(knee - a); f1 = B.norm(ank - knee); h1 = np.cross(u1, f1)
+    if np.linalg.norm(h0) < 1e-6 or np.linalg.norm(h1) < 1e-6: return
+    Ru = B.frame2(u1, h1) @ B.frame2(u0, h0).T; Rl = B.frame2(f1, h1) @ B.frame2(f0, h0).T
+    par = Rw[ref.names[ref.par[ref.ix[f'upperleg{s}']]]]
+    Rfoot = Rw[f'foot{s}']
+    T[f'upperleg{s}'][i] = Rotation.from_matrix(par.T @ Ru).as_quat()
+    T[f'lowerleg{s}'][i] = Rotation.from_matrix(Ru.T @ Rl).as_quat()
+    T[f'foot{s}'][i] = Rotation.from_matrix(Rl.T @ Rfoot).as_quat()
+
+
+def clear_desk(ref, Tc, pc, seat, face, zmax=0.05):
+    """The captured man stood 30 to 50 cm in front of the stool and sat back onto it: at MegaZroN's desk (its edge 26 cm
+    in front of the stool) he stood inside it and walked through its corner (owner: "he is glitching through the
+    table"). His hips are kept at most `zmax` in front of the seat while he stands (the shift eased in and out), and
+    each foot takes the shift only while it is in the air, so nothing slides; a foot down keeps its place (leg IK).
+    Returns the clip and each foot's offset at its end (the seated clips take the same)."""
+    from scipy.ndimage import gaussian_filter1d
+    n = len(pc); Tc = {k: v.copy() for k, v in Tc.items()}
+    zs = (pc - seat) @ face
+    dl = gaussian_filter1d(np.minimum(0.0, zmax - zs), 4, mode='nearest')
+    dl = np.minimum(dl, 0.0)
+    F = {s: np.array([B.fk(ref, Tc, pc, i)[1][f'foot{s}'] for i in range(n)]) for s in 'LR'}
+    p2 = pc + dl[:, None] * face[None]
+    ends = {}
+    for s in 'LR':
+        y = F[s][:, 1]; v = np.r_[0, np.linalg.norm(np.diff(F[s][:, [0, 2]], axis=0), axis=1)] * FPS
+        down = (y < y.min() + 0.04) & (v < 0.3)
+        o = np.zeros(n); i = 0; cur = dl[0]
+        while i < n:
+            if down[i]: o[i] = cur; i += 1; continue
+            j = i
+            while j < n and not down[j]: j += 1
+            land = dl[min(j, n - 1)]
+            for q in range(i, j):
+                u = (q - i + 1) / (j - i + 1); u = u * u * (3 - 2 * u); o[q] = cur + (land - cur) * u
+            cur = land; i = j
+        ends[s] = float(o[-1])
+        for i in range(n): leg_ik(ref, Tc, p2, i, s, F[s][i] + (o[i] - dl[i]) * face + dl[i] * face)
+    # his hands too: turning to sit, his right hand swung 3.5 cm into the desk's near corner (probe q2, q3). While he
+    # stands and turns, a hand further than `zh` in front of the seat is brought back to it by the arm (two-bone IK,
+    # the elbow kept on its side), the correction eased over a few frames
+    from scipy.ndimage import gaussian_filter1d as g1, maximum_filter1d as m1
+    zh = 0.08  # (0.15: his fingers still reached 3.5 cm into the near corner for 10 frames, q4)
+    for sd in 'LR':
+        H, E, S0 = [], [], []
+        for i in range(n):
+            Pw = B.fk(ref, Tc, p2, i)[1]; H.append(Pw[f'hand{sd}']); E.append(Pw[f'lowerarm{sd}']); S0.append(Pw[f'upperarm{sd}'])
+        H, E, S0 = np.array(H), np.array(E), np.array(S0)
+        ex = np.maximum(0.0, (H - seat) @ face - zh)
+        ex = g1(m1(ex, 7), 2.0)
+        for i in range(n):
+            if ex[i] < 0.002: continue
+            pole = E[i] - (S0[i] + H[i]) / 2
+            B.two_bone(ref, Tc, p2, i, sd, H[i] - ex[i] * face, pole)
+    return Tc, p2, dl, ends
+
+
+def feet_offset(ref, Tc, pc, ends, face):
+    """Each foot `ends[s]` along `face` from where the clip puts it (the seated clips after clear_desk)."""
+    Tc = {k: v.copy() for k, v in Tc.items()}
+    for s in 'LR':
+        for i in range(len(pc)):
+            f = B.fk(ref, Tc, pc, i)[1][f'foot{s}']
+            leg_ik(ref, Tc, pc, i, s, f + ends[s] * face)
+    return Tc
+
+
 def walk_in(ref):
-    """A captured walk with its real path over the floor, in mz_sit_down's own frame: it ends at the origin facing +Z as
-    one foot passes the other (the nearest pose to standing), so the film holds his root still and crosses from the
-    last step into mz_sit_down's first frame."""
+    """A captured slow walk that stops, with its real path over the floor, in mz_sit_down's own frame: it ends at the
+    origin facing +Z standing still on both feet, so the film holds his root still and crosses from the stop into
+    mz_sit_down's first frame (the feet stay planted through the cross: character.ts setPlant)."""
     W, pos, joints = B.retarget(ref, WALK)
-    n = len(pos); a = int(0.15 * FPS)
-    # the passing moment: the feet nearest each other along the walk, in the last 45% of the take
-    d = joints['lfoot'] - joints['rfoot']
-    gap = np.hypot(d[:, 0], d[:, 2]) + np.abs(d[:, 1]) * 2
-    lo = int(n * 0.55); b = lo + int(np.argmin(gap[lo:n - 2]))
-    z = W['hips'][b - 6:b + 1, :, 2].mean(0)
+    n = len(pos); a = int(0.1 * FPS)
+    # the stop: the first frame after which the hips move less than 2 cm/s (scaled to the rig) for good
+    v = np.linalg.norm(np.gradient(pos[:, [0, 2]], axis=0), axis=1) * FPS
+    b = n - 1
+    while b > a + FPS and v[b - 1] < 0.05: b -= 1
+    b = min(n - 1, b + int(0.3 * FPS))
+    # facing: from where the walk heads in its last steps (the hips' travel), not the stance's yaw
+    z = pos[max(a, b - int(1.5 * FPS))] - pos[max(a, b - int(3.0 * FPS))]; z[1] = 0
     ang = np.arctan2(z[0], z[2])
     W, pos = B.apply_heading(W, pos, -ang)
     Y = B.heading_rot(-ang)
@@ -94,6 +181,7 @@ def walk_in(ref):
     T = {k: v[a:b + 1].copy() for k, v in Q.items()}
     T, p = B.smooth_clip(T, p, 2.2, 1.0, False)
     p[:, 0] -= p[-1, 0]; p[:, 2] -= p[-1, 2]
+    gap = np.zeros(n)
     low = 9.0
     for i in range(0, len(p), 3):
         _, Pw = B.fk(ref, T, p, i)
@@ -109,7 +197,7 @@ def walk_in(ref):
     # the clavicles now keep their step-by-step motion about his standing idle's own carriage)
     CARRY = ('neck', 'head', 'clavicleL', 'clavicleR')
     T = carry_to(T, CARRY, stand_means(ref, CARRY))
-    print(f'walk {WALK}: frames {a}..{b} of {n}, {len(p) / FPS:.2f}s, {np.hypot(p[0, 0], p[0, 2]):.2f} m to the origin from ({p[0, 0]:+.2f}, {p[0, 2]:+.2f}), feet {gap[b]:.3f} apart at the end')
+    print(f'walk {WALK}: frames {a}..{b} of {n}, {len(p) / FPS:.2f}s, {np.hypot(p[0, 0], p[0, 2]):.2f} m to the origin from ({p[0, 0]:+.2f}, {p[0, 2]:+.2f}), end speed {v[b]:.3f}')
     return T, p
 
 
@@ -169,6 +257,17 @@ def main():
         g = np.exp(-0.5 * (d / sig) ** 2); g /= g.sum(1, keepdims=True)
         q = m + 0.35 * (g @ q - m)
         Ti[k] = q / np.linalg.norm(q, axis=1, keepdims=True)
+    # where the stool is (under the seated hips) and which way he faces on it: the desk stands that way
+    seat = pi.mean(0)
+    Rw, _ = B.fk(ref, Ti, pi, 0)
+    fz = Rw['hips'][:, 2]
+    face = np.array([fz[0], 0.0, fz[2]]); face /= np.linalg.norm(face)
+    Ts, ps = made['mz_sit_down']
+    Ts, ps, dl, ends = clear_desk(ref, Ts, ps, seat, face)
+    made['mz_sit_down'] = (Ts, ps)
+    shift0 = dl[0] * face
+    print(f'sit_down: hips kept within 5 cm in front of the stool (shift {dl.min():+.2f} m at most, {dl[0]:+.2f} at the start); feet at the end {ends}')
+    Ti = feet_offset(ref, Ti, pi, ends, face)
     made['mz_sit_idle'] = (Ti, pi)
     made['mz_stand_up'] = cut(*UP)
     # the seated talk: the standing talk loop's arms, hands, neck and head on the seated body (every bone's rest turn is
@@ -198,13 +297,16 @@ def main():
             q = Tk[k] + d * (0.5 if k == 'chest' else 0.3)  # (0.6 on the head cocked it to one side for the whole speech)
             Tk[k] = q / np.linalg.norm(q, axis=1, keepdims=True)
     made['mz_sit_talk'] = (Tk, pi.copy())
-    # where the stool is: under the seated hips, and which way he faces on it
-    seat = pi.mean(0)
-    Rw, _ = B.fk(ref, Ti, pi, 0)
-    fz = Rw['hips'][:, 2]
     end = made['mz_stand_up'][1][-1]
     Rw2, _ = B.fk(ref, made['mz_stand_up'][0], made['mz_stand_up'][1], len(made['mz_stand_up'][1]) - 1)
     ez = Rw2['hips'][:, 2]
+    # the sit now starts where the desk lets him stand (shift0 from where the capture stood): every seated clip and the
+    # seat itself are moved by -shift0, so the walk still ends at the origin where the sit starts (JUNO's film uses the
+    # walk alone and stands at the origin after it)
+    sh = np.array([shift0[0], 0.0, shift0[2]])
+    for nm in ('mz_sit_down', 'mz_sit_idle', 'mz_sit_talk', 'mz_stand_up'):
+        made[nm] = (made[nm][0], made[nm][1] - sh[None])
+    seat = seat - sh; end = end - sh
     walk = walk_in(ref)
     made['mz_walk_in'] = walk
     g = Glb(); nodes = {}
