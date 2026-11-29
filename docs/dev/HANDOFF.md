@@ -46,7 +46,14 @@ Hinglish, and the texts are all English even in Hinglish"; "keep hinglish option
   e3d.hm.joke ("سلام", where Hindi says "नमस्ते"), and "rooh"/"ruhaani" (soul) in the Mir lines, which read neutral.
 
 ## 2026-11-29: glitch sweep, tenth pass (pods agent 11: worktree ~/bs-pods13, branch pods13 on main 7b024b58; probes ~/bs-cap/pods13)
-NOT signed off. Batch 1 = commit "Glitch sweep, tenth pass" on pods13 (CI run 46224961557). Kept current as it goes.
+NOT signed off. LANDED: main 77ea0938 by fast-forward from 7b024b58 (branch pods13c, CI run 46236292949 green on that
+sha; levels_smoke rerun once for "inventory did not open"). After it on branch pods13 (not landed): the wake shot's
+framing (him further right of the chapter title) and this note. Full GPU playthrough from New Game RUNNING unattended
+on 77ea0938: ~/bs-cap/pods13/post_land.sh (clean checkout ~/bs-pods13-land, dist-p13c) -> play/full.sh, segments
+play/p1..p12 (each joined, frames deleted, detect.txt, report.txt, sheets), progress in play/full.progress; touch
+play/STOP to stop after the current segment. Nobody has watched it yet. Owner's copies: Downloads/BS_Game_v1.1/
+glitch_sweep CLIP9_* with NOTES_9_zenvik_heals_himself.md, NOTES_9_fever_holds_night_GPU.md, NOTES_9_second_batch_GPU.md;
+pods_continuity AFTER9_* with NOTES_9_main_1573c379_jumps_and_mobile.md.
 - GPU, main 1573c379 (pods9 b0/b1, Windows Chrome, ultra): the old build's level-2 walk has his right hand clamped across
   his chest, hunched; after: levels 2 and 8 walk and run with free arms, no limp, no hand on the body. Owner's copy:
   Downloads/BS_Game_v1.1/glitch_sweep/CLIP9_zenvik_before_after.mp4 + NOTES_9_zenvik_heals_himself.md.
@@ -84,17 +91,22 @@ NOT signed off. Batch 1 = commit "Glitch sweep, tenth pass" on pods13 (CI run 46
   fight's end (hidden again after the compile, the scene drew 5 lights and the fight 9). GPU c1 (batch 1): the fight's
   start then built 3 programs (was 30), BUT the warm-up a tick into the scene built 34 programs IN VIEW: 7.7 s frozen.
   Batch 2: episode2 night() passes warmFight to passTime as `warm`: it runs under the time-pass black (hour set, pool
-  shown) and the fade back in waits for the link (12 s cap). Not yet seen on the GPU.
+  shown) and the fade back in waits for the link (12 s cap). GPU c2: the 7.7 s is gone (3.0 s of compile under the
+  black); about 1.0 s visible at the scene's start (12 programs) and 0.36 s at the fight's start remain.
 - FILM WORLD WARM-UP DID NOT MATCH THE DRAW: GPU c1 with the warm-up at beat 88: the world's first draw at beat 240
   still built all 41 programs (6.2 s frozen, worse than 1.9 s at hit-16). keyprobe.py (SwiftShader, ultra, key2.log):
   the draw's keys end in '|atmo', the warm-up's do not. world.ts patches its atmosphere into new materials only on its
   own 2 s update tick (patchSceneFog), which does not run in the film. main.ts now wraps renderer.prewarm and
   renderer.warm: a warm-up of world.scene patches it first. Montage.warmWorld then also warms the film's own set (the
-  cast carry the patch from then on). The trigger is back at hit-16. NOT yet seen on the GPU (take c2 queued).
+  cast carry the patch from then on). The trigger is back at hit-16. GPU c2: the world's first draw 1.4 s / 31 programs
+  (was 6.2 s / 41, 1.9 s on main before), plus 0.7 s / 16 at beat 232 (the set warm-up). 31 programs still differ:
+  NEXT: rerun ~/bs-cap/pods13/keyprobe.py (Q=ultra, seek earlier so the 40 s wait ends before the hit) on the new build.
+  The beat-16 freeze (cheat jump into the film): 1.6 s in c2 (4.6 to 4.9 s before).
 - WAKE RECOVERY CAMERA: the wake's camera is game.ts updateWake (arrivals.ts' scientist shots are not used: camera
   false). It blended into the play camera behind him from 17.5 to 21 s, over the recovery (20.1 to 21.6 s). Now from
   18.4 s it swings to in front of him on his right (him right of frame, clear of the chapter title), holds, and the play
-  camera takes over with a cut at 22.2 s. NOT yet seen on the GPU (c2).
+  camera takes over with a cut at 22.2 s. GPU c2: the recovery is seen from the front; the chapter title crossed his
+  chest: aim moved to r*1.05 (him about 3/4 across the frame), on pods13, not seen yet.
 - FILM: GPU b1 film_end: a 4.6 s visible freeze early in the film (beat 16, the corridor, open.film cheat path) and a
   1.9 s visible freeze at beat 240 as the world is first drawn (Montage.warmWorld ran at hit-16 = 232, 3 s before).
   warmWorld now runs from the landings (beat 88). The beat-16 freeze: not looked at yet (check the New Game path).

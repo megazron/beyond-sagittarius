@@ -746,7 +746,7 @@ export class Game {
       if (k > 0) {
         const front = pp.clone().addScaledVector(r, 1.15).addScaledVector(f, 2.1).add(new THREE.Vector3(0, 1.45, 0));
         scripted.position.lerp(front, k);
-        at.lerp(pp.clone().addScaledVector(r, 0.55).add(new THREE.Vector3(0, 1.2, 0)), k);
+        at.lerp(pp.clone().addScaledVector(r, 1.05).add(new THREE.Vector3(0, 1.2, 0)), k);
       }
       scripted.up.set(0, 1, 0);
       scripted.lookAt(at);
