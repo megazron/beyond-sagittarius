@@ -204,6 +204,11 @@ def spoken_text(raw, key, lang, strings, hi_strings, lexicon):
     return respell(text, lexicon.get(lang, {}))
 
 
+def script_stops(text: str) -> str:
+    """Hindi and Urdu full stops and question marks as ASCII, so a speaker's name after one starts a new part."""
+    return text.replace('।', '.').replace('۔', '.').replace('؟', '?')
+
+
 def scene_parts(text: str, cast: dict, default: str):
     """'Ammi: Did you eat? Me: I am eating.' -> [('ammi', 'Did you eat?'), ('scientist', 'I am eating.')].
     Only the names in `cast` start a new speaker, so 'Contents: one adapter' stays inside the line."""
@@ -242,29 +247,46 @@ def build_jobs(lang, voice_map, voices, direction, strings, hi_strings, lexicon,
             log(f'  WARN [{lang}] missing key {key}')
             continue
         if speaker == 'scene':
-            # several people in one line: each part in its own voice, joined afterwards (English only: the
-            # speaker names are matched in the English text; Hindi and Urdu play these in English with their subtitles)
-            if lang != 'en':
-                continue
+            # several people in one line: each part in its own voice, joined afterwards. The speaker names are matched
+            # in the line's own language (scenes.names, and scenes.names_l for Hindi and Urdu); a female player's take
+            # reads the line's g.f. text where it has one (the player's grammar, or how others speak to her)
             sc = voice_map['scenes']
+            names = sc['names'] if lang == 'en' else sc.get('names_l', {}).get(lang, {})
+            if not names:
+                continue
             d = direction['lines'].get(key) or {'emotion': 'dry', 'intensity': 0.5, 'pace': 1.0, 'pre': 0, 'post': 0.2, 'tags': [], 'fx': ''}
             for vkey, me in ((key, 'scientist'), (f'{key}~f', 'scientist_f')):
                 if only and not any(fnmatch.fnmatchcase(vkey, o) or fnmatch.fnmatchcase(key, o) for o in only):
                     continue
-                cast_map = {n: (me if w == 'scientist' else w) for n, w in sc['names'].items()}
-                fixed = sc.get('split', {}).get(key)
-                parts = [(me if w == 'scientist' else w, x) for w, x in fixed] if fixed else scene_parts(strings[key], cast_map, me)
-                if vkey.endswith('~f') and all(w != me for w, _ in parts):
+                fem = vkey.endswith('~f') and f'g.f.{key}' in strings
+                raw = strings[f'g.f.{key}'] if fem else strings[key]
+                cast_map = {n: (me if w == 'scientist' else w) for n, w in names.items()}
+                fixed = (sc.get('split', {}) if lang == 'en' else sc.get('split_l', {}).get(lang, {})).get(key)
+                parts = [(me if w == 'scientist' else w, x) for w, x in fixed] if fixed else scene_parts(script_stops(raw), cast_map, me)
+                if vkey.endswith('~f') and not fem and all(w != me for w, _ in parts):
                     continue  # the player says nothing here: one take serves both
+                hi_parts = None
+                if lang == 'ur':
+                    # Urdu is read through Devanagari: each part next to the same part of the Hindi line
+                    hraw = hi_strings.get(f'g.f.{key}') if fem else None
+                    hraw = hraw or hi_strings.get(key, '')
+                    hnames = {n: (me if w == 'scientist' else w) for n, w in sc.get('names_l', {}).get('hi', {}).items()}
+                    hfixed = sc.get('split_l', {}).get('hi', {}).get(key)
+                    hp = [(me if w == 'scientist' else w, x) for w, x in hfixed] if hfixed else scene_parts(script_stops(hraw), hnames, me)
+                    hi_parts = [x for _, x in hp] if [w for w, _ in hp] == [w for w, _ in parts] else None
                 for i, (who, seg) in enumerate(parts):
                     cast = voices['speakers'][who]
                     c = {**voices['defaults'], **cast.get('all', {}), **cast.get(lang, {})}
                     pd = {**d, 'pre': 0, 'post': 0}
                     pd.update(sc.get('direction', {}).get(who, {}))
                     ex, cfg, temp = direction['emotions'][pd['emotion']]
-                    job = {'lang': lang, 'key': f'{vkey}@{i}', 'speaker': who, 'text': respell(display_text(clean_text(seg, lang, key)), lexicon.get(lang, {})),
+                    text = display_text(clean_text(seg, lang, key))
+                    if lang == 'ur':
+                        from ur2deva import urdu_line_to_devanagari
+                        text = urdu_line_to_devanagari(text, hi_parts[i] if hi_parts else '')[0]
+                    job = {'lang': lang, 'key': f'{vkey}@{i}', 'speaker': who, 'text': respell(text, lexicon.get(lang, {})),
                            'dir': pd, 'cast': c, 'exaggeration': round(min(1.2, ex * (0.6 + 0.8 * pd['intensity'])), 3), 'cfg': cfg,
-                           'temperature': temp, 'ref': f"{c['ref']}_en"}
+                           'temperature': temp, 'ref': f"{c['ref']}_{'en' if lang == 'en' else 'hi'}"}
                     job['fx'] = [x for x in (direction['fx'].get(pd['fx']), c.get('fx')) if x]
                     h = turbo_hash(job, vkey, lang, turbo)
                     h = h or hashlib.sha1(json.dumps({'v': SCRIPT_VERSION, **{k: v for k, v in job.items() if k != 'key'}},

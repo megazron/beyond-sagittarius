@@ -69,14 +69,20 @@ class Voice {
   /** The language he is heard in right now (the narrator's film times its end to it). */
   get spoken(): Lang { return this.lang; }
 
-  /** The language a take is spoken in: the game's, or English where that language has no take of it. */
+  /** Is there a take of this file in this language (generated or recorded)? */
+  private inLang(l: Lang, file: string) { return this.takes[l]?.[file] !== undefined || this.index[l]?.[file] !== undefined; }
+  /** The language a take is spoken in: the game's, or English only where that language has no take of it at all. */
   private langOf(file: string): Lang {
-    const has = (l: Lang) => this.takes[l]?.[file] !== undefined || this.index[l]?.[file] !== undefined;
-    return has(this.lang) || !has('en') ? this.lang : 'en';
+    return this.inLang(this.lang, file) || !this.inLang('en', file) ? this.lang : 'en';
   }
-  private has(file: string): boolean {
-    const l = this.langOf(file);
-    return this.takes[l]?.[file] !== undefined || this.index[l]?.[file] !== undefined;
+  private has(file: string): boolean { return this.inLang(this.langOf(file), file); }
+  /** Lines heard in English because the spoken language has no take of them (missing data: written down once per line
+   *  and read by tools/l10n_smoke.py, which wants none). */
+  english: { key: string; lang: Lang }[] = [];
+  private englishOnce(file: string) {
+    if (this.english.some((e) => e.key === file && e.lang === this.lang)) return;
+    this.english.push({ key: file, lang: this.lang });
+    console.warn(`[voice] no ${this.lang} take of ${file}: English plays`);
   }
 
   private seconds(file: string): number {
@@ -97,10 +103,15 @@ class Voice {
   private file(key: string): string | null {
     if (!this.index[this.lang]) return null;
     const ids = Array.from(tDefault(key).matchAll(/\{[nf]:([a-z]+)\}/g)).map((m) => m[1]);
-    // a female player has her own take of the line, grammar included
-    if (playerFemale() && this.has(`${key}~f`)) return `${key}~f`;
+    const own = (f: string) => this.inLang(this.lang, f);
+    // a female player has her own take of the line, grammar included; a take in the spoken language always wins over
+    // an English one (a Hindi player never hears English because only the English line had a female take)
+    if (playerFemale() && own(`${key}~f`)) return `${key}~f`;
     // only the recorded default name may ever be spoken
     if (ids.some(isRenamed) || (playerFemale() && ids.includes('scientist'))) { const anon = `${key}~anon`; return this.has(anon) ? anon : null; }
+    if (own(key)) return key;
+    // English only where the spoken language has no take of the line at all (play() writes it down)
+    if (playerFemale() && this.has(`${key}~f`)) return `${key}~f`;
     return this.has(key) ? key : null;
   }
 
@@ -144,6 +155,7 @@ class Voice {
     const f = this.file(key);
     if (!f) return null;
     const dur = this.seconds(f);
+    if (this.lang !== 'en' && this.langOf(f) === 'en') this.englishOnce(f);
     // a line that starts while another is still being said cuts it off: written down, so tests can refuse it
     const left = this.remaining();
     if (left > 0.25 && this.lastKey && this.lastKey !== key) { this.cuts.push({ cut: this.lastKey, by: key, left: Math.round(left * 100) / 100 }); if (this.cuts.length > 200) this.cuts.shift(); }
