@@ -30,7 +30,7 @@ jobs:
           - { name: build and typecheck, nobrowser: true, run: 'npx tsc --noEmit -p . && python3 tools/voice_check.py && python3 tools/spoiler_check.py dist && python3 tools/story_seal.py check && python3 tools/story_seal.py check --file src/game/branch/episode2.sealed && python3 tools/story_seal.py check --file src/game/branch/episode3.sealed && python3 tools/story_seal.py check --file src/game/branch/opening.sealed && python3 tools/story_seal.py check --file src/game/branch/mystery.sealed && python3 tools/story_seal.py check --file src/game/branch/l10n.sealed && python3 tools/cheat_snapshots.py check && npx esbuild tools/mystery_test.ts --bundle --platform=node --format=esm --outfile="$RUNNER_TEMP/mt.mjs" --log-level=warning && node "$RUNNER_TEMP/mt.mjs"' }
           # every player-visible key in Hindi, Urdu and Hinglish (plain and sealed), no English literal shown to the
           # player, no code that picks English on its own (tools/l10n_audit.py; what may stay English is in l10n_allow.json)
-          - { name: l10n_check, nobrowser: true, run: 'python3 tools/l10n_audit.py --strict --only text --only code' }
+          - { name: l10n_check, nobrowser: true, run: 'python3 tools/l10n_audit.py --strict' }
           - { name: smoke, run: 'python tools/smoke.py --quality web --out "$RUNNER_TEMP/shots"' }
           - { name: levels_smoke, run: 'python tools/levels_smoke.py --quality web --shots "$RUNNER_TEMP/shots"' }
           # Episode Two (levels 11 to 14) from a level 11 save, twice: one set of choices each way
@@ -86,6 +86,9 @@ jobs:
           - { name: cheat_L21, run: 'python tools/cheat_smoke.py --levels 21-21' }
           # the Ledger's questions: the board, closing beats from cheat points, "previously" on Continue
           - { name: mystery_smoke, run: 'python tools/mystery_smoke.py --quality web' }
+          # Hindi, Urdu and Hinglish played through the opening, a cutscene, a level start, a closing beat and the Ledger:
+          # no line heard in English and no key shown in English (the game's own voice and subtitle records)
+          - { name: l10n_smoke, run: 'python tools/l10n_smoke.py --quality web' }
           - { name: combat, run: 'node --experimental-strip-types tools/combat/sim_test.ts && node --experimental-strip-types tools/combat/pose_test.ts && python tools/combat/play_test.py' }
           - { name: anim_qa, run: 'python tools/anim_qa.py --serve --every 0 --out "$RUNNER_TEMP/anim_qa.json"' }
           - { name: anim_qa_pixels, run: 'python tools/anim_qa.py --serve --every 15 --only zenvik,nuvexa,custom_f_social --out "$RUNNER_TEMP/anim_qa_px.json"' }
