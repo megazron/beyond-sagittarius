@@ -17,7 +17,7 @@ import { FINGER_R, fingerTip, type Character } from '../characters/character';
 export interface Capsule { a: THREE.Vector3; b: THREE.Vector3; r: number }
 /** Which capsule the hand grips, where along it (0 at a, 1 at b) and where on the palm it lies (0 the wrist, 1 the knuckles). */
 export interface GripSocket { cap: number; along: number; palm: number }
-export interface HandRow { gap: number; pen: number; penAt: string; off: number; jump: number; body: number; seat: number; side: boolean; wrist: number[]; tips: number[][] }
+export interface HandRow { gap: number; pen: number; penAt: string; off: number; jump: number; body: number; seat: number; side: boolean; wrist: number[]; tips: number[][]; roots: number[][]; elbow: number[] }
 export interface GripRow { t: number; shot: string; L: HandRow | null; R: HandRow | null }
 
 const V = () => new THREE.Vector3();
@@ -55,14 +55,14 @@ export class GripProbe {
     const kn = roots.reduce((s, p) => s.add(p), V()).multiplyScalar(1 / Math.max(1, roots.length));
     const palmPts = [0.3, 0.6, 0.9].map((k) => wrist.clone().lerp(kn, k));
     const lc = caps.map((q) => ({ a: q.a, b: q.b, r: q.r }));
-    // fingers: every segment sampled; palm. penAt: which (finger 1 the thumb, segment 1 to 3; or the palm) in which part
+    // fingers: every segment sampled; palm. penAt: which (f<finger, 1 the thumb>s<segment 1 to 3>, or p<palm point>) '>' the part
     let pen = -9, penAt = '';
-    const depth = (pw: THREE.Vector3, rr: number, what: string) => { const p = loc(pw); lc.forEach((q, j) => { const d = q.r + rr - segDist(p, q.a, q.b); if (d > pen) { pen = d; penAt = `${what} in part ${j}`; } }); };
+    const depth = (pw: THREE.Vector3, rr: number, what: string) => { const p = loc(pw); lc.forEach((q, j) => { const d = q.r + rr - segDist(p, q.a, q.b); if (d > pen) { pen = d; penAt = `${what}>${j}`; } }); };
     for (let i = 0; i + 1 < joints.length; i++) {
       if (i % 4 === 3) continue; // tip to next finger's root is not a segment
-      for (const k of [0, 0.5, 1]) depth(joints[i].clone().lerp(joints[i + 1], k), FINGER_R, `finger ${Math.floor(i / 4) + 1} segment ${(i % 4) + 1}`);
+      for (const k of [0, 0.5, 1]) depth(joints[i].clone().lerp(joints[i + 1], k), FINGER_R, `f${Math.floor(i / 4) + 1}s${(i % 4) + 1}`);
     }
-    palmPts.forEach((p, i) => depth(p, 0.012, `palm ${i}`));
+    palmPts.forEach((p, i) => depth(p, 0.012, `p${i}`));
     let gap = 0, off = 0;
     if (sock) {
       const q = lc[sock.cap], g = V();
@@ -92,6 +92,6 @@ export class GripProbe {
     const ls = loc(shoulder), gx = sock ? lc[sock.cap].a.x : 0;
     const side = sock ? Math.abs(gx) < 1e-3 || Math.sign(ls.x) === Math.sign(gx) : true;
     const f4 = (v: number) => +v.toFixed(4);
-    return { gap: f4(gap), pen: f4(pen), penAt, off: f4(off), jump: f4(jump), body: f4(body), seat: f4(seatD), side, wrist: lw.toArray().map(f4), tips: tips.map((p) => loc(p).toArray().map(f4)) };
+    return { gap: f4(gap), pen: f4(pen), penAt, off: f4(off), jump: f4(jump), body: f4(body), seat: f4(seatD), side, wrist: lw.toArray().map(f4), tips: tips.map((p) => loc(p).toArray().map(f4)), roots: joints.filter((_, i) => i % 4 === 0).map((p) => loc(p).toArray().map(f4)), elbow: loc(elbow).toArray().map(f4) };
   }
 }
