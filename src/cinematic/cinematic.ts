@@ -841,9 +841,12 @@ export class Cinematic {
     // hauls the yoke back and turns it against the roll, and the buffeting shakes it. The yoke shows her inputs and the
     // attitude display shows the flight, from the same numbers; her hands go with the yoke because they are on it.
     const D0 = S + 42.6;
+    let d1Shot: Shot | undefined; // set when D1 is made (below)
     const flight = () => {
       // (the film's timeline, not the wall clock: the clock runs on while a line holds the timeline, and a seek skips it)
-      const tau = Math.max(0, this.time - D0), fail = clamp((tau - 6.4) / 7.2, 0, 1);
+      // (from D1's own start as the voice fit has stretched it: from the written S + 42.6 the stretches before it put
+      // the flight seconds ahead, the correction failing in D1 already)
+      const tau = Math.max(0, this.time - (d1Shot?.start ?? D0)), fail = clamp((tau - 6.4) / 7.2, 0, 1);
       const roll = 0.08 + 0.03 * tau + easeInOut(fail) * 0.9, pitch = -0.1 - 0.5 * fail;
       const haul = 0.6 + 0.4 * smoothstep(0, 6.4, tau), buffet = 0.3 + 0.7 * smoothstep(4, 13, tau);
       return { roll, pitch, haul, buffet, tt: this.clockT };
@@ -887,6 +890,7 @@ export class Cinematic {
         this.shake = 0.01;
       },
     });
+    d1Shot = this.shots[this.shots.length - 1];
     // D2 insert: her hands on the yoke, from in front, low by the panel: knuckles tight, hauling back. Between the
     // "come on"s a held breath
     this.vcue(S + 45.0, 'pull.pilot', () => { ui.subtitle('pull.pilot', 'crew.pilot.name'); this.pilot.say(voice.duration('pull.pilot') ?? 3.9); });
