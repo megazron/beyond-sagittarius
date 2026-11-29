@@ -677,6 +677,56 @@
           "The door slides shut, then gently falls off the other side."
         ]
       ]
+    },
+    "names_l": {
+      "hi": {
+        "अम्मी": "ammi",
+        "मैं": "scientist",
+        "क्लर्क": "clerk",
+        "लॉकर": "locker",
+        "स्काइव्रा": "explorer",
+        "बोल्ज़ार": "builder",
+        "नुवेक्सा": "social",
+        "ड्रैक्सम": "strong",
+        "लिर्रा": "medic"
+      },
+      "ur": {
+        "امی": "ammi",
+        "میں": "scientist",
+        "کلرک": "clerk",
+        "لاکر": "locker",
+        "اسکائیورا": "explorer",
+        "بولزار": "builder",
+        "نووِیکسا": "social",
+        "ڈریکسم": "strong",
+        "لِرّا": "medic"
+      }
+    },
+    "split_l": {
+      "hi": {
+        "city.done.tram": [
+          [
+            "builder",
+            "पकड़, पकड़... हो गया। टिकेगा।"
+          ],
+          [
+            "scientist",
+            "दरवाज़ा बंद होता है, फिर आराम से दूसरी तरफ़ गिर जाता है।"
+          ]
+        ]
+      },
+      "ur": {
+        "city.done.tram": [
+          [
+            "builder",
+            "پکڑ، پکڑ... ہو گیا۔ ٹکے گا۔"
+          ],
+          [
+            "scientist",
+            "دروازہ بند ہوتا ہے، پھر آرام سے دوسری طرف گر جاتا ہے۔"
+          ]
+        ]
+      }
     }
   }
 }

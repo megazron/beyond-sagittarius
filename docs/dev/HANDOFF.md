@@ -6,6 +6,31 @@ and owns scenes, dialogue, choices, cutscenes and voices; I do not edit its file
 
 Read first: `MECHANICS_NOTES.md` (why the rules are what they are), then `src/combat/index.ts` (the API).
 
+## 2026-11-29 languages: Hindi, Urdu and Hinglish all the way through (l10n agent: worktree ~/bs-l10n, branch l10n1)
+Owner: "Not all the dialogues are properly working: in between English comes out even though it's in Hindi, Urdu,
+Hinglish, and the texts are all English even in Hinglish"; "keep hinglish option as well". NOT signed off.
+- AUDIT: `python3 tools/l10n_audit.py [--list] [--strict] [--only text|voice|code]` (what may stay English, with a
+  reason, is in `tools/l10n_allow.json`). First run on main 734cc7c9: TEXT hi 19, ur 19, hl 2111 (2094 keys with no
+  Hinglish: 1642 i18n, 250 fight words, 202 sealed); VOICE hi 103, ur 103 takes missing, so English played (the
+  multi-speaker city lines were never voiced in hi/ur, the pull, the city's people, and every female-player ~f take of
+  the player's own lines); CODE: voice.ts picked an English ~f take over a Hindi plain one, the WebGL message and the
+  fight's mouse-button hints were English literals.
+- RUNTIME: `voice.ts` plays a take in the spoken language before any English one; English only where that language
+  has no take of the line at all, written down in `voice.english` and logged once. `tIn()` logs and records
+  (`englishShown`) every key shown in English for want of a translation. Both read by tests via `__bs.l10n`.
+- HINGLISH: `src/i18n/hl.json` now has every public key (Roman-script Hindi-English, feminine forms where Hindi has
+  them). Sealed story text in Hinglish, and feminine forms Hindi/Urdu were missing, live in my own sealed file
+  `src/game/branch/l10n.sealed` (private master ~/bs-story/l10n.json; seal with `python3 tools/story_seal.py seal
+  ~/bs-story/l10n.json --file src/game/branch/l10n.sealed`), loaded by `branch/l10n.ts` with `addMissingStrings`: it
+  only fills keys no other file has, so when a story file gets its own `hl` for a key, that one wins. Story agents:
+  add `hl` to your own masters as you go; no need to touch mine.
+- VOICE PIPELINE: multi-speaker lines (`speaker: scene`) are voiced in hi/ur now: speaker names per language in
+  voice.json `scenes.names_l`, splits in `scenes.split_l`; a ~f take reads the line's g.f. text when it has one.
+- FOR MEGAZRON'S AGENT (your file, I did not edit it): `src/narrator/vault.ts` ledgerInk() draws the Ledger page's ink
+  in English in every language ('THE LAST LEDGER', the date line, NAME/FROM/TO/COST). Listed as PENDING in
+  l10n_allow.json; please move it to keys (hi/ur/hl) when you next touch the film.
+- CI: `l10n_check` (text and code, strict). Voice joins it once the missing takes are recorded.
+- Machine-authored translations: they need a native reader before release.
 ## 2026-11-29: glitch sweep, tenth pass (pods agent 11: worktree ~/bs-pods13, branch pods13 on main 7b024b58; probes ~/bs-cap/pods13)
 NOT signed off. Batch 1 = commit "Glitch sweep, tenth pass" on pods13 (CI run 46224961557). Kept current as it goes.
 - GPU, main 1573c379 (pods9 b0/b1, Windows Chrome, ultra): the old build's level-2 walk has his right hand clamped across

@@ -2,7 +2,7 @@
 to 4K. Fails if any of them runs out of its box, past its line count or off the screen (src/ui/fit.ts has the
 slots and the rules: wrap, then shrink to the slot's smallest size, then an ellipsis that opens on a tap).
 
-Usage: python3 tools/text_fit.py [--before] [--out report.json] [--sizes 360x640,...] [--langs en,hi,ur]
+Usage: python3 tools/text_fit.py [--before] [--out report.json] [--sizes 360x640,...] [--langs en,hi,ur,hl]
 --before also measures every slot with fitting switched off, to see what the game did without it.
 """
 import argparse
@@ -61,7 +61,7 @@ def main():
     ap.add_argument("--before", action="store_true")
     ap.add_argument("--out", default="")
     ap.add_argument("--sizes", default="")
-    ap.add_argument("--langs", default="en,hi,ur")
+    ap.add_argument("--langs", default="en,hi,ur,hl")
     args = ap.parse_args()
     langs = args.langs.split(",")
     want = args.sizes.split(",") if args.sizes else PHONES + SCREENS

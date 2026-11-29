@@ -72,8 +72,10 @@ const KEYS = { attack: ['Mouse0'], aim: ['Mouse2'], alt: ['KeyG'], block: ['KeyQ
 const PAD = { attack: 7, aim: 6, dodge: 1, block: 4, alt: 5, weapon: 3, kit: 12, sneak: 11, sprint: 10 };
 const PAD_TAKEN = new Set(Object.values(PAD));
 const GLYPH: Record<string, [string, string, string]> = { // keyboard and mouse, pad, touch
-  attack: ['left mouse', 'RT', '●'], aim: ['right mouse', 'LT', '◎'], alt: ['G', 'RB', '↗'], dodge: ['V', 'B', '↻'], block: ['Q', 'LB', '▲'], sneak: ['X', 'R3', '~'], kit: ['T', 'D-pad ↑', '≡'], weapon: ['R', 'Y', '⇄'],
+  attack: ['cb.key.lmb', 'RT', '●'], aim: ['cb.key.rmb', 'LT', '◎'], alt: ['G', 'RB', '↗'], dodge: ['V', 'B', '↻'], block: ['Q', 'LB', '▲'], sneak: ['X', 'R3', '~'], kit: ['T', 'D-pad ↑', '≡'], weapon: ['R', 'Y', '⇄'],
 };
+/** A glyph as the player reads it: the mouse buttons are words in the game's language (cb.key.*), the rest are keys. */
+const glyph = (g: string, dev: number) => { const s = GLYPH[g]?.[dev] ?? ''; return s.startsWith('cb.key.') ? t(s) : s; };
 const v = new THREE.Vector3(), v2 = new THREE.Vector3();
 
 export class Combat {
@@ -670,7 +672,7 @@ export class Combat {
     if (c.hints.includes(id)) return;
     c.hints.push(id);
     const dev = this.d.input.device === 'pad' ? 1 : this.d.input.device === 'touch' ? 2 : 0;
-    this.d.ui.toast(t(`cb.hint.${id}`, { k: GLYPH[key]?.[dev] ?? '' }));
+    this.d.ui.toast(t(`cb.hint.${id}`, { k: glyph(key, dev) }));
   }
   /** What to press for the game's own interact (E) on the device in use. */
   private keyName(_a: 'interact') { const dev = this.d.input.device; return dev === 'pad' ? 'X' : dev === 'touch' ? t('cb.tapPrompt') : 'E'; }
@@ -1305,7 +1307,7 @@ export class Combat {
   teachHtml(w: WeaponId) {
     const dev = this.d.input.device, di = dev === 'pad' ? 1 : dev === 'touch' ? 2 : 0, W = WEAPONS[w];
     const TB: Record<string, string> = { attack: 'atk', aim: 'aim', alt: 'alt', block: 'blk', dodge: 'dge' };
-    const cap = (g: string) => di === 2 ? `<span class="tb"><svg viewBox="0 0 24 24">${ICON[TB[g]]}</svg></span>` : di === 1 ? `<span class="pc">${GLYPH[g][1]}</span>` : `<kbd>${GLYPH[g][0]}</kbd>`;
+    const cap = (g: string) => di === 2 ? `<span class="tb"><svg viewBox="0 0 24 24">${ICON[TB[g]]}</svg></span>` : di === 1 ? `<span class="pc">${GLYPH[g][1]}</span>` : `<kbd>${glyph(g, 0)}</kbd>`;
     const row = (keys: string[], text: string) => `<div class="r"><span class="k">${keys.map(cap).join('+')}</span><span>${t(text)}</span></div>`;
     const rows: string[] = [];
     if (W.ranged) { rows.push(row(['attack'], 'cb.t.draw')); if (di !== 2) rows.push(row(['aim'], 'cb.t.aimView')); }

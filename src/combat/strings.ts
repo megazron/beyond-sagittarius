@@ -4,6 +4,8 @@ import { addStrings } from '../i18n';
 
 // key, English, Hindi, Urdu
 const S: [string, string, string, string][] = [
+  ['cb.key.lmb', 'left mouse', 'बायाँ माउस', 'بایاں ماؤس'],
+  ['cb.key.rmb', 'right mouse', 'दायाँ माउस', 'دایاں ماؤس'],
   ['cb.w.fists', 'Hands', 'हाथ', 'ہاتھ'],
   ['cb.w.rock', 'Stone', 'पत्थर', 'پتھر'],
   ['cb.w.flake', 'Stone flake', 'पत्थर की धार', 'پتھر کی دھار'],
