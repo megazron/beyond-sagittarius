@@ -1606,7 +1606,7 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     }
     // the left hand steadies the piece (and holds it at the finish); the right works it
     if (lh) return out.copy(W).addScaledVector(side, 0.08).add(V1.set(0, 0.02, 0));
-    const u = strokeAt(T, 0.35, 0.6);
+    const u = strokeAt(T, 0.35, 0.8);
     // held up in front of the chest (no thing given) the blows are shorter, from the elbow more than the shoulder (a full
     // lift there took the right elbow into the chest)
     const lift = T.at ? 0.22 : 0.15, back = T.at ? 0.05 : 0;

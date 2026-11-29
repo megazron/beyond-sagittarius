@@ -82,10 +82,10 @@ const HOLDS: Scenario[] = [
   { name: 'spear_run', v: 3.4, sec: 2, hold: (x) => spear(x, 0, 0.03 * Math.sin(x.k * 0.6)), crewOnly: true },
   { name: 'stone_carry_walk', v: 1.3, sec: 3, setup: (x) => x.c.setProp('stone'), hold: (x) => ({ R: item(x, [-0.18, 1.1, 0.26], [0.3, 0, 1], [0, 1, 0], 0.035) }) },
   { name: 'stone_chest_2h', v: 1.0, sec: 3, hold: (x) => ({ R: item(x, [0, 1.08, 0.33], [0.2, 0.3, 1], [1, 0.2, 0], 0.06), L: item(x, [0, 1.08, 0.33], [-0.2, 0.3, 1], [-1, 0.2, 0], 0.06) }) },
-  { name: 'stone_knap', sec: 3, setup: (x) => { x.c.setKneel(true, true, true); x.c.setLimbs({ bend: 0.5 }); x.c.setProp('stone'); },
+  { name: 'stone_knap', sec: 3, setup: (x) => { x.c.setKneel(true, true); x.c.setProp('stone'); },
     hold: (x) => { const top = ease(tri(x.k * x.dt * 1.6)); return { R: item(x, [-0.03, KNAP.y + 0.08 + 0.14 * top, KNAP.out + 0.02], [0.4, -0.6, 1], [0, -1, 0], 0.035), L: item(x, [0.035, KNAP.y, KNAP.out], [-0.2, 0, 1], [0, 1, 0], 0.04) }; } },
   // the hand drill as level 4 plays it (src/game/drill.ts: on his heels, the back bent, the board DRILL.out out)
-  { name: 'drill', sec: 4, setup: (x) => { x.c.setKneel(true, true, true); x.c.setLimbs({ bend: 0.55 }); }, crewOnly: true,
+  { name: 'drill', sec: 4, setup: (x) => { x.c.setKneel(true, true); x.c.setLimbs({ bend: 0.55 }); }, crewOnly: true,
     hold: (x) => { const H = handDrill(x.k * x.dt, x.c.root.localToWorld(new THREE.Vector3(0, 0.02, DRILL.out)), x.D(0, 0, 1), x.D(-1, 0, 0), DRILL_PASSES); return { R: H.R, L: H.L }; } },
   // the vine tested on the first night (src/game/night.ts vines), and fixing with nothing given (crafting, a trap set:
   // combat.ts) and at a thing on the ground
