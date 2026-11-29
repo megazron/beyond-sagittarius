@@ -1619,7 +1619,7 @@ export class Cinematic {
     if (this.ins.cockpit.visible) { this.pilot.root.updateMatrixWorld(); this.pilot.animate('stand', 0, 0, this.clockT, dt); this.yokeLog(); this.pilotParked = false; }
     // hidden with her cockpit: told so once (the rig then poses her the frame she shows; never told, it posed her one
     // frame in four as a body not drawn, and the cut's frame could be one it skipped)
-    else if (!this.pilotParked) { this.pilot.animate('stand', 0, 0, this.clockT, 0); this.pilotParked = true; }
+    else if (!this.pilotParked && !this.pilot.root.visible) { this.pilot.animate('stand', 0, 0, this.clockT, 0); this.pilotParked = true; }
     this.shotLabel = label;
     if (label) this.logCut(label, t < 39 ? 'journey' : 'pull');
     this.camera.lookAt(this.lookTarget);
