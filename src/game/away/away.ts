@@ -379,9 +379,10 @@ export class Away {
         // chest and the thing, so his head, arm and the thing are all in it; held for the whole job.)
         const mid = new THREE.Vector3(pp.x + (first.x - pp.x) * 0.6, Math.max(pp.y + 1.25, (pp.y + 1.45 + first.y) / 2), pp.z + (first.z - pp.z) * 0.6);
         const secs = Math.min(6, k.steps.reduce((a, s) => a + (s.secs ?? STEP_SECS[s.kind] ?? 1.5), 0) + 0.3);
-        // from whichever side has room (a wall beside him: the other side; neither: no framing)
-        for (const sg of [-1, 1]) {
-          const from = mid.clone().addScaledVector(side, 1.7 * sg).addScaledVector(f, -0.35).setY(pp.y + 1.85);
+        // from whichever place has room, his right first: beside him, then behind his right shoulder (the pack: the fridge
+        // stands at his right, and the shot fell back to his left, the hands hidden again: GPU take after9), then the left
+        for (const [sk, bk] of [[-1.7, -0.35], [-1.2, -1.2], [-0.6, -1.7], [1.7, -0.35], [1.2, -1.2]]) {
+          const from = mid.clone().addScaledVector(side, sk).addScaledVector(f, bk).setY(pp.y + 1.85);
           if ((this.stage?.clearance?.(pp.x, pp.z, from.x, from.z) ?? 1) > 0.95) { this.cut = { from, to: mid, t: secs, fov: 46 }; break; }
         }
       }
