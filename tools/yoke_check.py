@@ -91,6 +91,8 @@ for name, rows, grips in results:
         for shot in sorted({x[1] for x in hs}):
             sh = [x[2] for x in hs if x[1] == shot]
             print(f'  {shot}: ' + ', '.join(f"{k} {max(h[k] for h in sh) * 100:.2f}" for k in ('off', 'gap', 'pen', 'jump', 'body', 'seat')) + f' cm over {len(sh)} frames')
+        mid = hs[len(hs) // 2]
+        print(f"  frame {mid[0]} ({mid[1]}) in the control's frame: wrist {mid[2]['wrist']} elbow {mid[2].get('elbow')} finger roots {mid[2].get('roots')} tips {mid[2]['tips']}")
         wrong = [x for x in hs if not x[2]['side']]
         if wrong: bad.append(f'{name} {sd} hand on the other grip at {wrong[0][0]} ({len(wrong)} frames)')
 for x in bad: print('FAIL', x)
