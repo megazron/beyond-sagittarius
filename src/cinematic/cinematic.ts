@@ -8,7 +8,7 @@ import { Cutscene, Beat, addCutsceneRig, type SceneBranch } from './cutscene';
 import { departScene, fightScene, stageDeck, seatAt } from './scenes';
 import { GripProbe, type Capsule, type GripRow } from './gripcheck';
 import { t } from '../i18n';
-import { createCharacter, Character, CrewId, CrewPose, type Dir, type Face, type Limbs } from '../characters/character';
+import { createCharacter, graspWrist, Character, CrewId, CrewPose, type Dir, type Face, type Limbs } from '../characters/character';
 import { flail, mixLimbs, nz, FALL, STANDING } from './montage';
 import { defaultLook, type PlayerLook, type CrewSkins } from '../characters/custom';
 import { createInserts, type Inserts } from './inserts';
@@ -834,8 +834,8 @@ export class Cinematic {
     // (radius: how far out from the palm the horn's axis sits, a little over the horn's own 19 mm: the palm's skin is
     // thicker than the bone line's offset allows for; the fingers close on the horn itself, wrap)
     const wrapOf = () => ({ a: V(0, 0, 0), b: V(0, 0, 0), r: 0.019 });
-    const YH = { L: { at: V(0, 0, 0), fingers: V(0, 0, -1), palm: V(1, 0, 0), radius: 0.025, grasp: true, along: 0.88, rigid: true, elbow: [0.85, -1, -0.15] as Dir, wrap: wrapOf() },
-      R: { at: V(0, 0, 0), fingers: V(0, 0, -1), palm: V(-1, 0, 0), radius: 0.025, grasp: true, along: 0.88, rigid: true, elbow: [0.85, -1, -0.15] as Dir, wrap: wrapOf() } };
+    const YH = { L: { at: V(0, 0, 0), fingers: V(0, 0, -1), palm: V(1, 0, 0), radius: 0.027, grasp: true, along: 0.88, rigid: true, elbow: [0.85, -1, -0.15] as Dir, wrap: wrapOf() },
+      R: { at: V(0, 0, 0), fingers: V(0, 0, -1), palm: V(-1, 0, 0), radius: 0.027, grasp: true, along: 0.88, rigid: true, elbow: [0.85, -1, -0.15] as Dir, wrap: wrapOf() } };
     // The flight, on the film's own clock from the cockpit's first frame (each shot restarting it made the roll jump at
     // cuts): the pull rolls the liner and drops its nose, slowly, then hard once the correction fails (D3's display); she
     // hauls the yoke back and turns it against the roll, and the buffeting shakes it. The yoke shows her inputs and the
@@ -853,7 +853,7 @@ export class Cinematic {
       ins.stick.position.z = -0.4 + 0.05 * f.haul + Math.sin(tt * 2.3) * 0.004 * f.buffet;
       // turned against the roll (a wheel has its stops: 0.5 rad), the buffet on top
       ins.stick.rotation.z = -0.5 * Math.tanh(1.2 * f.roll) + (Math.sin(tt * 4.1) * 0.006 + Math.sin(tt * 7.3) * 0.003) * f.buffet;
-      ins.yokeHold(YH);
+      ins.yokeHold(0.014 + YH.L.radius, YH); // (palmOff: the hold's palm offset, about 0.16 of a palm's length, plus the grasp radius)
       return f;
     };
     const YCAPS: Capsule[] = ins.yokeCaps();
@@ -866,7 +866,11 @@ export class Cinematic {
       if (!this.gripRows.length) probe.reset();
       const seat = ins.seatParts.map((m) => new THREE.Box3().setFromObject(m));
       const on = this.pilotGrip.on;
-      this.gripRows.push({ t: +this.clockT.toFixed(3), shot: this.shotNow, L: probe.hand(this.pilot, 'L', ins.stick.matrixWorld, YCAPS, on ? { cap: 0, along: ins.yokeSocket, palm: YH.L.along } : null, seat), R: probe.hand(this.pilot, 'R', ins.stick.matrixWorld, YCAPS, on ? { cap: 1, along: ins.yokeSocket, palm: YH.R.along } : null, seat) });
+      // where the hold puts each wrist for its socket (character.ts graspWrist, with her own palm's length)
+      const sockWrist = (sd: 'L' | 'R') => { const h = YH[sd], r = this.pilot.root, hd = r.getObjectByName(`hand${sd}`), f3 = r.getObjectByName(`finger3_1${sd}`);
+        if (!hd || !f3) return undefined; const pl = hd.getWorldPosition(V(0, 0, 0)).distanceTo(f3.getWorldPosition(V(0, 0, 0)));
+        return graspWrist(V(0, 0, 0), h.at, h.fingers, h.palm, h.radius, pl, h.along); };
+      this.gripRows.push({ t: +this.clockT.toFixed(3), shot: this.shotNow, L: probe.hand(this.pilot, 'L', ins.stick.matrixWorld, YCAPS, on ? { cap: 0, along: ins.yokeSocket, palm: YH.L.along, wrist: sockWrist('L') } : null, seat), R: probe.hand(this.pilot, 'R', ins.stick.matrixWorld, YCAPS, on ? { cap: 1, along: ins.yokeSocket, palm: YH.R.along, wrist: sockWrist('R') } : null, seat) });
     };
     shotAt(S + 42.6, S + 44.8, {
       enter: () => { this.setVisible('cockpit'); d.uBHPos.value.set(-6, 4, -160); ins.attitude(0, 0); ins.mfd(['THRUST', '112%'], ['NAV', 'DEVIATION +2.1°'], '#ffb347'); yoke(); this.pilot.setHold(YH, true); this.pilotGrip.on = true; this.pilot.setGrip('both', { shape: 'grip', radius: 0.019 });
