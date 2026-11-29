@@ -1243,9 +1243,10 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
     // and her note by the plate, in her hand
     { const note = plane(0.15, 0.11, new THREE.MeshStandardMaterial({ roughness: 0.9, map: canvasTex(256, 188, (g) => { g.fillStyle = '#fbf3d9'; g.fillRect(0, 0, 256, 188); g.fillStyle = '#2a3a8a'; g.font = 'italic 600 21px Barlow, "Noto Sans Devanagari", "Noto Nastaliq Urdu", sans-serif'; label('city.note.mum').split('|').forEach((l, i) => g.fillText(l, 14, 34 + i * 30, 228)); }) }), 11.28, KITCHEN_TOP + 0.003, 62.0, 0);
       note.rotation.set(-Math.PI / 2, 0, 0.15); note.name = 'mumNote'; note.userData.keep = true; }
-    // the bag open on the counter, the jacket folded beside it (where her note says)
-    const bag = box(0.52, 0.36, 0.28, new THREE.MeshStandardMaterial({ color: 0x2c4a6a, roughness: 0.8 }), 12.38, KITCHEN_TOP + 0.18, KITCHEN_FRONT - 0.2); bag.name = 'bag'; bag.userData.keep = true; jobBits.bag = bag;
-    const jacket = box(0.36, 0.06, 0.3, new THREE.MeshStandardMaterial({ color: 0x7a3b2e, roughness: 0.95 }), 12.82, KITCHEN_TOP + 0.03, KITCHEN_FRONT - 0.16); jacket.rotation.y = 0.15; jacket.name = 'jacket'; jacket.userData.keep = true; jobBits.jacket = jacket;
+    // the bag open on the counter, the jacket folded beside it (where her note says); the jacket on his left, the bag on his
+    // right: the right hand works out from his middle towards the job's shot (it crossed his front to a bag on his left)
+    const bag = box(0.44, 0.36, 0.28, new THREE.MeshStandardMaterial({ color: 0x2c4a6a, roughness: 0.8 }), 12.88, KITCHEN_TOP + 0.18, KITCHEN_FRONT - 0.2); bag.name = 'bag'; bag.userData.keep = true; jobBits.bag = bag;
+    const jacket = box(0.36, 0.06, 0.3, new THREE.MeshStandardMaterial({ color: 0x7a3b2e, roughness: 0.95 }), 12.3, KITCHEN_TOP + 0.03, KITCHEN_FRONT - 0.16); jacket.rotation.y = 0.15; jacket.name = 'jacket'; jacket.userData.keep = true; jobBits.jacket = jacket;
     const rug = add(new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.6), over(new THREE.MeshStandardMaterial({ roughness: 1, map: canvasTex(512, 352, (g) => {
       g.fillStyle = '#8e2b2b'; g.fillRect(0, 0, 512, 352); g.strokeStyle = '#e8c27a'; g.lineWidth = 14; g.strokeRect(20, 20, 472, 312);
       g.fillStyle = '#e8c27a'; g.beginPath(); g.moveTo(256, 110); g.lineTo(330, 176); g.lineTo(256, 242); g.lineTo(182, 176); g.closePath(); g.fill();
@@ -2227,7 +2228,7 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
   });
   def('pack', () => {
     // pack: the jacket off the counter, into the open bag beside it, the bag zipped
-    const st = V(12.66, FLOOR, 62.44), jk = jobBits.jacket, bag = jobBits.bag, tj = jk.position.clone().add(V(0, 0.03, 0.05)), tb = bag.position.clone().add(V(0.05, 0.18, 0.06)), tz = bag.position.clone().add(V(0.2, 0.18, 0.11)), tz2 = bag.position.clone().add(V(-0.08, 0.18, 0.11));
+    const st = V(12.66, FLOOR, 62.44), jk = jobBits.jacket, bag = jobBits.bag, tj = jk.position.clone().add(V(0, 0.03, 0.05)), tb = bag.position.clone().add(V(0.05, 0.18, 0.06)), tz = bag.position.clone().add(V(-0.12, 0.18, 0.11)), tz2 = bag.position.clone().add(V(0.16, 0.18, 0.11));
     job.pack = { stand: st, face: V(12.65, KITCHEN_TOP, 61.6), prop: { name: 'kitchen counter (jacket and bag)', box: new THREE.Box3(V(10.4, FLOOR, 61.56), V(14.6, KITCHEN_TOP, KITCHEN_FRONT)).union(boxOf(jk)).union(boxOf(bag)), solid: new THREE.Box3(V(10.4, FLOOR, 61.56), V(14.6, KITCHEN_TOP, KITCHEN_FRONT)) },
       steps: [
         { kind: 'use', at: tj, touch: tj, palm: DOWN, secs: 1.3, contactAt: 0.62, contact: toHand(jk, 0.04) },
