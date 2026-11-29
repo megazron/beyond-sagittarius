@@ -1209,7 +1209,7 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
       note.rotation.set(-Math.PI / 2, 0, 0.15); note.name = 'mumNote'; note.userData.keep = true; }
     // the bag open on the counter, the jacket folded beside it (where her note says)
     const bag = box(0.52, 0.36, 0.28, new THREE.MeshStandardMaterial({ color: 0x2c4a6a, roughness: 0.8 }), 12.38, KITCHEN_TOP + 0.18, KITCHEN_FRONT - 0.2); bag.name = 'bag'; bag.userData.keep = true; jobBits.bag = bag;
-    const jacket = box(0.36, 0.06, 0.3, new THREE.MeshStandardMaterial({ color: 0x7a3b2e, roughness: 0.95 }), 12.9, KITCHEN_TOP + 0.03, KITCHEN_FRONT - 0.18); jacket.rotation.y = 0.15; jacket.name = 'jacket'; jacket.userData.keep = true; jobBits.jacket = jacket;
+    const jacket = box(0.36, 0.06, 0.3, new THREE.MeshStandardMaterial({ color: 0x7a3b2e, roughness: 0.95 }), 12.82, KITCHEN_TOP + 0.03, KITCHEN_FRONT - 0.16); jacket.rotation.y = 0.15; jacket.name = 'jacket'; jacket.userData.keep = true; jobBits.jacket = jacket;
     const rug = add(new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.6), over(new THREE.MeshStandardMaterial({ roughness: 1, map: canvasTex(512, 352, (g) => {
       g.fillStyle = '#8e2b2b'; g.fillRect(0, 0, 512, 352); g.strokeStyle = '#e8c27a'; g.lineWidth = 14; g.strokeRect(20, 20, 472, 312);
       g.fillStyle = '#e8c27a'; g.beginPath(); g.moveTo(256, 110); g.lineTo(330, 176); g.lineTo(256, 242); g.lineTo(182, 176); g.closePath(); g.fill();
@@ -2200,7 +2200,8 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
     // the parcel: the code on the locker's screen, its door swings open, the parcel out, held in both hands
     const scr = jobBits.lockerScreen, door = jobBits.lockerDoor, pc = jobBits.parcel, sd = -1;
     const st = V(sd * (FRONT + SHOP_ROOM.depth - 0.45 - 0.38), FLOOR, 30.0), ts = scr.position.clone().add(V(-sd * 0.02, -0.1, 0.06)), tc = pc.position.clone().add(V(-sd * 0.15, 0.02, 0));
-    job.parcel = { stand: st, face: V(sd * (FRONT + SHOP_ROOM.depth), 1.2, 30.0), prop: { name: 'Lamazon lockers', solid: new THREE.Box3(V(sd * (FRONT + SHOP_ROOM.depth), FLOOR, 30 - 2.42), V(sd * (FRONT + SHOP_ROOM.depth - 0.45), FLOOR + 2.3, 29.99)), // (the cabinet beside the open cell: the hand goes into the cell)
+    job.parcel = { stand: st, face: V(sd * (FRONT + SHOP_ROOM.depth), 1.2, 30.0), prop: { name: 'Lamazon lockers', solid: new THREE.Box3(V(sd * (FRONT + SHOP_ROOM.depth), FLOOR, 30 - 2.42), V(sd * (FRONT + SHOP_ROOM.depth - 0.42), FLOOR + 2.3, 29.99)), // (from 3 cm behind its face: a fingertip on the screen is not in it)
+      // (the cabinet beside the open cell: the hand goes into the cell)
       box: new THREE.Box3(V(sd * (FRONT + SHOP_ROOM.depth), FLOOR, 30 - 2.42), V(sd * (FRONT + SHOP_ROOM.depth - 0.47), FLOOR + 2.3, 30 + 2.42)) },
       steps: [
         { kind: 'use', at: wrist(ts, st, 0.07, 0.0), touch: ts, secs: 1.5 },
@@ -2213,7 +2214,7 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
     const st = V(7.32, FLOOR, 12.56), glass = add(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.026, 0.085, 12), new THREE.MeshStandardMaterial({ color: 0xd88a3a, roughness: 0.15, transparent: true, opacity: 0.85 })));
     glass.position.set(7.02, CHAI_TOP + 0.043, 12.66); glass.name = 'chaiGlass'; glass.userData.keep = true;
     const tg = glass.position.clone().add(V(0, 0.02, 0));
-    job.chai = { stand: st, face: V(6.4, 1.2, 13.2), prop: { name: 'chai stall table (glass)', box: new THREE.Box3(V(5.72, FLOOR, 11.92), V(7.08, CHAI_TOP, 13.28)).union(boxOf(glass)), solid: new THREE.Box3(V(5.72, FLOOR, 11.92), V(7.08, CHAI_TOP, 13.28)) },
+    job.chai = { stand: st, face: V(6.4, 1.2, 13.2), prop: { name: 'chai stall table (glass)', box: new THREE.Box3(V(5.72, FLOOR, 11.92), V(7.08, CHAI_TOP, 13.28)).union(boxOf(glass)), solid: new THREE.Box3(V(5.91, FLOOR, 12.11), V(6.89, CHAI_TOP, 13.09)) }, // (the square inside the round top: its corners are air)
       steps: [
         { kind: 'use', at: wrist(tg, st, 0.06, 0.03), touch: tg, secs: 1.2, contactAt: 0.6, contact: hide(glass) },
         { kind: 'drink', secs: 2.4 },
