@@ -98,6 +98,9 @@ export class Player {
   private backS = 0;
   private turnS = 0;
   private zoomS = 0;
+  /** wallHard (the city): the follow camera's swing round towards the open side, and its rise over the shoulder, when a
+   * wall squeezes it in (eased; back to nothing once the view behind you is open again). */
+  private swingS = 0; private swingW = 0; private liftS = 0;
   /** Stages other than Verdaxis set their own gravity, and let you jump across open gaps. */
   physics = { gravity: 14, jump: 5.2, gaps: false };
   /** What the body's wounds allow (game/injury.ts): a share of the speed and the jump, and whether it can sprint. */
@@ -363,7 +366,7 @@ export class Player {
   snapCamera() {
     this.focus.copy(this.pos);
     this.yawS = this.yaw; this.pitchS = this.pitch; this.distS = this.camDist; this.ceilS = 0; this.keepX = 0; this.keepZ = 0;
-    this.fovKick = 0; this.bobK = 0; this.lean = 0; this.dip = 0; this.dipV = 0; this.backS = 0; this.turnS = 0; this.zoomS = 0;
+    this.fovKick = 0; this.bobK = 0; this.lean = 0; this.dip = 0; this.dipV = 0; this.backS = 0; this.turnS = 0; this.zoomS = 0; this.swingS = 0; this.swingW = 0; this.liftS = 0;
     if (this.camera.fov !== this.baseFov) { this.camera.fov = this.baseFov; this.camera.updateProjectionMatrix(); }
     this.overS = this.combat?.over ?? 0; this.capS = Math.min(this.camDist, this.combat?.dist ?? this.camDist);
     this.camClip = 1; this.camDt = 1; // (a cut: pulled in at once)
@@ -399,7 +402,24 @@ export class Player {
     let pitchV0 = this.pitchS + (this.crowdRise ? (Math.min(this.pitchS, -0.38) - this.pitchS) * this.crowdS : 0) - back * 0.12 - turnK * 0.07;
     // a view that looks down steeply from low (spear fishing): the camera stays low behind the shoulder, only the look tips down
     if (this.combat?.lowCam !== undefined) pitchV0 = Math.max(pitchV0, this.combat.lowCam);
-    const yawV = this.yawS + back * 2.75 + this.turnS, pitchV = pitchV0;
+    const yawB = this.yawS + back * 2.75 + this.turnS;
+    // (wallHard, the city: in a corner, or walking along a wall with it behind you, the camera pulled in to the wall and
+    // the frame was nearly all blank wall (the owner, 2026-11-29). It swings round, up to 60 deg, to where the line from
+    // your head is open, and rises a little over your shoulder while it is still in close)
+    if (this.wallHard && back < 0.01 && !this.combat) {
+      const cl = (yw: number) => this.forest.clearance(this.focus.x, this.focus.z, this.focus.x + Math.sin(yw) * this.camDist, this.focus.z + Math.cos(yw) * this.camDist, 0.4, 2);
+      const c0 = cl(yawB), cs = this.swingW ? cl(yawB + this.swingW) : c0;
+      if (c0 > 0.8) this.swingW = 0;
+      else if (cs < 0.55) {
+        let bo = 0, bc = c0;
+        for (const o of [0.35, -0.35, 0.7, -0.7, 1.05, -1.05]) { const c = cl(yawB + o) - Math.abs(o) * 0.12; if (c > bc + 0.2) { bc = c; bo = o; } }
+        this.swingW = bo;
+      }
+      this.swingS += (this.swingW - this.swingS) * e(1.6);
+      const cn = cl(yawB + this.swingS);
+      this.liftS += (Math.min(1, Math.max(0, (0.5 - cn) / 0.5)) * 0.28 - this.liftS) * e(2.5);
+    } else { this.swingW = 0; this.swingS += (0 - this.swingS) * e(3); this.liftS += (0 - this.liftS) * e(3); }
+    const yawV = yawB + this.swingS, pitchV = pitchV0 - this.liftS;
     // soft collision: pull in fast when a trunk blocks the view, ease back out slowly
     const want = this.orbit(tmpA, this.focus, yawV, pitchV, this.camDist, true);
     // (the line from the head to the camera is no lower than the lower of its two ends above the ground under them)
