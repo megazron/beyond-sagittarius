@@ -112,7 +112,7 @@ export class UI implements CineUI {
     clearTimeout(this.subTimer);
     if (key && !quiet) voice.play(key);
     if (!key || !this.subtitlesOn) { el.classList.add('hidden'); return; }
-    // a line that names its own speakers ("Ammi: ... Me: ...") needs no name in front; one that starts with the
+    // a line that names its own speakers ("Mum: ... Me: ...") needs no name in front; one that starts with the
     // speaker's own name says it once
     let who = speakerKey ? this.subT(speakerKey) : '', text = this.subT(key);
     if (who && text.startsWith(`${who}:`)) text = text.slice(who.length + 1).trim();

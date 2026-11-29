@@ -36,7 +36,7 @@ Mir (Drexon) looks like a real person but speaks with an original synthetic voic
 | Yuvax (hermit) | old, dry, knowing | Kokoro bm_lewis | pitch -1, pace 0.92 |
 | Pello (traveller) | weary complaining tourist | Kokoro bm_daniel | pace 0.97 |
 | Mir / Drexon (cameo) | deadpan, flat, calm, in a suit | Kokoro am_echo | pace 0.97 |
-| Ammi (the player's mother, on a call) | warm, worried, firm | LibriTTS-R 3576 | pace 0.97 |
+| Mum (the player's mother, on a call; speaker id `ammi`) | warm, worried, firm | LibriTTS-R 3576 | pace 0.97 |
 | Chai uncle | deep, slow, amused | LibriTTS-R 2803 | pitch -1 |
 | Rishta aunty | bright, quick, nosy | LibriTTS-R 2035 | pitch +0.5, pace 1.05 |
 | Capple clerk | quick, bored salesman | LibriTTS-R 2086 | pace 1.04 |
@@ -49,7 +49,7 @@ Mir (Drexon) looks like a real person but speaks with an original synthetic voic
 | Parcel locker | a cheerful machine | LibriTTS-R 6295 | band-limited, bit-crushed |
 | The liner's pilot | steady, working hard, heard over the intercom | the pharmacist's LibriTTS-R voice, faster | intercom band, compressed |
 
-Lines several people speak (`"Ammi: Did you eat? Me: ..."`, the friends' `"Draxum: ..."` in Zenvora) are marked
+Lines several people speak (`"Mum: Did you eat? Me: ..."`, the friends' `"Draxum: ..."` in Zenvora) are marked
 `scene` in `src/i18n/voice.json`: each person's part is rendered in their own voice and the parts are joined with a
 short beat between speakers.
 
