@@ -422,6 +422,10 @@ export class Cinematic {
 
   private setVisible(group: 'earth' | 'mars' | 'giant' | 'interior' | 'deep' | 'home' | 'cockpit') {
     this.ins.cockpit.visible = group === 'cockpit';
+    // the pilot shown and hidden with her cockpit: a body inside a hidden group is still 'visible' to the rig, which
+    // then poses it one frame in four (not drawn): the cut into D1 showed her standing pose's arms for a frame, then her
+    // hands jumped 58 cm onto the yoke (yoke_check). Hidden, the rig poses her at once the frame she shows again.
+    this.pilot.root.visible = group === 'cockpit';
     this.earth.group.visible = group === 'earth';
     this.ring.visible = group === 'earth';
     this.mars.visible = group === 'mars';
@@ -834,7 +838,8 @@ export class Cinematic {
     // attitude display shows the flight, from the same numbers; her hands go with the yoke because they are on it.
     const D0 = S + 42.6;
     const flight = () => {
-      const tau = Math.max(0, this.clockT - D0), fail = clamp((tau - 6.4) / 7.2, 0, 1);
+      // (the film's timeline, not the wall clock: the clock runs on while a line holds the timeline, and a seek skips it)
+      const tau = Math.max(0, this.time - D0), fail = clamp((tau - 6.4) / 7.2, 0, 1);
       const roll = 0.08 + 0.03 * tau + easeInOut(fail) * 0.9, pitch = -0.1 - 0.5 * fail;
       const haul = 0.6 + 0.4 * smoothstep(0, 6.4, tau), buffet = 0.3 + 0.7 * smoothstep(4, 13, tau);
       return { roll, pitch, haul, buffet, tt: this.clockT };
