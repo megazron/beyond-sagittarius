@@ -101,7 +101,14 @@ with sync_playwright() as pw:
     # first a lap that loads whatever loads on first sight, then the reference: what is left after it, at the flat
     walk(page, ROUTE)
     page.evaluate(f"__bs.awayTeleport({HOME[0]}, {HOME[1]}, 3.14)")
+    # the reference waits for what the lap set loading to be in (two reads 8 s apart the same, 48 s at most): on a busy
+    # runner it was read at 865 geometries while the town was still coming in (1470 on the others), and the town that
+    # arrived after it read as a leak (pods14b, run 46252655079)
     ref = settle(page)
+    for _ in range(5):
+        nxt = settle(page)
+        if nxt['geo'] == ref['geo'] and nxt['tex'] == ref['tex']: break
+        ref = nxt
     print('reference after one lap', ref, flush=True)
     # 1. the route search from far out, each time to a fresh target (no cached route)
     for i, (x, z) in enumerate(FAR):
