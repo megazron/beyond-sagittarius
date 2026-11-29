@@ -6,22 +6,50 @@ and owns scenes, dialogue, choices, cutscenes and voices; I do not edit its file
 
 Read first: `MECHANICS_NOTES.md` (why the rules are what they are), then `src/combat/index.ts` (the API).
 
-## 2026-11-29: glitch sweep, eleventh pass (pods agent 12: worktree ~/bs-pods13, branch pods14b on main 4fa023b4 (pods14 was on pods13d 42ecc5ee); probes ~/bs-cap/pods14)
-NOT signed off. IN PROGRESS (this section is rewritten as it goes).
+## 2026-11-29: glitch sweep, eleventh pass (pods agent 12: worktree ~/bs-pods13, branches pods14..pods14d, pods15; probes ~/bs-cap/pods14)
+NOT signed off. LANDED: main 2c736539 by fast-forward from 4fa023b4 (branch pods14d, CI run 46266906315 green on that
+sha, no reruns): 42ecc5ee (the wake shot) + the items below. After it, branch pods15 (NOT landed): level 21's pot shot.
+Owner's copies: Downloads/BS_Game_v1.1/glitch_sweep CLIP10_p1_* + NOTES_10_pass11_first_batch.md (also in pods_continuity).
+- WAKE: GPU take d1 (~/bs-cap/pods14/d1, build of da2cd644): the chapter title sits left of him, clear. Done as asked.
 - FIGHT-READY STANCE: combat.ts passed `threat` (an aware hostile within 30 m) to FightBody as "armed": he walked the
-  level-18 fever with both fists up while something watched from the trees. Now the fists come up while a fight runs,
-  while he aims, or for a hostile within 8 m (14 m when it is in windup or strike). `engaged` and the HUD are unchanged.
+  level-18 fever with both fists up. Now up while a fight runs, he aims, or a hostile is within 8 m (14 m in windup or
+  strike). `engaged` and the HUD unchanged. d1: arms down walking the fever. Not seen with a creature close.
 - MOBILE: touch toasts beside the vitals under the goal (top 62, start 160 px; two at most); a world prompt that would
-  fall in the stick's area (style.css .joy-zone: lower 70 % of the left 48 %) is moved just right of it (ui.ts track).
-- L21 HARVEST: the wide's camera is the first of seven places with nothing near the lens or across its first 4 m
-  (Episode3.clearView: forest obstacles incl. the house, crowns, solids); row pieces within 1 m of a close shot's lens
-  are hidden for that shot (rowsNear), shown again on the next beat and at the end.
-- SELF HOLDS: the rib hold on the front of the ribs (nx 0.6, nf 0.8, higher), fingers forward round towards the middle;
-  selfTurn eases the hand's fingers and palm from the clip's own to the hold's with the hold's weight (the let-go dip).
-- tools/anim_qa.py prints "no budget yet: SCENARIO {...}" for unbudgeted scenarios: budget self_* from that CI line.
-- Probes: ~/bs-cap/pods14/legprobe.py (prints PEAK per phase and HOOKS, so a quiet run shows numbers), keyprobe rerun
-  key3 (seek 222, ultra). GPU kit: ~/bs-cap/pods14/mkplan_c.py -> plan_d1 (desktop) / plan_m1 (mobile L17, L20), run.sh,
-  chain_d.sh SHA (builds the fixed worktree ~/bs-pods14-take into dist-p14a).
+  fall in the stick's area (style.css .joy-zone: lower 70 % of the left 48 %) moves just right of it (ui.ts track).
+  Mobile take m1 (L17, L20, rect dump ov_m_*.json) is queued in ~/bs-cap/pods14/chain_d.sh after d1: read it.
+- L21 HARVEST: Episode3.clearView picks the wide's camera (seven places; obstacles incl. the house, crowns, solids);
+  rowsNear hides row pieces within 1 m of a close shot's lens. d1: no brown slabs in the close shots; the NEW WIDE IS
+  VERY DARK (it picked a shaded place): needs a light check or a different order of places. pods15: the pot on its own
+  ground (it sank into the slope: grain fell on bare earth) and filmed from the pot's far side (was 0.3 m from him).
+- SELF HOLDS: ribs hold on the front of the ribs (nx 0.6, nf 0.8, len*0.48), fingers forward round; selfTurn eases the
+  hand's fingers and palm from the clip's own to the hold's by the hold's weight (the let-go dip). anim_qa (CI): worst
+  armPen 2.7 cm (self_armL_walk) where probe self3 had 3.4 cm fingers in. Budgets added (x1.1 + 1; clothPx from the
+  pixel job x1.25 + 30). d1 while held: pen 0, gap 2 to 3 cm. Clips d_hold_* recorded, not watched.
+- CI: tools/anim_qa.py prints "no budget yet: ..." for unbudgeted scenarios. soak_smoke: the reference after the first
+  lap waits until two reads agree (pods14b read 865 geometries while the town loaded, 1470 on other runs: a false leak).
+- PLAYTHROUGH (post_land.sh -> play/full.sh on 77ea0938, from New Game): p1 recorded and joined (title to level 6,
+  ~/bs-cap/pods13/play/p1/p1.mp4; video time is about 13 s behind probe.jsonl time). The detectors/sheets step and
+  segments p2.. are still queued (play/full.progress). Seen in p1:
+  * L4 fire (video ~917 s): his arms jump from the drill pose to a hunched arms-back pose with no cut as the fire catches
+    (probe: upperarmL 90 deg in one frame, also level 5 at probe 1053 s). Mostly his back in frame. NOT FIXED.
+  * Film end, New Game: the film is the rendered VIDEO (filmvideo.ts; Playwright's Chromium cannot play it, so SwiftShader
+    probes and cheat takes run the real-time film instead). No stall at its start (the beat-16 freeze is cheat-path
+    only). At its end: warmWorld at hit-16 is a 1.0 s long task while the video plays (its title shot is never drawn in
+    the video path: consider skipping it when film.videoOn), then a 5.1 s long task under the wake's first card (main.ts
+    fresh-start prewarm of world.scene), then 9 programs and 0.55 s in view at the wake's first frames. NOT FIXED.
+  * City prologue (city agent's area): 5.4 s and 4.4 s stalls walking the tasks (probe 157 s, 161 s), 7.2 s as the gate
+    cinematic starts (312 s); a subtitle still says "Ammi" (city.done.gate etc. in src/i18n/en.json on main).
+  * Film snaps (probe film 145 to 176 beats, crew upperarm 70 to 100 deg with no cut): real-time cast only; the video
+    path does not show them. Check the video itself for them.
+- d1 (L18 fever): the follow camera went into a tree's boughs for a while (lens: "play, in boughs", 157 frames). NOT FIXED.
+- LEG SNAPS: ~/bs-cap/pods14/legprobe.py now prints READY, one PHASE line per phase (peak turn per bone and tick) and
+  works on builds without stage hooks (leg2 was silent because it printed only at the end and timed out). leg4 on
+  77ea0938: walkB0 (walking off 1.3 s after leavePanel('craft'), the craft kneel still on) lowerlegR 76, upperlegL 50
+  deg in one tick; B0up 10 deg (the kneel's own getting up is fine). NEXT: find where walking cancels the panel kneel.
+- KEY PROBE: key3 (seek 222) overshot the hit again; key4 (seek 220) queued. In the video path it is moot (see above).
+- NEXT, in order: watch d1 clips (hunt, L10, fish, holds) once joined (chain_d.sh runs the join), m1; the L4 fire arm
+  snap; the craft-kneel leg snap; film end in the video path; L21 wide's light; the L18 camera in boughs; L8.fish stall.
+
 ## 2026-11-29 languages: Hindi, Urdu and Hinglish all the way through (l10n agent: worktree ~/bs-l10n, branch l10n1)
 Owner: "Not all the dialogues are properly working: in between English comes out even though it's in Hindi, Urdu,
 Hinglish, and the texts are all English even in Hinglish"; "keep hinglish option as well". NOT signed off.
