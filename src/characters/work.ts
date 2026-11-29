@@ -104,9 +104,10 @@ export function barkPeel(k: number) {
   return 0;
 }
 
-/** Knapping (level 3): the cobble in his left hand out past his knees and up off the ground, sat back on his heels with
- *  his back bent over it; the hammer comes down onto it from 20 cm above (knap.ts tap). */
-export const KNAP = { out: 0.45, y: 0.36 };
+/** Knapping (level 3): the cobble held up in his left hand in front of his chest, out past his knees, sat back on his
+ *  heels; the hammer comes down onto it from 20 cm above (knap.ts tap). (At 36 cm up, over his knees, the GPU take still
+ *  read as hands at his lap from every side: the work is lifted clear of it.) */
+export const KNAP = { out: 0.42, y: 0.66 };
 
 /** The vine tested (the first night, level 6): held up in front of his chest between his fists, three hard pulls of
  *  their own lengths, each held a beat and eased (0 the fists in, 1 spread); VINE the place, out from the kneel spot. */
