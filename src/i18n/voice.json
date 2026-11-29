@@ -613,7 +613,6 @@
   "scenes": {
     "_comment": "Lines several people speak: 'Name: words' starts that person's part; text before any name is the player's.",
     "names": {
-      "Mum": "ammi",
       "Me": "scientist",
       "Clerk": "clerk",
       "Locker": "locker",
