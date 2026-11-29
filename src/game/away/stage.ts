@@ -3,11 +3,11 @@ import * as THREE from 'three';
 /** One move of the hands in a job: the kind (character.ts TaskKind), where the hand goes (world; the wrist's goal, already
  *  set off the thing's surface by the stage), how long, the prop in the hand, and what happens at `contactAt` (a share of
  *  the step): the thing taken from its place, a locker door opened. */
-export interface TaskStep { kind: import('../../characters/character').TaskKind; at?: THREE.Vector3 | null; secs?: number; prop?: import('../../characters/character').PropKind | null; contactAt?: number; contact?: (hand?: THREE.Object3D | null) => void; start?: () => void; /** The point on the thing the hand is meant to be on (tests: the hand probe); defaults to `at`. */ touch?: THREE.Vector3 }
+export interface TaskStep { kind: import('../../characters/character').TaskKind; at?: THREE.Vector3 | null; secs?: number; prop?: import('../../characters/character').PropKind | null; contactAt?: number; contact?: (hand?: THREE.Object3D | null) => void; start?: () => void; /** The point on the thing the hand is meant to be on (tests: the hand probe); defaults to `at`. */ touch?: THREE.Vector3; /** The touch is inside something open (a locker cell): no surface there. */ inside?: boolean; /** What he faces for this move (a move without `at`). */ face?: THREE.Vector3 }
 /** One task on a stage: walk to it, press interact. `need` holds it back until earlier tasks are done. A job with `stand`
  *  is walked up to that exact spot and done facing `face`, one `steps` move after another; `prop` is the box of the thing
  *  it is done to (a counter, a locker, a door), for the layout check. */
-export interface AwayTask { id: string; pos: THREE.Vector3; radius: number; label: string; need?: string[]; count?: number; run?: () => void; optional?: boolean; repeat?: boolean; stand?: THREE.Vector3; face?: THREE.Vector3; steps?: TaskStep[]; prop?: { name: string; box: THREE.Box3 } }
+export interface AwayTask { id: string; pos: THREE.Vector3; radius: number; label: string; need?: string[]; count?: number; run?: () => void; optional?: boolean; repeat?: boolean; stand?: THREE.Vector3; face?: THREE.Vector3; steps?: TaskStep[]; prop?: { name: string; box: THREE.Box3; /** what no hand may go into (default: box) */ solid?: THREE.Box3 } }
 
 /** A place that isn't Verdaxis. The player walks on `height`, and `collide` keeps them on it. */
 export interface AwayStage {

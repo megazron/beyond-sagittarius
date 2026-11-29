@@ -420,7 +420,8 @@
   "src/game/away/city.ts:Lamazon lockers": "a test hook's name for a job's prop (tools/city_layout.py), never shown to the player",
   "src/game/away/city.ts:chai stall table (glass)": "a test hook's name for a job's prop (tools/city_layout.py), never shown to the player",
   "src/game/away/city.ts:tram door": "a test hook's name for a job's prop (tools/city_layout.py), never shown to the player",
-  "src/game/away/city.ts:fountain rim": "a test hook's name for a job's prop (tools/city_layout.py), never shown to the player"
+  "src/game/away/city.ts:fountain rim": "a test hook's name for a job's prop (tools/city_layout.py), never shown to the player",
+  "src/game/away/city.ts:fountain spout": "a test hook's name for a job's prop (tools/city_layout.py), never shown to the player"
  },
  "pending": {
   "src/narrator/vault.ts:THE LAST LEDGER": "MegaZroN's film (narrator agent's file): the Ledger page's ink is English in every language; asked in docs/dev/HANDOFF.md",
