@@ -465,7 +465,8 @@ def main():
                         shot(f"scene-{len(scene_seen)}-{state}")
                     scene_seen.append(state)
                     ev("__bs.skip()")
-                    page.wait_for_function("window.__bs.state === 'game'", timeout=20000)
+                    # on the runners' software GL the scene can take longer than 20 s to hand back after the skip
+                    page.wait_for_function("window.__bs.state === 'game'", timeout=60000)
                     return True
             return False
 
