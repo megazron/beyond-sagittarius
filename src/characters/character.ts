@@ -1929,10 +1929,11 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     if (w <= 0.001) return;
     const sides: ('L' | 'R')[] = T.hands === 'both' || (taskClipName && TASK_CLIPS[T.kind]) ? ['L', 'R'] : [T.hands];
     root.updateWorldMatrix(true, true);
-    // low work: the back bends over it once, before either arm reaches (as far as the working hand needs)
+    // low work: the back bends over it once, before either arm reaches (as far as the working hand needs), eased in over
+    // 0.6 s (in the task's own 0.28 s ramp the whole body folded at once: the fingers jerked 6 cm, anim_qa task_fix)
     if (!taskClipName && (T.kind === 'fix' || T.kind === 'use') && T.wk && Math.max(T.low ?? 0, T.bend ?? 0) > 0.1 && RIG_OPTS.plantBend > 0) {
       const upR = bs.get('upperarmR'), loR = bs.get('lowerarmR'), hdR = bs.get('handR');
-      if (upR && loR && hdR) { reachBend(bs, upR, loR, hdR, T.wk, w * Math.max(T.low ?? 0, T.bend ?? 0)); root.updateWorldMatrix(true, true); }
+      if (upR && loR && hdR) { reachBend(bs, upR, loR, hdR, T.wk, w * Math.max(T.low ?? 0, T.bend ?? 0) * smooth01(T.t / 0.6)); root.updateWorldMatrix(true, true); }
     }
     for (const sd of sides) {
       const up = bs.get(`upperarm${sd}`), lo = bs.get(`lowerarm${sd}`), hd = bs.get(`hand${sd}`);

@@ -106,7 +106,7 @@ export class Stones {
     p.pos.copy(site.kneel); p.vel.set(0, 0, 0); p.facing = site.facing;
     p.model.root.position.copy(site.kneel); p.model.root.rotation.y = site.facing + Math.PI; p.model.root.updateMatrixWorld(true);
     this.z.setKneel(true, true);
-    this.z.setLimbs({ bend: 0.5 });
+    this.z.setLimbs({ bend: 0.2 });
   }
 
   private fwd() { const r = this.z.root.rotation.y; return new THREE.Vector3(Math.sin(r), 0, Math.cos(r)); }
@@ -126,10 +126,10 @@ export class Stones {
   private handShot(dist = 0.8): Shot {
     const W = this.work(), { f, l } = this.axes();
     const up = dist < 0.6 ? 0.05 : 0.08 + (dist - 0.6) * 0.35;
-    // from his right, a little in front, not far over the stone: his arms out from the body to the stone over his
-    // knees, the room between them seen. (From in front and above, looking down past his bowed head, the stone sat in
-    // front of his lap in the picture: taskanim GPU take. GPU ep1D: his coat over his knees filled the bottom of frame.)
-    return { from: W.clone().addScaledVector(f, dist * 0.3).addScaledVector(l, -dist * 0.85).add(new THREE.Vector3(0, 0.12 + dist * 0.3, 0)), to: W.clone().add(new THREE.Vector3(0, up, 0)), push: 0.02 };
+    // from in front and to his right, a little over the stone held up at his chest: the stone, both hands and his face.
+    // (From above, looking down past his bowed head, or from his side over his thigh, the stone sat at his lap in the
+    // picture: taskanim GPU takes. GPU ep1D: his coat over his knees filled the bottom of frame.)
+    return { from: W.clone().addScaledVector(f, dist * 0.7).addScaledVector(l, -dist * 0.55).add(new THREE.Vector3(0, 0.06 + dist * 0.18, 0)), to: W.clone().add(new THREE.Vector3(0, up + 0.04, 0)), push: 0.02 };
   }
   /** His face from below and in front: he is looking down at his hands, so the lens goes under his brow (a lens at
    * head height framed the top of his hair: owner, life_landed L3). The hands come into the bottom of frame. */
