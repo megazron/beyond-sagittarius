@@ -1,3 +1,4 @@
+import { KNAP } from '../characters/work';
 import * as THREE from 'three';
 import { audio } from '../core/audio';
 import { t } from '../i18n';
@@ -113,10 +114,11 @@ export class Stones {
   private axes() { const f = this.fwd(); return { f, l: new THREE.Vector3(f.z, 0, -f.x) }; }
   private headAt() { return new THREE.Vector3().setFromMatrixPosition(this.z.head.matrixWorld); }
 
-  /** Where the stone sits in his left hand while he works it: in front of his knees, low, a little to his left. */
+  /** Where the stone sits in his left hand while he works it: held out past his knees, his back bent over it, a little
+   *  to his left (src/characters/work.ts KNAP). At 30 cm out and 27 cm up the hammer hand rose and fell over his lap. */
   private work() {
     const { f, l } = this.axes();
-    return this.site!.kneel.clone().addScaledVector(f, 0.3).addScaledVector(l, 0.035).add(new THREE.Vector3(0, 0.27, 0));
+    return this.site!.kneel.clone().addScaledVector(f, KNAP.out).addScaledVector(l, 0.035).add(new THREE.Vector3(0, KNAP.y, 0));
   }
 
   /** The hands and the stone: from in front of him, a little to his right and above the hands. `dist` 0.45 is the

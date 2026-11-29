@@ -1,3 +1,4 @@
+import { E2_WORK, barkPeel, bowSaw } from '../characters/work';
 import * as THREE from 'three';
 import { audio } from '../core/audio';
 import { t } from '../i18n';
@@ -455,19 +456,20 @@ export class Episode2 {
   private workScene(kind: 'bark' | 'resin' | 'bow' | 'clay', open: () => void) {
     const z = this.z, at = this.settleWork(2.5), f = this.fwd(), r = this.right(f);
     // the clay further out: hands low at 0.42 m put his forearms into his belly (anim_qa e2_coil: 3.6 cm into the torso)
-    const work = at.clone().addScaledVector(f, kind === 'clay' ? 0.52 : 0.42); work.y = this.h(work.x, work.z);
+    // the resin and the bow drill further out too: at 0.42 m the bow hand sawed and the twig stirred over his lap
+    const work = at.clone().addScaledVector(f, kind === 'clay' ? 0.52 : kind === 'bark' ? E2_WORK.barkOut : E2_WORK.groundOut); work.y = this.h(work.x, work.z);
     const made: THREE.Object3D[] = [];
     const keep = <T extends THREE.Object3D>(o: T) => { made.push(o); return o; };
     const beats: Beat[] = [];
     if (kind === 'bark') {
       // a pale strip of inner bark across his left palm; the right thumb splits it thin along the grain
-      const strip = keep(this.mesh(new THREE.BoxGeometry(0.34, 0.004, 0.03), std(0xc9b48a), work.clone().add(v3(0, 0.5, 0))));
+      const strip = keep(this.mesh(new THREE.BoxGeometry(0.34, 0.004, 0.03), std(0xc9b48a), work.clone().add(v3(0, E2_WORK.barkY, 0))));
       strip.rotation.y = z.root.rotation.y + Math.PI / 2;
-      const a = work.clone().add(v3(0, 0.5, 0)).addScaledVector(r, -0.15), b = work.clone().add(v3(0, 0.5, 0)).addScaledVector(r, 0.12);
+      const a = work.clone().add(v3(0, E2_WORK.barkY, 0)).addScaledVector(r, -0.15), b = work.clone().add(v3(0, E2_WORK.barkY, 0)).addScaledVector(r, 0.12);
       z.setHold({ L: { at: a, fingers: r.clone(), palm: UP.clone(), radius: 0.004, grasp: true }, R: { at: b, fingers: r.clone().negate(), palm: UP.clone().negate(), radius: 0.004, grasp: true } });
-      beats.push({ key: 'e2.bk.1', who: 'scientist', shot: () => this.handShot(work.clone().add(v3(0, 0.5, 0)), 0.7), run: () => {
+      beats.push({ key: 'e2.bk.1', who: 'scientist', shot: () => this.handShot(work.clone().add(v3(0, E2_WORK.barkY, 0)), 0.7), run: () => {
         z.setLookTarget(strip.position);
-        this.anim(2.5, (k) => { const w = Math.sin(k * 3) * 0.06; z.setHold({ L: { at: a, fingers: r.clone(), palm: UP.clone(), radius: 0.004, grasp: true }, R: { at: b.clone().addScaledVector(r, w), fingers: r.clone().negate(), palm: UP.clone().negate(), radius: 0.004, grasp: true } }); });
+        this.anim(2.5, (k) => { const w = barkPeel(k); z.setHold({ L: { at: a, fingers: r.clone(), palm: UP.clone(), radius: 0.004, grasp: true }, R: { at: b.clone().addScaledVector(r, w), fingers: r.clone().negate(), palm: UP.clone().negate(), radius: 0.004, grasp: true } }); });
       } });
     } else if (kind === 'resin') {
       // a flat stone at the fire's edge, amber resin softening on it; he stirs in crushed charcoal with a twig
@@ -512,7 +514,7 @@ export class Episode2 {
       beats.push({ hold: 3.8, shot: bowShot, run: () => {
         z.setLookTarget(notch);
         this.anim(3.8, (k) => {
-          const w = Math.sin(k * 5.5) * 0.18, hand = notch.clone().add(v3(0, 0.14, 0)).addScaledVector(r, 0.2 + w).addScaledVector(f, -0.02);
+          const w = bowSaw(k), hand = notch.clone().add(v3(0, 0.14, 0)).addScaledVector(r, 0.2 + w).addScaledVector(f, -0.02);
           bow.position.copy(hand.clone().addScaledVector(r, -0.15)); bow.rotation.set(0, z.root.rotation.y, Math.PI * 0.72);
           cordM.position.copy(hand.clone().addScaledVector(r, -0.22)); cordM.rotation.y = z.root.rotation.y;
           spindle.rotation.y = k * 20;

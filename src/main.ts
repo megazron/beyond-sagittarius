@@ -1,3 +1,4 @@
+import { LAPQA } from './characters/lapqa';
 import { Combat, defaultCombatSettings } from './combat/combat';
 import './style.css';
 import { attachBoard, dotTab, playRecap } from './ui/board';
@@ -1355,6 +1356,8 @@ window.addEventListener('resize', () => {
 
 // Small hook used by the automated smoke test and for debugging.
 (window as unknown as Record<string, unknown>).__bs = {
+  /** The work-motion check (src/characters/lapqa.ts): tests turn it on and read the worst stroke counts. */
+  lapqa: LAPQA,
   /** The cheat menu (src/cheat): open it, its toggles, jump (as the menu's Jump, without the page load), the recorder. */
   cheat: {
     open() { void cheat.show(); }, close() { cheat.close(); }, get isOpen() { return cheat.open; }, get opts() { return cheatOpts; },

@@ -1,3 +1,4 @@
+import { VINE, vinePull } from '../characters/work';
 import * as THREE from 'three';
 import { createHound } from '../world/predator';
 import { audio } from '../core/audio';
@@ -197,8 +198,9 @@ export class FirstNight {
   private vines(camp: THREE.Vector3) {
     const z = this.z, { f, r } = this.axes(camp);
     const spear = z.root.getObjectByName('heldSpear'), spearOn = !!spear?.visible;
-    // v4: in front of his lap where the spear lay (f -0.1 put his fists behind his back in e169v4)
-    const work = this.kneel.clone().addScaledVector(f, 0.3).add(new THREE.Vector3(0, 0.45, 0));
+    // held up in front of his chest, the elbows out (in front of his lap, as v4 had it, the fists coming together and
+    // apart over and over read as something else entirely: owner; f -0.1 put his fists behind his back in e169v4)
+    const work = this.kneel.clone().addScaledVector(f, VINE.out).add(new THREE.Vector3(0, VINE.y, 0));
     // the vine: a green line from fist to fist that sags as they come together and pulls straight as they spread, its
     // loose ends hanging out of each fist
     // v4: thicker and a lighter, living green with a little sheen (the 7 mm dark green line was lost at dusk at 540p)
@@ -211,8 +213,9 @@ export class FirstNight {
       const step = () => {
         const k = (performance.now() - t0) / 1000;
         if (k > sec) { for (const m of segs) m.removeFromParent(); return; }
-        // the vine between his fists, bent and pulled: the hands come together and spread again
-        const w = 0.16 + 0.1 * Math.sin(k * 3.2);
+        // the vine between his fists, tested: three hard pulls of their own lengths (the hands spread, the vine goes
+        // straight, held a beat, eased), the grip moved along it between them
+        const w = 0.14 + 0.13 * vinePull(k);
         const a = work.clone().addScaledVector(r, -w), b = work.clone().addScaledVector(r, w);
         const sag = a.clone().lerp(b, 0.5).add(new THREE.Vector3(0, -Math.max(0, 0.3 - w) * 0.9 - 0.01, 0));
         lay(segs[0], a, sag); lay(segs[1], sag, b);
@@ -227,7 +230,7 @@ export class FirstNight {
       // framed on the vine itself: from in front of him (the fire behind the lens, lighting him), low, his fists and face
       // the spear just made rides his right hand (story.ts): laid down while both fists work the vine, on the cut (it
       // went through the fist that held the vine: GPU take e169v6)
-      { key: 'e1.vn.1', who: 'scientist', shot: () => ({ from: work.clone().addScaledVector(f, 0.95).addScaledVector(r, -0.3).add(new THREE.Vector3(0, 0.12, 0)), to: work.clone().add(new THREE.Vector3(0, 0.1, 0)), push: 0.02 }), run: () => { if (spear) spear.visible = false; pull(5); z.setLookTarget(work); audio.sample('leather', 0.3, { rate: 0.6 }); } },
+      { key: 'e1.vn.1', who: 'scientist', shot: () => ({ from: work.clone().addScaledVector(f, 1.05).addScaledVector(r, -0.35).add(new THREE.Vector3(0, 0.22, 0)), to: work.clone().add(new THREE.Vector3(0, 0.08, 0)), push: 0.02 }), run: () => { if (spear) spear.visible = false; pull(5); z.setLookTarget(work); audio.sample('leather', 0.3, { rate: 0.6 }); } },
       { key: 'e1.vn.2', who: 'scientist', shot: () => cover.mid(z, -0.7, 2.2), run: () => { if (spear) spear.visible = spearOn; z.setHold(null); z.setLookTarget(this.kneel.clone().addScaledVector(f, -4).add(new THREE.Vector3(0, 0.3, 0))); this.after(0.8, () => audio.sample('cb_rattle', 0.3)); }, after: 0.4 },
       // (a decision, branch/moments.ts) where the stones go: far out on the path or close round the fire; the night remembers
       { choice: 'e1d.vines', shot: () => cover.mid(z, 0.6, 2.4) },

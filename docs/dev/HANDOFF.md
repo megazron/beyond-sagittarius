@@ -6,6 +6,21 @@ and owns scenes, dialogue, choices, cutscenes and voices; I do not edit its file
 
 Read first: `MECHANICS_NOTES.md` (why the rules are what they are), then `src/combat/index.ts` (the API).
 
+## 2026-11-29 task motions (taskanim agent: worktree ~/bs-taskanim, branch taskanim1 from main 2c736539; probes and clips ~/bs-cap/taskanim)
+Owner: most of Zenvik's task motions read as something else entirely (a rubbing stroke at the lap). NOT signed off.
+- CHECK: src/characters/lapqa.ts (off unless LAPQA.on): each palm in the body's frame round the pelvis; a stay in the box
+  in front of the pelvis (|x| < 18 cm, 45 cm under the hips to 12 cm over, 5 cm behind to 35 cm in front) or low while
+  standing during a task or hold is counted in strokes (turns of way > 1.5 cm). tools/anim_qa.py fails any task_*,
+  kneel_*, stone_knap, drill, e2_*, work_* scenario with 3 or more (a rule, not a budget). In the game: `__bs.lapqa`;
+  tools/task_motion_probe.py plays levels from their cheat checkpoints with it on and lists the stays.
+- SHARED MOTIONS: src/characters/work.ts (hand drill passes, knapping and vine places, Episode Two's bark peel, bow
+  stroke and ground distance): the scenes and dev/animqa.ts run the same paths.
+- PROCEDURAL: character.ts workGoal for 'fix' and 'use' (the hands at the thing's own height, a few uneven blows from
+  the shoulder and a finish beat, crouched and bent over low work; 'use' a reach, a press and a turn). Was: the right
+  hand bobbing 9 cm at 1.4 Hz 25 cm under the hips, 'use' a side-to-side jiggle.
+- PARALLEL WORK: pods16 (glitch pass, ~/bs-pods13) edits drill.ts's catch sequence; I changed the board's distance, the
+  rub and drillShot. Whoever lands second rebases; I own the motions, they own the snaps.
+
 ## 2026-11-29: glitch sweep, eleventh pass (pods agent 12: worktree ~/bs-pods13, branch pods14b on main 4fa023b4 (pods14 was on pods13d 42ecc5ee); probes ~/bs-cap/pods14)
 NOT signed off. IN PROGRESS (this section is rewritten as it goes).
 - FIGHT-READY STANCE: combat.ts passed `threat` (an aware hostile within 30 m) to FightBody as "armed": he walked the
