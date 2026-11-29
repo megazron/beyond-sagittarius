@@ -2227,12 +2227,15 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
   });
   def('pack', () => {
     // pack: the jacket off the counter, into the open bag beside it, the bag zipped
-    const st = V(12.66, FLOOR, 62.44), jk = jobBits.jacket, bag = jobBits.bag, tj = jk.position.clone().add(V(0, 0.03, 0.05)), tb = bag.position.clone().add(V(0.05, 0.18, 0.06)), tz = bag.position.clone().add(V(0.0, 0.18, 0.11));
+    const st = V(12.66, FLOOR, 62.44), jk = jobBits.jacket, bag = jobBits.bag, tj = jk.position.clone().add(V(0, 0.03, 0.05)), tb = bag.position.clone().add(V(0.05, 0.18, 0.06)), tz = bag.position.clone().add(V(0.2, 0.18, 0.11)), tz2 = bag.position.clone().add(V(-0.2, 0.18, 0.11));
     job.pack = { stand: st, face: V(12.65, KITCHEN_TOP, 61.6), prop: { name: 'kitchen counter (jacket and bag)', box: new THREE.Box3(V(10.4, FLOOR, 61.56), V(14.6, KITCHEN_TOP, KITCHEN_FRONT)).union(boxOf(jk)).union(boxOf(bag)), solid: new THREE.Box3(V(10.4, FLOOR, 61.56), V(14.6, KITCHEN_TOP, KITCHEN_FRONT)) },
       steps: [
         { kind: 'use', at: tj, touch: tj, palm: DOWN, secs: 1.3, contactAt: 0.62, contact: toHand(jk, 0.04) },
         { kind: 'use', at: tb, touch: tb, palm: DOWN, secs: 1.2, contactAt: 0.6, contact: hide(jk) },
-        { kind: 'use', at: tz, touch: tz, palm: DOWN, secs: 1.2, contactAt: 0.6 },
+        // the zip pulled along the bag's top, out from his middle to the bag's far end: one stroke, then the hand is off
+        // (it was a press at one spot, the hand still at the bag's near corner, by his hip)
+        { kind: 'use', at: tz, touch: tz, palm: DOWN, fingers: V(0, 0, -1), secs: 0.7, contactAt: 0.6 },
+        { kind: 'use', at: tz2, touch: tz2, palm: DOWN, fingers: V(0, 0, -1), secs: 0.9, contactAt: 0.7 },
       ] };
   });
   def('phone', () => {
@@ -2702,7 +2705,10 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
         if (p.y >= 1.4) break;
         const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), dx = p.x - c.x, dz = p.z - c.z, al = dx * fx + dz * fz, ac = dx * fz - dz * fx;
         if (Math.abs(al) >= 2.4 + r || Math.abs(ac) >= 0.95 + r) continue;
-        const sa = Math.sign(ac || 1) * (0.95 + r); p.x = c.x + al * fx + sa * fz; p.z = c.z + al * fz - sa * fx;
+        // out through the nearer face: through the side always, walking into a car's nose or tail moved you up to 1.3 m
+        // sideways in one frame (glitch_city: a pop of 0.78 m crossing the street)
+        let na = al, nc = ac; if (2.4 + r - Math.abs(al) < 0.95 + r - Math.abs(ac)) na = Math.sign(al || 1) * (2.4 + r); else nc = Math.sign(ac || 1) * (0.95 + r);
+        p.x = c.x + na * fx + nc * fz; p.z = c.z + na * fz - nc * fx;
       }
       for (const q of people) { const dx = p.x - q.pos.x, dz = p.z - q.pos.z, dd = Math.hypot(dx, dz); if (dd < r + 0.3 && dd > 1e-6) { p.x = q.pos.x + dx / dd * (r + 0.3); p.z = q.pos.z + dz / dd * (r + 0.3); } }
     },

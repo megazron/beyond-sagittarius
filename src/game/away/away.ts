@@ -371,14 +371,21 @@ export class Away {
       const first = k.steps.find((s) => s.at)?.at;
       if (first) {
         const pp = p.pos, f = new THREE.Vector3(first.x - pp.x, 0, first.z - pp.z).normalize(), side = new THREE.Vector3(f.z, 0, -f.x);
-        const mid = new THREE.Vector3((pp.x + first.x) / 2, Math.max(pp.y + 1.0, first.y), (pp.z + first.z) / 2);
+        // (the owner, 2026-11-29: "most of the tasks look more like he is masturbating". The held shot was from his LEFT
+        // first (side is his left), so the working right hand was behind his body and the idle left one hung in front
+        // of his hips; it looked at the middle of him at belt height (max(hips, the thing)), the frame all hips, and it
+        // let go after 2.4 s, mid-move, to a follow camera still squeezed into his head. Now: from his right, the hand
+        // side, a little ahead of his shoulder so the hand on the thing is seen clear of his body; aimed between his
+        // chest and the thing, so his head, arm and the thing are all in it; held for the whole job.)
+        const mid = new THREE.Vector3(pp.x + (first.x - pp.x) * 0.6, Math.max(pp.y + 1.25, (pp.y + 1.45 + first.y) / 2), pp.z + (first.z - pp.z) * 0.6);
+        const secs = Math.min(6, k.steps.reduce((a, s) => a + (s.secs ?? STEP_SECS[s.kind] ?? 1.5), 0) + 0.3);
         // from whichever side has room (a wall beside him: the other side; neither: no framing)
-        for (const sg of [1, -1]) {
-          const from = mid.clone().addScaledVector(side, 1.6 * sg).addScaledVector(f, -0.7).setY(pp.y + 1.7);
-          if ((this.stage?.clearance?.(pp.x, pp.z, from.x, from.z) ?? 1) > 0.95) { this.cut = { from, to: mid, t: 2.4, fov: 44 }; break; }
+        for (const sg of [-1, 1]) {
+          const from = mid.clone().addScaledVector(side, 1.7 * sg).addScaledVector(f, -0.35).setY(pp.y + 1.85);
+          if ((this.stage?.clearance?.(pp.x, pp.z, from.x, from.z) ?? 1) > 0.95) { this.cut = { from, to: mid, t: secs, fov: 46 }; break; }
         }
       }
-      const base0 = k.id.replace(/[_\-.]?\d+$/, ''), fx0: Record<string, [string, number, number]> = { paratha: ['eat', 0.55, 1.4], pack: ['zip', 0.5, 2.6], phone: ['type', 0.35, 1.6], parcel: ['door_open', 0.45, 1.6], chai: ['drink', 0.5, 1.6], tram: ['hatch_close', 0.4, 0.5], ring: ['splash', 0.3, 0.3] };
+      const base0 = k.id.replace(/[_\-.]?\d+$/, ''), fx0: Record<string, [string, number, number]> = { paratha: ['eat', 0.55, 1.4], pack: ['zip', 0.5, 3.1], phone: ['type', 0.35, 1.6], parcel: ['door_open', 0.45, 1.6], chai: ['drink', 0.5, 1.6], tram: ['hatch_close', 0.4, 0.5], ring: ['splash', 0.3, 0.3] };
       const f0 = fx0[base0]; if (f0) audio.sample(f0[0], f0[1], { delay: f0[2] });
       if (base0 === 'paratha') audio.tone(1175, 0.12, 'sine', 0.05, 0.1); // the tablet rings
       k.run?.();
