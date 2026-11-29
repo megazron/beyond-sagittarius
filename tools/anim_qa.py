@@ -104,6 +104,9 @@ if os.path.isfile(a.budget) and os.path.getsize(a.budget) and not a.write_budget
             if cap is not None and v > cap:
                 who = max((r for r in rows if r['scenario'] == s), key=lambda r: r[m])
                 fails.append(f"{s} {m} {v} > {cap} ({who['body']}, {who.get('penAt') if 'Pen' in m else who.get('jerkAt') if m == 'jerkCm' else who.get('holdAt') if m == 'holdErrCm' else ''})")
+    # a scenario with no budget entry is not gated: its worst numbers printed, to budget it from a CI run
+    for s in worst:
+        if s not in B: print('no budget yet:', s, json.dumps({m: v for m, v in worst[s].items() if not m.endswith('Px')}))
 print(f'{len(fails)} over budget' + (':' if fails else ''))
 for f in fails: print('  ', f)
 sys.exit(1 if fails else 0)
