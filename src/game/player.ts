@@ -404,7 +404,7 @@ export class Player {
     if (this.combat?.lowCam !== undefined) pitchV0 = Math.max(pitchV0, this.combat.lowCam);
     const yawB = this.yawS + back * 2.75 + this.turnS;
     // (wallHard, the city: in a corner, or walking along a wall with it behind you, the camera pulled in to the wall and
-    // the frame was nearly all blank wall (the owner, 2026-11-29). It swings round, up to 60 deg, to where the line from
+    // the frame was nearly all blank wall (the owner, 2026-11-29). It swings round, up to 140 deg, to where the line from
     // your head is open, and rises a little over your shoulder while it is still in close)
     if (this.wallHard && back < 0.01 && !this.combat) {
       const cl = (yw: number) => this.forest.clearance(this.focus.x, this.focus.z, this.focus.x + Math.sin(yw) * this.camDist, this.focus.z + Math.cos(yw) * this.camDist, 0.4, 2);
@@ -412,10 +412,11 @@ export class Player {
       if (c0 > 0.8) this.swingW = 0;
       else if (cs < 0.55) {
         let bo = 0, bc = c0;
-        for (const o of [0.35, -0.35, 0.7, -0.7, 1.05, -1.05]) { const c = cl(yawB + o) - Math.abs(o) * 0.12; if (c > bc + 0.2) { bc = c; bo = o; } }
+        // (up to 140 deg: backed flat to a wall, 60 deg still looked into it, GPU take after9 w1)
+        for (const o of [0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4, 1.75, -1.75, 2.1, -2.1, 2.45, -2.45]) { const c = cl(yawB + o) - Math.abs(o) * 0.08; if (c > bc + 0.2) { bc = c; bo = o; } }
         this.swingW = bo;
       }
-      this.swingS += (this.swingW - this.swingS) * e(1.6);
+      this.swingS += (this.swingW - this.swingS) * e(2.2);
       const cn = cl(yawB + this.swingS);
       this.liftS += (Math.min(1, Math.max(0, (0.5 - cn) / 0.5)) * 0.28 - this.liftS) * e(2.5);
     } else { this.swingW = 0; this.swingS += (0 - this.swingS) * e(3); this.liftS += (0 - this.liftS) * e(3); }
@@ -471,7 +472,10 @@ export class Player {
     this.camera.position.copy(this.camPos).add(tmpB);
     this.camera.position.y += bobY + this.dip * 0.12;
     this.camera.up.set(0, 1, 0);
-    this.camera.lookAt(this.focus.x, this.focus.y + 1.45 + bobY * 0.4 + this.dip * 0.05, this.focus.z);
+    // (wallHard: in so close the lens is at his head, it looked down at his own feet: a frame of bare floor, the body hidden,
+    // GPU takes after5 and after9 w1. In close the look goes on past his head, level, along the way the camera faces)
+    const fk = this.wallHard ? clamp((1.2 - this.distS) / 0.9, 0, 1) : 0, hy = this.focus.y + 1.45 + bobY * 0.4 + this.dip * 0.05;
+    this.camera.lookAt(this.focus.x - Math.sin(yawV) * 3 * fk, hy + (this.camera.position.y - 0.2 - hy) * fk, this.focus.z - Math.cos(yawV) * 3 * fk);
     // backed up to a wall the camera comes in close behind the head (wallHard): the body is not drawn while the lens is
     // at it, as a passer-by's is not (the city's camera probe, 2026-11-29: the view filled with the inside of his hair)
     if (this.wallHard) {
