@@ -107,6 +107,15 @@ if os.path.isfile(a.budget) and os.path.getsize(a.budget) and not a.write_budget
     # a scenario with no budget entry is not gated: its worst numbers printed, to budget it from a CI run
     for s in worst:
         if s not in B: print('no budget yet:', s, json.dumps({m: v for m, v in worst[s].items() if not m.endswith('Px')}))
+# the work-motion rule (src/characters/lapqa.ts), not a budget: no task or work scenario may move a hand back and forth
+# three times or more in front of the pelvis under the belt, or below the hips while standing
+WORK = ('task_', 'kneel_', 'stone_knap', 'drill', 'e2_', 'work_')
+for r in rows:
+    if not r['scenario'].startswith(WORK): continue
+    for m in ('lapStroke', 'lowStroke'):
+        if r.get(m, 0) >= 3:
+            ev = next((e for e in r.get('lapEv', []) if e['kind'] == m[:3]), None)
+            fails.append(f"{r['scenario']} {m} {r[m]} >= 3 ({r['body']}{', ' + ev['hand'] + ' hand at ' + str(ev['at']) if ev else ''})")
 print(f'{len(fails)} over budget' + (':' if fails else ''))
 for f in fails: print('  ', f)
 sys.exit(1 if fails else 0)

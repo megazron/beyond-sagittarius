@@ -47,6 +47,27 @@ NOT signed off. The gates are green on the landed sha; that is all it says.
   collected; not a leak.) The city half of the soak did not run (the capture ended early).
 - STILL WRONG: the Ledger's tabs at the top of a portrait phone are a stretch for one hand; level 20's harvest scene has a
   shot from inside the planks (scene code); clips and notes: Downloads/BS_Game_v1.1/phone_perf/.
+## 2026-11-29 task motions (taskanim agent: worktree ~/bs-taskanim3, branch taskanim4 on main; probes and clips ~/bs-cap/taskanim3)
+Owner: most of Zenvik's task motions read as something else entirely (a rubbing stroke at the lap). NOT signed off.
+- CHECK: src/characters/lapqa.ts (off unless LAPQA.on): each palm in the body's frame round the pelvis; a stay in the box
+  in front of the pelvis (|x| < 22 cm, 55 cm under the hips to 15 cm over, 5 cm behind to 45 cm in front) or low while
+  standing during a task or hold is counted in strokes (turns of way > 2 cm, over 1.2 s or more). tools/anim_qa.py fails
+  any task_*, kneel_*, stone_knap, drill, e2_*, work_* scenario with 3 or more (a rule, not a budget). In the game:
+  `__bs.lapqa`; tools/task_motion_probe.py plays levels from their cheat checkpoints with it on and lists the stays.
+- SHARED MOTIONS: src/characters/work.ts (hand drill passes, knapping and vine places, Episode Two's bark peel, bow
+  stroke, resin draws; strokePlan/strokeAt: eased strokes of uneven lengths with pauses; thatchLay): the scenes and
+  dev/animqa.ts run the same paths.
+- PROCEDURAL: character.ts workGoal for 'fix' and 'use' (the hands at the thing's own height, a few uneven blows from
+  the shoulder and a finish beat, crouched and bent over low work; 'use' a reach, a press and a turn; seeds a
+  golden-ratio walk, the same in every test run). Was: the right hand bobbing 9 cm at 1.4 Hz 25 cm under the hips,
+  'use' a side-to-side jiggle.
+- SCENES: L6 spear scraped upright (its foot on the ground past his knees, the point worked at his right shoulder;
+  it lay across his lap with the flake stroked in front of his hips at 1.6 Hz); Episode Two resin at his right knee in
+  draws (a circle in front of his lap); Episode Three quern (him and Hoh-Ma), crust scrape (was a saw tooth), comb wipe
+  and thatch laid bundle by bundle (was a steady sweep; the beats' clocks now run on across the cuts).
+- PARALLEL WORK: pods16 (landed) edited drill.ts's catch sequence; I changed the board's distance, the rub and
+  drillShot (merged, both kept). City (cityfix6) uses 'use' steps: workGoal keeps `at` within 0.42 to 0.62 m in front
+  of the hips at its own height (under the belt at least 0.52 m out).
 
 ## 2026-11-29: glitch sweep, twelfth pass (pods agent 13: worktree ~/bs-pods13, branch pods16 on pods15b; probes ~/bs-cap/pods15)
 NOT signed off. Code changed, NOT yet seen on the GPU (no take of this build yet). The tests are the only check so far.

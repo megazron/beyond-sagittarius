@@ -1,3 +1,4 @@
+import { LAPQA, lapTracker } from './lapqa';
 import * as THREE from 'three';
 import { redFruitMesh } from '../world/fruit';
 import { fillSmallHoles, fixOpposedNormals } from './holes';
@@ -265,6 +266,7 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
   // speech; double blinks): a build flag for the crew, always on for the narrator, who is filmed in close-up
   const ALIVE = DECREEP || (id === 'megazron' && !custom);
   const root = new THREE.Group();
+  const lapS = lapTracker(custom ? 'player' : id);
   root.userData.isCharacter = true; // stage mergers leave bodies alone
   root.userData.id = custom ? 'player' : id; // who it is, for tests (clipProbe)
   // shown again: back in three.js's matrix pass at once, whoever shows it (animate() takes it out while it is hidden)
@@ -333,8 +335,10 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
   let kneel = 0, kneelGoal = 0, heels = 0, heelsGoal = 0, heldProp: PropKind | null = null, heldShown = false;
   const KQ = new THREE.Quaternion(), KR = { c: new THREE.Quaternion(), q: new THREE.Quaternion(), f: new THREE.Vector3(), t: new THREE.Vector3() }, legRest = new Map<string, THREE.Quaternion>();
   // a task in the hands (doTask): time in, length, where the hand goes, which hands
-  type TaskRun = { kind: TaskKind; t: number; dur: number; at: THREE.Vector3 | null; hands: 'L' | 'R' | 'both'; prop: PropKind | null; onContact?: (() => void) | null; clipOk?: boolean; /** The task's clip, chosen on its first frame (null: the procedural reach). */ clip?: string | null };
+  type TaskRun = { kind: TaskKind; t: number; dur: number; at: THREE.Vector3 | null; hands: 'L' | 'R' | 'both'; prop: PropKind | null; onContact?: (() => void) | null; clipOk?: boolean; /** The task's clip, chosen on its first frame (null: the procedural reach). */ clip?: string | null; /** the work's own point (fix, use: chosen on the task's first frame) and how low it is (the crouch's weight) */ wk?: THREE.Vector3 | null; low?: number; bend?: number; /** the strokes' own uneven timing */ seed?: number };
   let task: TaskRun | null = null;
+  /** the work strokes' seeds, task by task: a golden-ratio walk (uneven pass to pass, the same in every test run) */
+  let taskSeed = 0.5;
   /** A task asked for in the last moments of the running one: it starts as that one ends. Started at once, it set the
    *  task clip's clock back to 0 while the clip still had most of its weight: the arm turned ~120 degrees in a frame
    *  (glitch watch g_e23b, Episode Two, picking things up one after another). */
@@ -1609,6 +1613,71 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     return smooth01(task.t / a) * (1 - smooth01((task.t - (task.dur - b)) / b));
   }
 
+  /** The strokes of a piece of work: where in the task's own seconds each one falls. Not a metronome: the first after
+   *  a settling beat, then gaps of 0.5 to 0.9 s from the task's seed, none in the last 0.7 s (the finish). Returns the
+   *  share of the current stroke (0 at rest; 0..0.55 the lift, 0.55..0.75 the blow, 0.75..1 back) or -1 at the finish. */
+  function strokeAt(T: NonNullable<typeof task>, first = 0.35, len = 0.5) {
+    let s = first, i = 0, sd = (T.seed ?? 0.5) * 9301;
+    const end = T.dur - 0.7;
+    if (T.t >= end) return -1;
+    while (s + len <= end) {
+      if (T.t < s) return 0;
+      if (T.t < s + len) return (T.t - s) / len;
+      sd = (sd * 9301 + 49297) % 233280; s += len + 0.12 + (sd / 233280) * 0.4; i++;
+    }
+    return 0;
+  }
+  /** Fixing and using: the hands at the thing, at its own height, never at the lap. The point is chosen once: the
+   *  thing's own (`at`) brought within reach (0.45 to 0.6 m in front of the hips, between the knees' height and the
+   *  chest's), or with no thing the work held up in front of the chest. Fixing is a few blows from the shoulder with
+   *  the tool (the left hand steadies the piece, the right lifts 25 cm and strikes), using a reach, a press and a turn;
+   *  both end with a finish beat, the hands together on the piece. Low work is done crouched (the crouch's weight).
+   *  (Was: the right hand bobbing 9 cm at 1.4 Hz 25 cm under the hips, the hands jiggled side to side: the owner read
+   *  both as something else entirely.) */
+  function workGoal(T: NonNullable<typeof task>, sd: 'L' | 'R', fwd: THREE.Vector3, side: THREE.Vector3, hip: THREE.Vector3, chestY: number, out: THREE.Vector3) {
+    if (!T.wk) {
+      const gy = ground ? ground(hip.x, hip.z) : root.getWorldPosition(V3).y, hipH = hip.y - gy;
+      const W = new THREE.Vector3();
+      if (T.at) {
+        const d = V3.copy(T.at).sub(hip).setY(0); let L = d.length(); if (L < 1e-3) { d.copy(fwd); L = 0; } d.normalize();
+        // facing it: the player turns to `at`; a body that does not keeps the work in front
+        if (d.dot(fwd) < 0.5) d.copy(fwd);
+        // under the belt the thing is kept out past the lap's reach (52 cm), and he leans out over it
+        const y = clamp(T.at.y, gy + hipH * 0.35, chestY);
+        W.copy(hip).addScaledVector(d, clamp(L, y < hip.y + 0.15 ? 0.52 : 0.42, 0.62)).setY(y);
+      } else W.copy(hip).addScaledVector(fwd, 0.4).setY(chestY - 0.08);
+      T.wk = W;
+      // below the hips: crouched to it, by how far down it is
+      T.low = clamp((hip.y - 0.05 - W.y) / (hipH * 0.5), 0, 1) * 0.85;
+      // the back bends over work below the chest (a counter, a bench: the hands out on it, not hanging at the belt)
+      T.bend = clamp((chestY - 0.15 - W.y) / 0.4, 0, 1);
+    }
+    const W = T.wk, k = T.t;
+    const lh = sd === 'L';
+    if (T.kind === 'use') {
+      // reach in, a press, a turn of the wrist and a second look, back: two beats, not a jiggle
+      const press = smooth01((k - 0.25) / 0.3) * (1 - smooth01((k - (T.dur - 0.55)) / 0.4));
+      const turn = smooth01((k - 0.7) / 0.35) - smooth01((k - 1.15) / 0.35);
+      out.copy(W).addScaledVector(side, (lh ? 0.07 : 0.06) + 0.025 * turn).addScaledVector(fwd, -0.05 * (1 - press)).add(V1.set(0, 0.03 + 0.02 * turn * (lh ? -1 : 1) - 0.015 * press, 0));
+      return out;
+    }
+    // the left hand steadies the piece (and holds it at the finish); the right works it
+    if (lh) return out.copy(W).addScaledVector(side, 0.08).add(V1.set(0, 0.02, 0));
+    const u = strokeAt(T, 0.35, 0.8);
+    // held up in front of the chest (no thing given) the blows are shorter, from the elbow more than the shoulder (a full
+    // lift there took the right elbow into the chest)
+    const lift = T.at ? 0.22 : 0.15, back = T.at ? 0.05 : 0;
+    const rest = V2.copy(W).addScaledVector(side, 0.1).add(V1.set(0, 0.12, 0));
+    if (u < 0) return out.copy(W).addScaledVector(side, 0.035).add(V1.set(0, 0.025, 0)).lerp(rest, 1 - smooth01((k - (T.dur - 0.7)) / 0.3));
+    const top = V3.copy(W).addScaledVector(side, T.at ? 0.12 : 0.14).addScaledVector(fwd, -back).add(V1.set(0, lift, 0));
+    const hit = out.copy(W).addScaledVector(side, 0.03).add(V1.set(0, 0.02, 0));
+    if (u === 0) return hit.copy(rest);
+    // lifted from the shoulder (eased out), down fast (eased in), a beat on the piece, back to rest
+    // (the blow over a quarter second, eased both ends: over 0.09 s the wrist jumped 20 cm in a frame)
+    if (u < 0.45) return hit.copy(rest).lerp(top, smooth01(u / 0.45));
+    if (u < 0.83) { top.lerp(hit, smooth01((u - 0.45) / 0.38)); return hit.copy(top); }
+    return hit.lerp(rest, smooth01((u - 0.83) / 0.17));
+  }
   /** Where a hand goes for a task at time k (0..1 through it), in the world. */
   function handGoal(bs: Map<string, THREE.Bone>, sd: 'L' | 'R', k: number, t: number, out: THREE.Vector3) {
     const T = task!;
@@ -1622,7 +1691,8 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
       case 'pickup': case 'putdown': case 'plant': {
         const reach = T.at ? out.copy(T.at).add(V1.set(0, 0.06, 0)) : front(hip.y - 0.55, 0.45, 0.12);
         if (k > 0.55) { const r = smooth01((k - 0.55) / 0.35); reach.lerp(V2.copy(hip).setY(waistY + 0.1).addScaledVector(fwd, 0.28).addScaledVector(side, 0.12), r); }
-        if (T.kind === 'plant' && k > 0.3 && k < 0.6) reach.y += Math.sin(t * 14) * 0.03;
+        // planting: one press into the soil (a 2 Hz wiggle there read as a rub)
+        if (T.kind === 'plant' && k > 0.3 && k < 0.6) reach.y -= Math.sin(((k - 0.3) / 0.3) * Math.PI) * 0.03;
         return reach;
       }
       case 'drink': {
@@ -1655,15 +1725,7 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
         return p.addScaledVector(fwd, -0.12 * smooth01((k - 0.5) / 0.4));
       }
       case 'give': return front(chestY - 0.02, 0.48 + 0.08 * Math.sin(k * Math.PI), 0.08);
-      case 'fix': {
-        const p = T.at ? out.copy(T.at) : front(hip.y - 0.25, 0.5, 0.1);
-        if (sd === 'R') p.y += Math.max(0, Math.sin(t * 9)) * 0.09;
-        return p;
-      }
-      case 'use': {
-        const p = T.at ? out.copy(T.at) : front(chestY - 0.12, 0.42, 0.1);
-        return p.addScaledVector(side, Math.sin(t * 3.1 + (sd === 'L' ? 0 : 1)) * 0.025);
-      }
+      case 'fix': case 'use': return workGoal(T, sd, fwd, side, hip, chestY, out);
       case 'phone': {
         // one hand up at the ear, the other loose; a glance down at the screen now and then
         if (sd === 'R') { const glance = smooth01((Math.sin(t * 0.7) - 0.75) * 6); return mouth().addScaledVector(side, -0.07 + 0.02 * glance).add(V1.set(0, 0.08 - 0.12 * glance, 0)).addScaledVector(fwd, -0.06 + 0.2 * glance); }
@@ -1861,6 +1923,11 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     if (w <= 0.001) return;
     const sides: ('L' | 'R')[] = T.hands === 'both' || (taskClipName && TASK_CLIPS[T.kind]) ? ['L', 'R'] : [T.hands];
     root.updateWorldMatrix(true, true);
+    // low work: the back bends over it once, before either arm reaches (as far as the working hand needs)
+    if (!taskClipName && (T.kind === 'fix' || T.kind === 'use') && T.wk && Math.max(T.low ?? 0, T.bend ?? 0) > 0.1 && RIG_OPTS.plantBend > 0) {
+      const upR = bs.get('upperarmR'), loR = bs.get('lowerarmR'), hdR = bs.get('handR');
+      if (upR && loR && hdR) { reachBend(bs, upR, loR, hdR, T.wk, w * Math.max(T.low ?? 0, T.bend ?? 0)); root.updateWorldMatrix(true, true); }
+    }
     for (const sd of sides) {
       const up = bs.get(`upperarm${sd}`), lo = bs.get(`lowerarm${sd}`), hd = bs.get(`hand${sd}`);
       if (!up || !lo || !hd) continue;
@@ -1904,7 +1971,7 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
       armTo(bs, sd, up, lo, hd, goal, w, dt);
     }
     // eyes on the work
-    if (T.at && T.kind !== 'gesture') { headLook(bs, T.at, w * 0.8); }
+    if ((T.wk ?? T.at) && T.kind !== 'gesture') { headLook(bs, (T.wk ?? T.at)!, w * 0.8); }
     void kind;
   }
   function headLook(bs: Map<string, THREE.Bone>, at: THREE.Vector3, w: number) {
@@ -2030,7 +2097,7 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
         const c = action(tc, false); c.target = taskEnv(); s.target = 1 - taskEnv(); taskClipName = tc;
       }
       else {
-        const low = task && !(task.kind === 'drink' && task.prop) ? (LOW_TASKS[task.kind] ?? 0) * taskEnv() * (FULL_BODY.has(kind) ? 0 : 1) : 0;
+        const low = task && !(task.kind === 'drink' && task.prop) ? (task.low ?? LOW_TASKS[task.kind] ?? 0) * taskEnv() * (FULL_BODY.has(kind) ? 0 : 1) : 0;
         if (low > 0 && clips!.has('crouch') && name !== 'crouch') { const c = action('crouch', false); c.target = low * 0.8; s.target = 1 - low * 0.8; }
       }
     }
@@ -2394,6 +2461,8 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
       HANDS.frames++;
     }
 
+    // the work-motion check (tests only)
+    if (LAPQA.on) lapS(bs, root, dt, task ? task.kind : hold && (hold.L || hold.R) ? 'hold' : '', kneel);
     // ---- face ----
     const r = 1 - Math.exp(-dt * 10);
     const ex: Face = faceSet ?? EXPR[kind] ?? {};
@@ -2797,7 +2866,7 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
       const prop = o.prop === undefined ? TASK_PROP[kind] ?? null : o.prop;
       // drinking from a cup is one hand's; from cupped hands, both
       const hands = o.hands ?? (kind === 'type' || kind === 'carry' || (kind === 'drink' && !prop) || kind === 'gesture' || kind === 'fix' ? 'both' : 'R');
-      const next = { kind, t: 0, dur, at: o.at ? o.at.clone() : null, hands, prop, onContact: o.onContact ?? null, clipOk: kneelGoal === 0 };
+      const next = { kind, t: 0, dur, at: o.at ? o.at.clone() : null, hands, prop, onContact: o.onContact ?? null, clipOk: kneelGoal === 0, seed: (taskSeed = (taskSeed + 0.618034) % 1) };
       if (task && task.dur - task.t < 0.45 && taskEnv() > 0.01) { taskNext = next; return; }
       MA.fresh = true;
       taskNext = null;
