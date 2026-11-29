@@ -11,7 +11,7 @@ import { clipProbe, clipStats, type ClipHit } from './core/clipprobe';
 import { glitch, type GlitchKind } from './core/glitch';
 import { NEAR_FADE } from './core/nearfade';
 import { setLang, setPlayer, t, Lang, englishShown } from './i18n';
-import { detectQuality, isPhone, saveQualityChoice, QualityName, qualityFromUrl } from './core/quality';
+import { detectQuality, isPhone, saveQualityChoice, QualityChoice, choiceOf, qualityFromUrl } from './core/quality';
 import { desktop } from './core/desktop';
 import { Away } from './game/away/away';
 import type { CrewId } from './characters/character';
@@ -231,7 +231,7 @@ function sweepHints() {
 }
 if (new URLSearchParams(location.search).get('cinema') === '1') setCinema(true);
 
-document.getElementById('quality-badge')!.textContent = quality.name.toUpperCase();
+document.getElementById('quality-badge')!.textContent = choiceOf(quality).toUpperCase();
 document.getElementById('version-badge')!.textContent = `v${__APP_VERSION__}`;
 document.getElementById('btn-download')!.classList.toggle('hidden', !!desktop || isPhone() || isNativeApp());
 if (desktop) {
@@ -254,7 +254,7 @@ function persistSettings() {
   if (game) game.timersOff = !!settings.noTimers;
 }
 
-function changeQuality(q: QualityName) {
+function changeQuality(q: QualityChoice) {
   saveQualityChoice(q);
   if (state === 'game' && game) game.persist();
   const url = new URL(location.href);
@@ -756,7 +756,7 @@ document.getElementById('btn-legal')!.addEventListener('click', () => { audio.ui
 document.getElementById('btn-continue')!.addEventListener('click', () => { audio.uiClick(); continueGame(); });
 document.getElementById('btn-settings')!.addEventListener('click', () => {
   audio.start(); audio.uiClick();
-  ui.openSettings(settings, quality.name, persistSettings, changeQuality, refreshTitle, () => { settings.replayTutorial = true; persistSettings(); }, () => openSkins(refreshTitle), () => ui.openLegal(refreshTitle));
+  ui.openSettings(settings, choiceOf(quality), persistSettings, changeQuality, refreshTitle, () => { settings.replayTutorial = true; persistSettings(); }, () => openSkins(refreshTitle), () => ui.openLegal(refreshTitle));
 });
 document.querySelectorAll<HTMLButtonElement>('.btn.lang').forEach((b) => b.addEventListener('click', () => {
   audio.uiClick();
@@ -877,7 +877,7 @@ function showTab(tab: MenuTab) {
       // fights on their own (or, in the middle of one, the way out of it)
       action: game.mode === 'play' && combat ? () => { if (combat!.encounter) { ui.closeModal(); combat!.leaveEncounter(); resume(); } else combat!.openMenu(() => showTab('pause'), () => resume()); } : undefined,
       actionLabel: combat?.encounter ? 'cb.p.leave' : 'cb.menu',
-      settings: () => ui.openSettings(settings, quality.name, persistSettings, changeQuality, () => showTab('pause'), () => { resume(); game.startTutorial(); }, undefined, () => ui.openLegal(() => showTab('pause'))),
+      settings: () => ui.openSettings(settings, choiceOf(quality), persistSettings, changeQuality, () => showTab('pause'), () => { resume(); game.startTutorial(); }, undefined, () => ui.openLegal(() => showTab('pause'))),
       look: () => openCreator(ui, game.save.player ?? defaultLook(), 'edit', stage, showStage, (look) => {
         game.save.player = look;
         game.save.names = look.name ? { scientist: look.name } : {};
@@ -985,6 +985,7 @@ void initAndroid({
     return false;
   },
   hidden() { if (state === 'game' && game?.mode === 'play') game.persist(); openPause(); },
+  shown() { lastDrawAt = 0; },
   exitQuestion: () => t('app.exit'),
 });
 
@@ -1038,7 +1039,8 @@ function memoryGuard(now: number) {
   // close to the browser's limit (a phone's is far lower than a laptop's): the game is saved and the next start uses a
   // lighter preset. No reload in the middle of play (the first version reloaded: that is a crash of its own)
   memWarned = true;
-  const lower: QualityName | null = quality.name === 'cinematic' ? 'ultra' : quality.name === 'ultra' ? 'web' : quality.name === 'web' ? 'mobile' : null;
+  const c = choiceOf(quality);
+  const lower: QualityChoice | null = c === 'cinematic' ? 'ultra' : c === 'ultra' ? 'web' : c === 'web' ? 'mobile' : c === 'mobile' ? 'low' : null;
   console.warn('[memory] heap', Math.round(m.usedJSHeapSize / 1e6), 'of', Math.round(m.jsHeapSizeLimit / 1e6), 'MB', lower ? `-> ${lower} next start` : '');
   try { if (state === 'game' && game) game.persist(); } catch { /* best effort */ }
   if (!lower || qualityFromUrl()) return;
@@ -1050,7 +1052,7 @@ function memoryGuard(now: number) {
  *  textures, the tick's and the draw's milliseconds, and where the game was. A freeze of seconds at a fight's start or
  *  a stage's first frame is nearly always one of the three; this says which, without a profiler. */
 if (new URLSearchParams(location.search).has('geocensus')) startCensus();
-const hitches: { t: number; ms: number; tick: number; draw: number; programs: number; geometries: number; textures: number; where: string; names?: Record<string, number> }[] = [];
+const hitches: { t: number; ms: number; tick: number; draw: number; programs: number; geometries: number; textures: number; where: string; cover?: number; names?: Record<string, number> }[] = [];
 const hitchLast = { programs: -1, geometries: 0, textures: 0 };
 function hitchFrame(t0: number, t1: number) {
   const r = renderer.renderer, prog = (r.info.programs?.length ?? 0), mem = r.info.memory, now = performance.now(), ms = now - t0;
@@ -1060,11 +1062,19 @@ function hitchFrame(t0: number, t1: number) {
   // body's or an onBeforeCompile material's name is "": then the two ends of its cacheKey, which say what it was built from)
   const names = dp > 0 && ms > 90 ? (r.info.programs as unknown as { name: string; cacheKey?: string; usedTimes: number }[]).slice(-dp).map((p) => p.name || `key ${(p.cacheKey ?? '').slice(0, 80)} .. ${(p.cacheKey ?? '').slice(-80)}`).reduce((m, n) => { m[n] = (m[n] ?? 0) + 1; return m; }, {} as Record<string, number>) : undefined;
   hitchLast.programs = prog; hitchLast.geometries = mem.geometries; hitchLast.textures = mem.textures;
-  if (ms > 90 && hitches.length < 400) hitches.push({ t: +(now / 1000).toFixed(2), ms: Math.round(ms), tick: Math.round(t1 - t0), draw: Math.round(now - t1), programs: dp, geometries: dg, textures: dt, where: `${state}${state === 'game' ? ` ${game?.mode} L${game?.save?.level}${combat?.encounter ? ` fight ${combat.encounter.id}` : ''}` : ''}${state === 'cinematic' ? ` ${cine.time.toFixed(1)} ${cine.shotLabel}` : ''}${state === 'film' ? ` b${film.beat.toFixed(1)}${film.inWorld ? ' world' : ''}` : ''}${state === 'game' && game?.mode === 'wake' ? ` w${game.wakeClock.toFixed(1)}` : ''}`, ...(names ? { names } : {}) });
+  if (ms > 90 && hitches.length < 400) hitches.push({ cover: +fadeCover().toFixed(2), t: +(now / 1000).toFixed(2), ms: Math.round(ms), tick: Math.round(t1 - t0), draw: Math.round(now - t1), programs: dp, geometries: dg, textures: dt, where: `${state}${state === 'game' ? ` ${game?.mode} L${game?.save?.level}${combat?.encounter ? ` fight ${combat.encounter.id}` : ''}` : ''}${state === 'cinematic' ? ` ${cine.time.toFixed(1)} ${cine.shotLabel}` : ''}${state === 'film' ? ` b${film.beat.toFixed(1)}${film.inWorld ? ' world' : ''}` : ''}${state === 'game' && game?.mode === 'wake' ? ` w${game.wakeClock.toFixed(1)}` : ''}`, ...(names ? { names } : {}) });
 }
 
+// ---- battery and heat: nothing is drawn while the page is out of sight (read every frame: the Android app's WebView can
+// keep its frame callbacks going behind other apps; the app's own pause event alone is not enough, a test fires it
+// without a resume), phones draw at most their preset's frame rate (Settings: frame rate),
+// and behind the pause menu a phone draws 15 frames a second (the world stands still there)
+let lastDrawAt = 0;
+const fpsCap = () => { if (hold.on || navigator.webdriver && !new URLSearchParams(location.search).has('fpscap')) return 0; const c = settings.fpsCap ?? 0; const cap = c > 0 ? c : quality.fpsCap; return cap && paused && state === 'game' && quality.name === 'mobile' ? Math.min(cap, 15) : cap; };
 function frame() {
   requestAnimationFrame(frame);
+  if (document.hidden) return;
+  { const cap = fpsCap(), now = performance.now(); renderer.holdAdapt = cap > 0 && cap < quality.fpsTarget - 1; if (cap > 0 && now - lastDrawAt < 1000 / cap - 2.5) return; lastDrawAt = now; }
   frameCount++;
   memoryGuard(performance.now());
   clock.update();
@@ -1223,7 +1233,7 @@ function draw(dt: number) {
   fpsAcc = (nowMs - fpsLast) / 1000;
   if (fpsAcc > 0.5) {
     fpsLast = nowMs;
-    if (settings.showFps) ui.setFps(`${Math.round(fpsFrames / fpsAcc)} fps · ${quality.name} · pr ${renderer.pixelRatio.toFixed(2)}`);
+    if (settings.showFps) ui.setFps(`${Math.round(fpsFrames / fpsAcc)} fps · ${choiceOf(quality)} · pr ${renderer.pixelRatio.toFixed(2)}`);
     fpsAcc = 0; fpsFrames = 0;
   }
 }

@@ -6,6 +6,15 @@ and owns scenes, dialogue, choices, cutscenes and voices; I do not edit its file
 
 Read first: `MECHANICS_NOTES.md` (why the rules are what they are), then `src/combat/index.ts` (the API).
 
+## Parallel work (2026-11-29)
+- PHONE + PERFORMANCE pass (phone agent: worktree ~/bs-phone, branches phone1.., captures ~/bs-cap/phone1). I own: the
+  quality presets and their choice (src/core/quality.ts, the Low preset), the frame cap and the hidden/paused draw
+  throttle (main.ts frame()), renderer perf settings, the touch controls' layout (src/ui/touch.ts, body.touch CSS for the
+  subtitle), loading/warm-up timing where it is not a scene's own code, perf_gate budgets (never raised) and the phone
+  checks in CI (perf_gate_low, phone_layout). The prompt and toasts off the left stick are the glitch agent's (e8fc97d0),
+  not mine. I stay out of city/districts/shops, cockpit IK, levels/cutscenes/crew holds, i18n beyond the three Settings
+  strings I added (settings.qualityLow, settings.fpsCap, settings.fpsAuto) and src/narrator.
+
 ## 2026-11-29: glitch sweep, twelfth pass (pods agent 13: worktree ~/bs-pods13, branch pods16 on pods15b; probes ~/bs-cap/pods15)
 NOT signed off. Code changed, NOT yet seen on the GPU (no take of this build yet). The tests are the only check so far.
 - L4 FIRE (drill.ts): the nest's hold was dropped in one go as the fire caught (arms from the cupped hands to the
