@@ -1684,6 +1684,17 @@ window.addEventListener('resize', () => {
     const c = cine.camera.getWorldPosition(new THREE.Vector3());
     return { q, cam: [+c.x.toFixed(3), +c.y.toFixed(3), +c.z.toFixed(3)], t: +cine.time.toFixed(3) };
   },
+  /** Test hooks (tools/city_layout.py): the city's jobs, walls, cars' loop, props and shop glass; where the follow camera
+   * ends up from a spot, a heading and a pitch, and whether that is inside a wall; the hands of the last job done. */
+  cityLayout() { return (game?.away?.stage as { layout?: () => unknown } | null)?.layout?.() ?? null; },
+  cityCamProbe(pts: [number, number, number, number][], frames = 24) {
+    const st = game?.away?.stage as { inWall?: (x: number, y: number, z: number, m?: number) => unknown } | null, a = game?.away;
+    if (!st?.inWall || !a) return null;
+    return pts.map(([x, z, yaw, pitch]) => { const c = a.camProbe(x, z, yaw, pitch, frames); return c ? [+c.x.toFixed(2), +c.y.toFixed(2), +c.z.toFixed(2), st.inWall!(c.x, c.y, c.z, 0.1)] : null; });
+  },
+  get awayHandLog() { return game?.away?.handLog ?? null; },
+  get awayScriptOn() { return !!game?.away?.scripting; },
+  awayTestJob(id: string) { return game?.away?.testJob(id) ?? false; },
   awayBlocksAt(x: number, z: number) { return (game?.away?.stage as { blocksAt?: (x: number, z: number) => unknown } | null)?.blocksAt?.(x, z) ?? null; },
   awayCollide(x: number, z: number, r = 0.35, y = 0.14) { const st = game?.away?.active ? game.away.stage : null; if (!st) return null; const p = new THREE.Vector3(x, y, z); st.collide(p, r); return [+p.x.toFixed(3), +p.z.toFixed(3)]; },
   /** Walk with the keys, not a teleport (soak_smoke's bump test): hold or let go a key, and turn the away body to a heading. */

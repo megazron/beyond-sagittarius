@@ -135,14 +135,17 @@ export class Player {
   private busyT = 0;
   private busyFace: number | null = null;
   /** Do a task with the hands (see Character.doTask), standing still for it and turned towards `at`. */
-  act(kind: import('../characters/character').TaskKind, at?: THREE.Vector3 | null, seconds?: number, prop?: import('../characters/character').PropKind | null) {
+  act(kind: import('../characters/character').TaskKind, at?: THREE.Vector3 | null, seconds?: number, prop?: import('../characters/character').PropKind | null, face?: THREE.Vector3 | null) {
     this.model.doTask(kind, { at, seconds, prop });
     const t = this.model.task;
     this.busyT = Math.max(this.busyT, (t?.dur ?? 1) * 0.85);
-    this.busyFace = at ? Math.atan2(-(at.x - this.pos.x), -(at.z - this.pos.z)) : null;
-    if (at && Math.hypot(at.x - this.pos.x, at.z - this.pos.z) < 0.05) this.busyFace = null;
+    const f = face ?? at;
+    this.busyFace = f ? Math.atan2(-(f.x - this.pos.x), -(f.z - this.pos.z)) : null;
+    if (f && Math.hypot(f.x - this.pos.x, f.z - this.pos.z) < 0.05) this.busyFace = null;
   }
   get busy() { return this.busyT > 0; }
+  /** Keep him where he is, doing what his hands do, for at least `s` seconds (a job's moves one after another). */
+  holdStill(s: number) { this.busyT = Math.max(this.busyT, s); }
   /** A scene has placed him: the job in his hands no longer turns him towards it (the hands go on with it). */
   freeFacing() { this.busyFace = null; }
   /** Stop what the hands are doing (a panel closed, the job is over). */
@@ -328,6 +331,13 @@ export class Player {
     return out;
   }
 
+  /** The stage's walls are exact boxes (the city): the follow camera may come in closer than 1.3 m rather than into one. */
+  wallHard = false;
+  /** The body is hidden: the camera is at the back of his head (wallHard). */
+  lensHidden = false;
+  /** Draw the body again now (a held shot of the stage's own has the camera elsewhere this frame). */
+  lensShow() { if (!this.lensHidden) return; this.lensHidden = false; this.model.root.traverse((o) => { if ((o as THREE.Mesh).isMesh && o.userData.lensMask !== undefined) { o.layers.mask = o.userData.lensMask; delete o.userData.lensMask; } }); }
+
   snapCamera() {
     this.focus.copy(this.pos);
     this.yawS = this.yaw; this.pitchS = this.pitch; this.distS = this.camDist; this.ceilS = 0; this.keepX = 0; this.keepZ = 0;
@@ -375,7 +385,10 @@ export class Player {
     const clear = this.forest.clearance(this.focus.x, this.focus.z, want.x, want.z, 0.4, lowA);
     // a scene's own follow distance (spear fishing: in close) eases in and out, it never cuts
     this.capS += (Math.min(this.camDist, this.combat?.dist ?? this.camDist) - this.capS) * e(2.2);
-    const target = Math.max(1.3, Math.min(this.camDist, this.capS) * clear * (this.crowdRise ? 1 : 1 - 0.14 * this.crowdS));
+    // (wallHard, the city: its clearance is exact, so the camera stops at the wall even nearer than 1.3 m; with the floor
+    // of 1.3 m a player backed up to a wall had the camera inside it, the street seen through the building)
+    const near = Math.min(this.camDist, this.capS) * clear, floor = this.wallHard && clear < 1 ? Math.min(1.3, near) : 1.3;
+    const target = Math.max(floor, near * (this.crowdRise ? 1 : 1 - 0.14 * this.crowdS));
     this.distS += (target - this.distS) * e(target < this.distS ? 16 : 2.5);
     // aiming: in close, over the right shoulder, looking where the shot will go instead of at the body
     const aimWant = this.combat?.aim ?? 0;
@@ -417,6 +430,14 @@ export class Player {
     this.camera.position.y += bobY + this.dip * 0.12;
     this.camera.up.set(0, 1, 0);
     this.camera.lookAt(this.focus.x, this.focus.y + 1.45 + bobY * 0.4 + this.dip * 0.05, this.focus.z);
+    // backed up to a wall the camera comes in close behind the head (wallHard): the body is not drawn while the lens is
+    // at it, as a passer-by's is not (the city's camera probe, 2026-11-29: the view filled with the inside of his hair)
+    if (this.wallHard) {
+      const hd = Math.hypot(this.camera.position.x - this.pos.x, this.camera.position.y - (this.pos.y + 1.55), this.camera.position.z - this.pos.z);
+      const hide = this.lensHidden ? hd < 0.85 : hd < 0.7;
+      // (off the camera's layer, not made invisible: what the body itself shows and hides, its props and builds, is left as it is)
+      if (hide !== this.lensHidden) { this.lensHidden = hide; this.model.root.traverse((o) => { if (!(o as THREE.Mesh).isMesh) return; if (hide) { o.userData.lensMask = o.layers.mask; o.layers.set(31); } else if (o.userData.lensMask !== undefined) { o.layers.mask = o.userData.lensMask; delete o.userData.lensMask; } }); }
+    }
     if (along > 0.002) {
       const cp = Math.cos(this.pitchS), fx = -Math.sin(this.yawS) * cp, fy = Math.sin(this.pitchS), fz = -Math.cos(this.yawS) * cp;
       const rx = Math.cos(this.yawS), rz = -Math.sin(this.yawS);

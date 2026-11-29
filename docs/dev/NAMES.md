@@ -30,7 +30,7 @@ Real places in space (Europa, Ceres, Titan, Ganymede, Mars, Venus, Saturn, the g
 | Tovik, Oom-Sa, Yuvax, Pello | Traders and locals on Verdaxis | Already alien, pronounceable in all three languages |
 | Glowpod, Glowvine, Litmoss, Sugarpods | Plants and food on Verdaxis | Already invented and futuristic |
 | Lamazon Orbit, Capple, Chai Cosmos, Biryani Supernova, Dawai Dome, Pixel Mehndi, Snapgram, Rishta.ai, Quantum Lassi, Desi Drones, Neuro Spa | Brands and shops in Zenvora | Parody brands and 2189 shops, the joke kept |
-| Ammi | His mother | A word for mother, not a name |
+| Mum | His mother | A word for mother, not a name (en Mum, hi माँ, ur ماں, Hinglish Maa; it was "Ammi" until 2026-11-29) |
 
 ## For the owner to decide
 

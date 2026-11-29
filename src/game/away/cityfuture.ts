@@ -166,10 +166,13 @@ export function buildFuture(scene: THREE.Scene, o: FutureOpts) {
   const rail = add(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.05, N - S), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x4ff3ff).multiplyScalar(1.8), toneMapped: false })));
   rail.position.set(-2.2, 0.03, (N + S) / 2); rail.userData.ground = false;
   const SKY = 9, guideM = new THREE.MeshStandardMaterial({ color: 0xdfe3e8, roughness: 0.4, metalness: 0.5 });
-  const guide = add(new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.7, N - S + 60), guideM)); guide.position.set(2.4, SKY - 0.6, (N + S) / 2); guide.castShadow = true;
-  const gline = add(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.06, N - S + 60), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x4ff3ff).multiplyScalar(2), toneMapped: false }))); gline.position.set(2.4, SKY - 0.22, (N + S) / 2);
+  // (over the middle line, its pylons between the two lanes: at x 2.4 they stood in the east lane and the bazaar's cars
+  // drove through them, 2026-11-29)
+  const GX = 0;
+  const guide = add(new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.7, N - S + 60), guideM)); guide.position.set(GX, SKY - 0.6, (N + S) / 2); guide.castShadow = true;
+  const gline = add(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.06, N - S + 60), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x4ff3ff).multiplyScalar(2), toneMapped: false }))); gline.position.set(GX, SKY - 0.22, (N + S) / 2);
   const pylonG: THREE.BufferGeometry[] = [];
-  for (let z = S - 20; z < N + 20; z += 22) solids.push(new THREE.Box3(new THREE.Vector3(1.95, 0, z - 0.45), new THREE.Vector3(2.85, SKY, z + 0.45))), pylonG.push(new THREE.CylinderGeometry(0.35, 0.5, SKY - 0.9, 10).translate(2.4, (SKY - 0.9) / 2, z).toNonIndexed());
+  for (let z = S - 18; z < N + 20; z += 22) solids.push(new THREE.Box3(new THREE.Vector3(GX - 0.34, 0, z - 0.34), new THREE.Vector3(GX + 0.34, SKY, z + 0.34))), pylonG.push(new THREE.CylinderGeometry(0.26, 0.33, SKY - 0.9, 12).translate(GX, (SKY - 0.9) / 2, z).toNonIndexed());
   const pylons = add(new THREE.Mesh(mergeGeometries(pylonG, false)!, guideM)); pylons.castShadow = true;
   const glider = new THREE.Group(); add(glider);
   const gm = new THREE.MeshStandardMaterial({ color: 0xf2f4f6, roughness: 0.25, metalness: 0.5 });
@@ -177,7 +180,7 @@ export function buildFuture(scene: THREE.Scene, o: FutureOpts) {
   const gwin = new THREE.Mesh(new THREE.CapsuleGeometry(1.32, 9, 4, 16, ), new THREE.MeshStandardMaterial({ color: 0x223344, emissive: 0xffe6c0, emissiveIntensity: 0.4, roughness: 0.1 })); gwin.rotation.x = Math.PI / 2; gwin.position.y = 2.15; gwin.scale.set(1.0, 1, 0.35); glider.add(gwin);
   const gglow = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.08, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x6ff7ff).multiplyScalar(2.5), toneMapped: false })); gglow.position.y = 0.5; glider.add(gglow);
   glider.traverse((x) => { x.userData.ground = false; (x as THREE.Mesh).castShadow = true; });
-  glider.position.set(2.4, SKY - 0.6, S - 40);
+  glider.position.set(GX, SKY - 0.6, S - 40);
   updates.push((dt) => { glider.position.z += dt * 14; if (glider.position.z > N + 40) glider.position.z = S - 60; });
 
   // ---- hover traffic and drones overhead: instanced, moving along lanes ----
