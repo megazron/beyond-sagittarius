@@ -190,6 +190,9 @@ with sync_playwright() as pw:
             if not jb: continue
             prev = order[:order.index(jid)]
             page.evaluate(f"__bs.awayMarkDone(...{json.dumps(prev)})")
+            # a moment between jobs, as the walk to the next one gives (the hand laid on the last thing eases off in about
+            # a second; started at once after a 20 m teleport it sprang across from the last job)
+            for _ in range(30): page.evaluate('__bs.step(0.05)')
             # from its own spot, its story beat left out (the walk up and the press are prologue_smoke's and glitch_city's)
             page.evaluate(f"__bs.awayTestJob({json.dumps(jid)})")
             log = None
@@ -205,7 +208,9 @@ with sync_playwright() as pw:
             print(f"hands {jid}: frames {log['frames']}, " + ', '.join(f"{s['kind']} palm-to-touch {s['near'] if s['touch'] is not None else '-'} m, into the prop {s['pen']} m" for s in log['steps']), flush=True)
             for s in log['steps']: print(f"    {s['kind']}: from {s.get('from')} goal {s.get('goal')} wrist {s.get('wrist')} palm {s.get('palm')}", flush=True)
             for k, s in enumerate(log['steps']):
-                if s['touch'] is not None and s['near'] > 0.12: fails.append(f"{jid} step {k} {s['kind']}: the palm is {s['near']:.3f} m off the thing at its moment of contact")
+                # the palm's skin on the thing (the hand laid on it by the rig's hold): within 2 cm at its moment of contact
+                # (it was allowed 12 cm while the reach left the hand turned as the arm had it, 5 to 11 cm off)
+                if s['touch'] is not None and s['near'] > 0.02: fails.append(f"{jid} step {k} {s['kind']}: the palm is {s['near']:.3f} m off the thing at its moment of contact")
                 if s['pen'] > 0.035: fails.append(f"{jid} step {k} {s['kind']}: a hand went {s['pen']:.3f} m into {jb['prop']['name']}")
     if errs: fails.append(f'page errors {errs[:3]}')
     b.close()

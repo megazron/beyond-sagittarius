@@ -875,12 +875,14 @@ export class Renderer {
    * the page keeps running. Resolves when all are linked, or after `maxMs`. `progress` gets the share linked so far.
    * Linking them one at a time in the first draw froze the title for 70 s on a cold shader cache (A500, ANGLE D3D11).
    */
-  async prewarm(scene: THREE.Scene, cam: THREE.Camera, progress?: (k: number) => void, maxMs = 90000) {
+  async prewarm(scene: THREE.Scene, cam: THREE.Camera, progress?: (k: number) => void, maxMs = 90000, all = false) {
     const r = this.renderer, prev = r.getRenderTarget(), into = this.quality.post && this.renderPass instanceof ScenePass ? this.renderPass.rt : null;
     this.ensureEnv(scene);
     let mats: Set<THREE.Material> | undefined;
     const own = Object.prototype.hasOwnProperty.call(scene, 'traverse'), was = scene.traverse;
-    scene.traverse = scene.traverseVisible;
+    // (`all`: the hidden ones too, three's own walk: what a stage shows later, a stretch of street out of range, the
+    // take-off's kit; compiled after the visible ones, in the background)
+    if (!all) scene.traverse = scene.traverseVisible;
     try { r.setRenderTarget(into); mats = r.compile(scene, cam) as unknown as Set<THREE.Material>; } catch { /* compiled on first draw instead */ } finally {
       if (own) scene.traverse = was; else delete (scene as Partial<THREE.Scene>).traverse;
       r.setRenderTarget(prev);

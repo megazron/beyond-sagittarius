@@ -302,7 +302,25 @@ export class Away {
     // standing arm reaches about 0.45 m from the shoulder; turned square to it the hand stopped short, city_layout)
     let face: THREE.Vector3 | null = s.at ? null : s.face ?? k.face ?? null;
     if (s.at && (s.kind === 'use' || s.kind === 'open')) { const d = new THREE.Vector3(s.at.x - p.pos.x, 0, s.at.z - p.pos.z); const L = d.length(); if (L > 0.05) { d.divideScalar(L); face = s.at.clone().add(new THREE.Vector3(-d.z, 0, d.x).multiplyScalar(-0.17)); } }
-    p.act(s.kind, s.at ?? null, s.secs, s.prop, face);
+    const m = p.model, tp = s.touch ?? s.at;
+    if (s.palm && tp) {
+      // the hand laid on the thing by the rig's hold, not a task's reach: the hand turned so its palm faces the thing and
+      // its fingers lie along it, the wrist where that puts the palm's skin on the touch point. A reach moved only the
+      // wrist (it came within 2 cm of its goal) and left the hand turned as the arm had it: the palm 5 to 11 cm off the
+      // thing (city_layout, GPU take after3; the owner: "the hand placement is improper while doing the task at the shop")
+      const n = s.palm.clone().normalize(), f = (s.fingers?.clone() ?? new THREE.Vector3(tp.x - p.pos.x, 0, tp.z - p.pos.z)).normalize();
+      f.addScaledVector(n, -f.dot(n)); if (f.lengthSq() < 1e-6) f.set(0, 1, 0); f.normalize();
+      // (graspWrist puts the palm's skin `radius` short of `at` along the palm's way: 2 cm for a flat hand)
+      m.setHold({ R: { at: tp.clone().addScaledVector(n, s.radius ?? 0.02), fingers: f, palm: n, grasp: true, radius: s.radius } });
+      // a flat hand lies flat (a hold with no radius closes the authored grip, the fingertips into the counter)
+      m.setGrip('R', s.radius === undefined ? { shape: 'open', amount: 0.6 } : null);
+      m.setLookTarget(tp);
+      if (m.task) m.stopTask();
+      p.faceTo(face);
+    } else {
+      m.setHold(null); m.setGrip('R', null); m.setLookTarget(null);
+      p.act(s.kind, s.at ?? null, s.secs, s.prop, face);
+    }
     // (its length as character.ts's doTask gives it: asked as the move before ends, it is queued behind it)
     const dur = s.secs ?? STEP_SECS[s.kind] ?? 1.5;
     // the next move starts as this one ends: the hands go on from where they are, and he does not walk off between them
@@ -321,8 +339,10 @@ export class Away {
     if (f < 0.97) return;
     // the next one is queued behind this one's last moment, so its own clock starts when this one ends
     if (sc.i + 1 < k.steps!.length) { const lag = Math.max(0, sc.dur - sc.t); this.startStep(p, k, sc.i + 1); this.script!.t = -lag; }
-    else this.script = null;
+    else { this.script = null; this.letGo(p); }
   }
+  /** The hand off the thing it was laid on (a job's hold), the fingers and the eyes given back. */
+  private letGo(p: Player) { p.model.setHold(null); p.model.setGrip('R', null); p.model.setLookTarget(null); }
   private probeHands(p: Player, k: AwayTask, s: NonNullable<AwayTask['steps']>[number]) {
     const L = this.handLog, row = L?.steps[L.steps.length - 1]; if (!L || !row) return;
     L.frames++;
@@ -330,7 +350,12 @@ export class Away {
     const pt = (n: string) => r.getObjectByName(n)?.getWorldPosition(new THREE.Vector3()) ?? null;
     const h = pt('handR'), f1 = pt('finger3_1R'), f3 = pt('finger3_3R') ?? pt('finger3_2R');
     if (!h || !f1) return;
-    const palm = h.clone().lerp(f1, 0.6), touch = s.touch ?? s.at;
+    // the palm's skin: its middle on the bones' line (0.6 of the way from the wrist to the middle finger's root), then
+    // out to the skin along the way the palm faces (the hand's own -y, square to the fingers: what the hold turns),
+    // 0.16 of that length (graspWrist's own thickness)
+    const hb = r.getObjectByName('handR')!, fd = f1.clone().sub(h), pl = fd.length(); fd.normalize();
+    const pn = new THREE.Vector3(0, -1, 0).applyQuaternion(hb.getWorldQuaternion(new THREE.Quaternion())); pn.addScaledVector(fd, -pn.dot(fd)).normalize();
+    const palm = h.clone().lerp(f1, 0.6).addScaledVector(pn, pl * 0.16), touch = s.touch ?? s.at;
     if (touch && row.touch !== null) { const d = palm.distanceTo(touch); row.touch = Math.min(row.touch, d); if ((s.contactAt === undefined || Math.abs(this.script!.t / this.script!.dur - (s.contactAt ?? 0.5)) < 0.12) && d < row.near) { row.near = d; row.wrist = [+h.x.toFixed(3), +h.y.toFixed(3), +h.z.toFixed(3)]; row.palm = [+palm.x.toFixed(3), +palm.y.toFixed(3), +palm.z.toFixed(3)]; } }
     const b = k.prop?.solid ?? k.prop?.box; if (!b) return;
     // how far inside the prop's box a point is (0 outside); the left hand too, whatever it is doing
@@ -442,7 +467,7 @@ export class Away {
   debugOutro() { if (this.stage) { for (const k of this.stage.tasks) if (!k.optional) this.done.add(k.id); this.closing(); } }
 
   leave() {
-    this.pose = null; this.script = null;
+    this.pose = null; if (this.script && this.player) this.letGo(this.player); this.script = null;
     if (this.arrival?.active) this.arrival.skip();
     if (this.injuries) { this.injuries.write(this.wounds); this.injuries.quiet(); this.injuries = null; }
     const s = this.stage;

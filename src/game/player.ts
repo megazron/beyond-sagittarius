@@ -148,6 +148,8 @@ export class Player {
   get busy() { return this.busyT > 0; }
   /** Keep him where he is, doing what his hands do, for at least `s` seconds (a job's moves one after another). */
   holdStill(s: number) { this.busyT = Math.max(this.busyT, s); }
+  /** Turn him to face `f` while he is held still (a hand laid on a thing by the rig's hold, no task in the hands). */
+  faceTo(f: THREE.Vector3 | null) { this.busyFace = f && Math.hypot(f.x - this.pos.x, f.z - this.pos.z) >= 0.05 ? Math.atan2(-(f.x - this.pos.x), -(f.z - this.pos.z)) : null; }
   /** A scene has placed him: the job in his hands no longer turns him towards it (the hands go on with it). */
   freeFacing() { this.busyFace = null; }
   /** Stop what the hands are doing (a panel closed, the job is over). */
