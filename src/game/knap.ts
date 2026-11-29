@@ -126,8 +126,10 @@ export class Stones {
   private handShot(dist = 0.8): Shot {
     const W = this.work(), { f, l } = this.axes();
     const up = dist < 0.6 ? 0.05 : 0.08 + (dist - 0.6) * 0.35;
-    // GPU ep1D: lower and straighter in front, his coat over his knees filled the bottom of frame as a white slab
-    return { from: W.clone().addScaledVector(f, dist * 0.55).addScaledVector(l, -dist * 0.72).add(new THREE.Vector3(0, 0.2 + dist * 0.45, 0)), to: W.clone().add(new THREE.Vector3(0, up, 0)), push: 0.02 };
+    // from his right, a little in front, not far over the stone: his arms out from the body to the stone over his
+    // knees, the room between them seen. (From in front and above, looking down past his bowed head, the stone sat in
+    // front of his lap in the picture: taskanim GPU take. GPU ep1D: his coat over his knees filled the bottom of frame.)
+    return { from: W.clone().addScaledVector(f, dist * 0.3).addScaledVector(l, -dist * 0.85).add(new THREE.Vector3(0, 0.12 + dist * 0.3, 0)), to: W.clone().add(new THREE.Vector3(0, up, 0)), push: 0.02 };
   }
   /** His face from below and in front: he is looking down at his hands, so the lens goes under his brow (a lens at
    * head height framed the top of his hair: owner, life_landed L3). The hands come into the bottom of frame. */

@@ -1,4 +1,6 @@
-import { E2_WORK, barkPeel, bowSaw, resinStir } from '../characters/work';
+import { E2_WORK, barkPeel, bowSaw, resinStir, strokeAt, strokePlan } from '../characters/work';
+
+const OCHRE = strokePlan(0.13, { t0: 0.2, push: [0.4, 0.55], back: [0.3, 0.4], gap: [0.1, 0.25] });
 import * as THREE from 'three';
 import { audio } from '../core/audio';
 import { t } from '../i18n';
@@ -466,7 +468,7 @@ export class Episode2 {
       // a pale strip of inner bark across his left palm; the right thumb splits it thin along the grain
       const strip = keep(this.mesh(new THREE.BoxGeometry(0.34, 0.004, 0.03), std(0xc9b48a), work.clone().add(v3(0, E2_WORK.barkY, 0))));
       strip.rotation.y = z.root.rotation.y + Math.PI / 2;
-      const a = work.clone().add(v3(0, E2_WORK.barkY, 0)).addScaledVector(r, -0.15), b = work.clone().add(v3(0, E2_WORK.barkY, 0)).addScaledVector(r, 0.12);
+      const a = work.clone().add(v3(0, E2_WORK.barkY, 0)).addScaledVector(r, -0.15), b = work.clone().add(v3(0, E2_WORK.barkY, 0)).addScaledVector(r, E2_WORK.barkR);
       z.setHold({ L: { at: a, fingers: r.clone(), palm: UP.clone(), radius: 0.004, grasp: true }, R: { at: b, fingers: r.clone().negate(), palm: UP.clone().negate(), radius: 0.004, grasp: true } });
       beats.push({ key: 'e2.bk.1', who: 'scientist', shot: () => this.handShot(work.clone().add(v3(0, E2_WORK.barkY, 0)), 0.7), run: () => {
         z.setLookTarget(strip.position);
@@ -515,7 +517,7 @@ export class Episode2 {
       beats.push({ hold: 3.8, shot: bowShot, run: () => {
         z.setLookTarget(notch);
         this.anim(3.8, (k) => {
-          const w = bowSaw(k), hand = notch.clone().add(v3(0, E2_WORK.bowHand - 0.02, 0)).addScaledVector(r, 0.2 + w).addScaledVector(f, -0.02);
+          const w = bowSaw(k), hand = notch.clone().add(v3(0, E2_WORK.bowHand - 0.02, 0)).addScaledVector(r, E2_WORK.bowMid + w).addScaledVector(f, -0.02);
           bow.position.copy(hand.clone().addScaledVector(r, -0.15)); bow.rotation.set(0, z.root.rotation.y, Math.PI * 0.72);
           cordM.position.copy(hand.clone().addScaledVector(r, -0.22)); cordM.rotation.y = z.root.rotation.y;
           spindle.rotation.y = k * 20;
@@ -872,13 +874,14 @@ export class Episode2 {
   private ochre: THREE.Mesh[] | null = null;
   private grind(me: THREE.Vector3) {
     const f = this.fwd(), r = this.right(f), z = this.z;
-    const base = me.clone().addScaledVector(f, 0.42); base.y = this.h(base.x, base.z);
+    const base = me.clone().addScaledVector(f, 0.5); base.y = this.h(base.x, base.z);
     const slab = this.mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.05, 9), std(0x77706a), base.clone().add(v3(0, 0.025, 0)));
     const ochre = this.mesh(new THREE.DodecahedronGeometry(0.035, 0), std(0xa8381e, { roughness: 0.9 }), base.clone().add(v3(0, 0.08, 0)));
     const smear = this.mesh(new THREE.CircleGeometry(0.06, 12), new THREE.MeshBasicMaterial({ color: 0x9a2e18 }), base.clone().add(v3(0, 0.052, 0))); smear.rotation.x = -Math.PI / 2; smear.scale.setScalar(0.2);
     this.ochre = [slab, ochre, smear];
     this.anim(2.8, (k) => {
-      const p = base.clone().add(v3(0, 0.08, 0)).addScaledVector(r, Math.sin(k * 5) * 0.05).addScaledVector(f, Math.cos(k * 5) * 0.03);
+      // ground out on the slab in pushes away from him, each its own length, and drawn back (was a circle at 0.8 Hz)
+      const st = strokeAt(k, OCHRE), p = base.clone().add(v3(0, 0.08, 0)).addScaledVector(f, -0.04 + 0.08 * st.out).addScaledVector(r, 0.02 * Math.sin(Math.PI * st.out));
       ochre.position.copy(p); smear.scale.setScalar(0.2 + k * 0.28);
       z.setHold({ R: { at: p.clone().add(v3(0, 0.03, 0)), fingers: f.clone(), palm: UP.clone().negate(), radius: 0.03, grasp: true }, L: { at: base.clone().add(v3(0, 0.06, 0)).addScaledVector(r, -0.17), fingers: f.clone(), palm: UP.clone().negate(), radius: 0.02 } });
     });

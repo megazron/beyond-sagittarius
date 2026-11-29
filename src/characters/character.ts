@@ -1588,7 +1588,9 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
         // facing it: the player turns to `at`; a body that does not keeps the work in front
         if (d.dot(fwd) < 0.5) d.copy(fwd);
         // under the belt the thing is kept out past the lap's reach (52 cm), and he leans out over it
-        const y = clamp(T.at.y, gy + hipH * 0.35, chestY);
+        // a thing at the belt's height is worked from above it, at the belly (in the belt's band an arm that fell short
+        // of it left the hand working in front of the hips: anim_qa task_use, the stroke check)
+        const y0 = clamp(T.at.y, gy + hipH * 0.35, chestY), y = y0 > hip.y - 0.12 && y0 < hip.y + 0.22 ? hip.y + 0.22 : y0;
         W.copy(hip).addScaledVector(d, clamp(L, y < hip.y + 0.15 ? 0.52 : 0.42, 0.62)).setY(y);
       } else W.copy(hip).addScaledVector(fwd, 0.4).setY(chestY - 0.08);
       T.wk = W;
@@ -1608,7 +1610,7 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     }
     // the left hand steadies the piece (and holds it at the finish); the right works it
     if (lh) return out.copy(W).addScaledVector(side, 0.08).add(V1.set(0, 0.02, 0));
-    const u = strokeAt(T, 0.35, 0.8);
+    const u = strokeAt(T, 0.35, 1.0);
     // held up in front of the chest (no thing given) the blows are shorter, from the elbow more than the shoulder (a full
     // lift there took the right elbow into the chest)
     const lift = T.at ? 0.22 : 0.15, back = T.at ? 0.05 : 0;
@@ -1617,11 +1619,12 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     const top = V3.copy(W).addScaledVector(side, T.at ? 0.12 : 0.14).addScaledVector(fwd, -back).add(V1.set(0, lift, 0));
     const hit = out.copy(W).addScaledVector(side, 0.03).add(V1.set(0, 0.02, 0));
     if (u === 0) return hit.copy(rest);
-    // lifted from the shoulder (eased out), down fast (eased in), a beat on the piece, back to rest
-    // (the blow over a quarter second, eased both ends: over 0.09 s the wrist jumped 20 cm in a frame)
-    if (u < 0.45) return hit.copy(rest).lerp(top, smooth01(u / 0.45));
-    if (u < 0.83) { top.lerp(hit, smooth01((u - 0.45) / 0.38)); return hit.copy(top); }
-    return hit.lerp(rest, smooth01((u - 0.83) / 0.17));
+    // lifted from the shoulder (0.4 s), the blow (0.28 s), a beat on the piece, back to rest (0.25 s), each eased at both
+    // ends (over 0.09 s the wrist jumped 20 cm in a frame; back to rest in 0.14 s the forearm still jerked 6 cm: anim_qa)
+    if (u < 0.4) return hit.copy(rest).lerp(top, smooth01(u / 0.4));
+    if (u < 0.68) { top.lerp(hit, smooth01((u - 0.4) / 0.28)); return hit.copy(top); }
+    if (u < 0.75) return hit;
+    return hit.lerp(rest, smooth01((u - 0.75) / 0.25));
   }
   /** Where a hand goes for a task at time k (0..1 through it), in the world. */
   function handGoal(bs: Map<string, THREE.Bone>, sd: 'L' | 'R', k: number, t: number, out: THREE.Vector3) {
@@ -1635,9 +1638,12 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     switch (T.kind) {
       case 'pickup': case 'putdown': case 'plant': {
         const reach = T.at ? out.copy(T.at).add(V1.set(0, 0.06, 0)) : front(hip.y - 0.55, 0.45, 0.12);
-        if (k > 0.55) { const r = smooth01((k - 0.55) / 0.35); reach.lerp(V2.copy(hip).setY(waistY + 0.1).addScaledVector(fwd, 0.28).addScaledVector(side, 0.12), r); }
-        // planting: one press into the soil (a 2 Hz wiggle there read as a rub)
-        if (T.kind === 'plant' && k > 0.3 && k < 0.6) reach.y -= Math.sin(((k - 0.3) / 0.3) * Math.PI) * 0.03;
+        // back up to his side, not in front of his hips (coming back to the middle of the belt, the reach down, the
+        // press and the return counted three turns in front of the pelvis: anim_qa task_plant, task_putdown)
+        if (k > 0.55) { const r = smooth01((k - 0.55) / 0.35); reach.lerp(V2.copy(hip).setY(waistY + 0.1).addScaledVector(fwd, 0.18).addScaledVector(side, 0.27), r); }
+        // planting: one push into the soil, forwards (a 2 Hz wiggle there read as a rub; a press down and up was two
+        // more turns of the hand)
+        if (T.kind === 'plant' && k > 0.3 && k < 0.6) reach.addScaledVector(fwd, Math.sin(((k - 0.3) / 0.3) * Math.PI) * 0.03);
         return reach;
       }
       case 'drink': {
