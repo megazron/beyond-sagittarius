@@ -208,14 +208,24 @@ like a door. If you move the camera angle you can see/pass through buildings: ve
 - SEEN ON THE GPU (after3) and not yet fixed: the shop rooms read flat and lilac under the street's violet sky light
   (warm emissive and textures added since, not yet seen); a car rounding the turning circle passes very close to a
   player walking in the road; the hand stops a few cm above the thing at counters (the reach's end).
-- 2026-11-29 evening (third city agent, branch cityfix6 on main 1616a5ed): GPU take after5 (d38521bd) watched in
+- 2026-11-29 evening (third city agent, branches cityfix6, cityfix7 on main c4a1460d): GPU take after5 (d38521bd) watched in
   motion; clips and notes in Downloads/BS_Game_v1.1/city_fix (after5_*, NOTES_after5.txt). The owner's newest: "most of
   the tasks Zenvik is doing look more like he is masturbating". Seen: the pack read that way. The kitchen counter is at
   his hip, the job's held shot (away.ts finishNow `cut`) looked from his LEFT first (`side` is his left), so the working
   right hand was behind his body and the idle left one hung in front of his hips, and it aimed at belt height. Changed:
   the cut from his right side first, a little ahead of the shoulder, aimed between his chest and the thing, held for the
   whole job (was 2.4 s, then a follow camera squeezed into his head); the pack's zip is one pull along the bag's top
-  away from his middle (two holds), not a press at the bag's corner. The phone's look ('type', held at the chest), the
+  away from his middle (two holds), not a press at the bag's corner; the jacket now lies on his left and the bag on
+  his right (the hand worked across his front to a bag on his left, hidden from the shot). The shot tries his right
+  side, then behind his right shoulder (the fridge blocked the side at the pack), then the left.
+  GPU take after9 (cityfix6 e72e41e4): the walker and a taxi waiting for him held each other 85 s on the crossing (the
+  car push out through the nearest face kept him at its nose): now against a nose or tail you also slide 3 cm a frame
+  round its nearer corner. after9 w1 still showed the camera in his head looking at the floor: the corner swing now
+  searches up to 140 degrees (was 60), in close at his head the look goes on level past him (player.ts lookAt, fk),
+  and keepOff's push off the tram is dropped if it would put the lens in a wall (city_layout's camera probe found 6
+  views in the pylon by the tram after the wider swing). GPU take after10 (0ebc64d6): every job filmed from his right,
+  no taxi stall, j1 to j2 to the take-off in one walk; w1 has no floor frames left, a few blank-wall and head-height
+  frames remain. The phone's look ('type', held at the chest), the
   paratha ('eat', hand to mouth), the locker screen and the tram door read right on the GPU. NOT seen on the GPU yet.
   PARALLEL WORK, TO THE TASK-MOTION AGENT (~/bs-taskanim, branch taskanim1): I did not touch character.ts, lapqa.ts or
   work.ts. The city's jobs use the rig's hold (away.ts startStep, `palm` steps) and character.ts's 'eat', 'type',
