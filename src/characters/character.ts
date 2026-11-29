@@ -1191,13 +1191,16 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     }
     // the lower ribs at the front of the side, on the section's ellipse (half way along the spine1 to chest line)
     const side = selfPart === 'ribsL' ? 1 : -1, R = torsoR[1];
-    const c = SH.c.copy(a).addScaledVector(ax, len * 0.42), nx = 0.82, nf = 0.57;
+    // (the front of the side, not its flank: a palm on the flank, fingers down, read as an arm hung bent at the side, GPU
+    // take pods13 c1 hold_social)
+    const c = SH.c.copy(a).addScaledVector(ax, len * 0.48), nx = 0.6, nf = 0.8;
     const n = SH.n.copy(left).multiplyScalar(nx * side).addScaledVector(fw, nf).normalize();
     const r = sc / Math.sqrt((nx / Math.max(0.03, R.x)) ** 2 + (nf / Math.max(0.03, R.f)) ** 2);
     SH.p.copy(c).addScaledVector(n, r);
     // fingers down the side and a little back, the palm flat on the ribs (round the side towards the back, the fingertips
     // went into the curve: injprobe inj2, 3 cm inside while held). Down the side the section does not change, so they lie on it
-    selfHS.fingers.copy(ax).multiplyScalar(-1).addScaledVector(SH.b.crossVectors(ax, n).multiplyScalar(side), 0.3);
+    // fingers forward round the ribs towards the middle and a little down (a hand pressed on a hurt, not hanging)
+    selfHS.fingers.copy(ax).multiplyScalar(-0.45).addScaledVector(SH.b.crossVectors(ax, n).multiplyScalar(-side), 0.9);
     selfHS.fingers.addScaledVector(n, -selfHS.fingers.dot(n)).normalize();
     selfHS.palm.copy(n).negate();
     selfHS.at.copy(SH.p).addScaledVector(n, SELF_M).addScaledVector(selfHS.fingers, -0.045);
@@ -1211,11 +1214,26 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
   /** The wrist's goal kept off the torso by a hand's thickness, and further mid-way (e 0 or 1: at the clip's hand or on
    *  the hurt), so the hand's path bows out round the body instead of cutting through it. */
   function selfBow(bs: Map<string, THREE.Bone>, e: number) {
+    selfTurn(bs, e);
     const m = SELF_M + 0.12 * Math.sin(Math.PI * clamp(e, 0, 1));
     for (let it = 0; it < 2; it++) for (let j = 0; j < TORSO.length; j++) {
       const A = bs.get(TORSO[j][0])!.getWorldPosition(HO.a), B = bs.get(TORSO[j][1])!.getWorldPosition(HO.b);
       if (torsoIn(j, A, B, selfHS.at, m, HO.o) > 0) selfHS.at.copy(HO.o);
     }
+  }
+  /** The hand's turn on its way in and out: the clip's own (fingers and palm) at e 0, the hold's at e 1. Turned onto the
+   *  hold the whole way, the fingers still pointed across the belly as the wrist left it and dipped 3 cm into the torso
+   *  letting go while walking (anim_qa self_armL_walk, probe self3). */
+  const ST = { q: new THREE.Quaternion(), f: new THREE.Vector3(), p: new THREE.Vector3(), h: new THREE.Vector3() };
+  function selfTurn(bs: Map<string, THREE.Bone>, e: number) {
+    if (e >= 0.999 || !selfPart) return;
+    const sd = selfHand(selfPart), hd = bs.get(`hand${sd}`), f3 = bs.get(`finger3_1${sd}`);
+    if (!hd || !f3) return;
+    hd.getWorldPosition(ST.h); const f = f3.getWorldPosition(ST.f).sub(ST.h); if (f.lengthSq() < 1e-8) return; f.normalize();
+    const pl = ST.p.set(0, -1, 0).applyQuaternion(hd.getWorldQuaternion(ST.q)); pl.addScaledVector(f, -pl.dot(f)).normalize();
+    const k = 1 - smooth01(e);
+    selfHS.fingers.lerp(f, k).normalize();
+    selfHS.palm.lerp(pl, k); selfHS.palm.addScaledVector(selfHS.fingers, -selfHS.palm.dot(selfHS.fingers)); if (selfHS.palm.lengthSq() > 1e-8) selfHS.palm.normalize();
   }
   /** After the hold IK: how deep the holding hand and forearm are inside the torso (m), and how far the palm is off its
    *  place on the skin (the pose probe: every frame it is held). */
