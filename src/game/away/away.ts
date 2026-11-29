@@ -300,7 +300,7 @@ export class Away {
     s.start?.();
     // a reach is made with the right hand: he turns so the thing is in front of his right shoulder, not his middle (a
     // standing arm reaches about 0.45 m from the shoulder; turned square to it the hand stopped short, city_layout)
-    let face: THREE.Vector3 | null = s.at ? null : k.face ?? null;
+    let face: THREE.Vector3 | null = s.at ? null : s.face ?? k.face ?? null;
     if (s.at && (s.kind === 'use' || s.kind === 'open')) { const d = new THREE.Vector3(s.at.x - p.pos.x, 0, s.at.z - p.pos.z); const L = d.length(); if (L > 0.05) { d.divideScalar(L); face = s.at.clone().add(new THREE.Vector3(-d.z, 0, d.x).multiplyScalar(-0.17)); } }
     p.act(s.kind, s.at ?? null, s.secs, s.prop, face);
     // (its length as character.ts's doTask gives it: asked as the move before ends, it is queued behind it)
@@ -332,7 +332,7 @@ export class Away {
     if (!h || !f1) return;
     const palm = h.clone().lerp(f1, 0.6), touch = s.touch ?? s.at;
     if (touch && row.touch !== null) { const d = palm.distanceTo(touch); row.touch = Math.min(row.touch, d); if ((s.contactAt === undefined || Math.abs(this.script!.t / this.script!.dur - (s.contactAt ?? 0.5)) < 0.12) && d < row.near) { row.near = d; row.wrist = [+h.x.toFixed(3), +h.y.toFixed(3), +h.z.toFixed(3)]; row.palm = [+palm.x.toFixed(3), +palm.y.toFixed(3), +palm.z.toFixed(3)]; } }
-    const b = k.prop?.box; if (!b) return;
+    const b = k.prop?.solid ?? k.prop?.box; if (!b) return;
     // how far inside the prop's box a point is (0 outside); the left hand too, whatever it is doing
     const inside = (q: THREE.Vector3 | null) => !q || !b.containsPoint(q) ? 0 : Math.min(q.x - b.min.x, b.max.x - q.x, q.y - b.min.y, b.max.y - q.y, q.z - b.min.z, b.max.z - q.z);
     row.pen = Math.max(row.pen, inside(palm), inside(f3), inside(h), inside(pt('handL')), inside(pt('finger3_1L')));
