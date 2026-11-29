@@ -1705,6 +1705,8 @@ window.addEventListener('resize', () => {
   deckOverlaps() { return cine.deckOverlaps(); },
   /** Start (true) or read the log of the pilot's wrists in the yoke's frame (tools/yoke_check.py). */
   yokeReport(on?: boolean) { if (on) cine.yokeRows = []; return cine.yokeRows; },
+  /** Start (true) or read the per-frame measure of the pilot's hands on the controls (gripcheck.ts; tools/yoke_check.py). */
+  gripReport(on?: boolean) { if (on) cine.gripRows = []; return cine.gripRows; },
   get stagePlaying() { return cine.staged; },
   gameScene(id: 'rescue' | 'camp' | 'beacon') { game?.debugScene(id); },
   wakeSeek(t: number) { game?.debugWakeSeek(t); },
