@@ -10,7 +10,7 @@ import { BATCH, batchSupported } from './core/ibatch';
 import { clipProbe, clipStats, type ClipHit } from './core/clipprobe';
 import { glitch, type GlitchKind } from './core/glitch';
 import { NEAR_FADE } from './core/nearfade';
-import { setLang, setPlayer, t, Lang } from './i18n';
+import { setLang, setPlayer, t, Lang, englishShown } from './i18n';
 import { detectQuality, isPhone, saveQualityChoice, QualityName, qualityFromUrl } from './core/quality';
 import { desktop } from './core/desktop';
 import { Away } from './game/away/away';
@@ -33,6 +33,7 @@ import { applyCrewNames, CREW_IDS, CrewNames } from './core/crew';
 import { CHAPTERS, COMMENTS, emptyBranch, pathView, pickComments, resolveLine, takenBranches, endingFor, ENDINGS } from './game/branch';
 import type { Chapter } from './game/branch';
 import { openingReady, openingIds } from './game/branch/opening';
+import './game/branch/l10n';
 import { momentsReady } from './game/branch/moments';
 import { DECISIONS, QTES } from './game/branch/registry';
 import { MomentBranch } from './game/moments';
@@ -114,7 +115,7 @@ try {
   // the forest draws one call per material where the browser has instanced multi-draw (core/ibatch.ts); ?batch=0 is the old way
   BATCH.on = new URLSearchParams(location.search).get('batch') !== '0' && batchSupported(renderer.renderer);
 } catch (e) {
-  document.getElementById('loading')!.innerHTML = '<div class="loader-text">WebGL2 is required to play BEYOND SAGITTARIUS.</div>';
+  document.getElementById('loading')!.innerHTML = `<div class="loader-text">${t('app.noWebgl')}</div>`;
   throw e;
 }
 
@@ -1352,6 +1353,8 @@ window.addEventListener('resize', () => {
     async points() { return (await loadSnapshots()).points.map((p) => p.id); },
     get recorded() { return { v: 1, saves: rec.saves.map((x) => JSON.parse(x)), points: rec.points }; },
   },
+  /** Language coverage (tools/l10n_smoke.py): text shown and lines heard in English for want of a translation or a take. */
+  get l10n() { return { text: [...englishShown], voice: [...voice.english], lang: settings.lang }; },
   get state() { return state; },
   get mode() { return game?.mode; },
   get ready() { return worldReady; },
