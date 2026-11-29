@@ -531,12 +531,12 @@ export class Combat {
   /** Called with real frame time before the game steps: hit-stop and slow motion happen here. */
   /**
    * A fight that is coming (the story's night, before its scene plays): the world's programs for the fight's light set
-   * (the fire-light pool shown) compiled now and linked in the background while the scene plays. The pool STAYS shown
+   * (the fire-light pool shown) compiled now (episode2 calls it under the time-pass black and waits for it). The pool STAYS shown
    * (dark, intensity 0) from here to the fight's end: the world's light count is then the same in the scene and the
    * fight, so nothing is built again when the fight starts (hiding it after the compile put the count back from 9 to 5,
    * and the fight's start rebuilt every program in view: the level 14 night stall). endEncounterNow hides it.
    */
-  warmFight() { if (this.encounter || !this.d.warmBg) return; this.fx.fightLights(true); this.fx.group.visible = true; this.lightsArmed = true; const p = this.d.warmBg(); void p.catch(() => {}); }
+  warmFight(): Promise<unknown> | void { if (this.encounter || !this.d.warmBg) return; this.fx.fightLights(true); this.fx.group.visible = true; this.lightsArmed = true; return this.d.warmBg().catch(() => {}); }
   /** The pool is shown for a coming fight (warmFight): before() keeps fx.group drawn while it is. */
   private lightsArmed = false;
   /** The fight's start is being compiled under the black (begin, Deps.warm): the game stands still. */

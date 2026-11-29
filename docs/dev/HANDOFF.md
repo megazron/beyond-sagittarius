@@ -6,19 +6,54 @@ and owns scenes, dialogue, choices, cutscenes and voices; I do not edit its file
 
 Read first: `MECHANICS_NOTES.md` (why the rules are what they are), then `src/combat/index.ts` (the API).
 
-## 2026-11-29: glitch sweep, tenth pass (pods agent 11: worktree ~/bs-pods13, branch pods13 from main 1573c379; probes ~/bs-cap/pods13)
-NOT signed off. IN WORK; this section is kept current as it goes.
+## 2026-11-29: glitch sweep, tenth pass (pods agent 11: worktree ~/bs-pods13, branch pods13 on main 7b024b58; probes ~/bs-cap/pods13)
+NOT signed off. Batch 1 = commit "Glitch sweep, tenth pass" on pods13 (CI run 46224961557). Kept current as it goes.
+- GPU, main 1573c379 (pods9 b0/b1, Windows Chrome, ultra): the old build's level-2 walk has his right hand clamped across
+  his chest, hunched; after: levels 2 and 8 walk and run with free arms, no limp, no hand on the body. Owner's copy:
+  Downloads/BS_Game_v1.1/glitch_sweep/CLIP9_zenvik_before_after.mp4 + NOTES_9_zenvik_heals_himself.md.
+  Still wrong there: the wake's recovery (20.1 to 21.6 s) was filmed from behind him (one fixed camera): now a second
+  camera in front of him from 19.6 s (arrivals.ts scientist shots). Not yet seen on the GPU.
 - FEVER AND LOW HEALTH WITHOUT A LIMP (coordinator's call after the owner's "make him walk properly", ~/bs-story/DECISIONS.md):
   game.ts no longer calls setLimp for the level-18 fever, combat.ts not for a sprain. Character.setStrain({breath, shiver,
   wet, rate}) (non-narrator code): a deep slow heave of chest and collarbones, a shiver, sweat (skin uWet uniform: lower
-  roughness, no program change). The fever: strain + an unsteady lens (game.unsteady: slow sway and roll, after the camera
-  is set) + the red edges it had; 15 % slower (was 40 % and no run), stamina still capped and drained. Low health (under
-  40): strain and .low-health (darker, greyer edges, style.css), in and out of fights. A sprain still slows him (sim 0.82).
-- NIGHT FIGHT LIGHT COUNT: Combat.warmFight leaves the fire-light pool shown (dark) from the night scene's warm-up to the
-  fight's end (it was hidden again after the compile: 5 lights in the scene, 9 in the fight, every program rebuilt).
-- CREW HOLDS: dev/animqa.ts has self_ribsR, self_shoulderL, self_armR (standing and _walk, let go at 3.2 s; last in the
-  list so the older scenarios start as before); selfQa (dev) records the palm's distance off the torso while held.
-- KNEEL / e2_clay: RIG_OPTS.kneelV and selfV are probe switches while I measure (to be removed before landing).
+  roughness, no program change; merged crowd bodies do not show it). The fever: strain + an unsteady lens (game.unsteady:
+  slow sway and roll after the camera is set) + the red edges it had; 15 % slower (was 40 % and no run), stamina still
+  capped and drained. Low health (under 40): strain and .low-health (darker, greyer edges, style.css). A sprain still slows
+  him (sim 0.82), normal gait.
+- CREW HOLDS (measured on dev/chars.html, all seven bodies, anim_qa's own measures + selfQa): the cross-body holds were
+  bad: Draxum's right hand to his left shoulder put the elbow 12 cm (standing) to 20 cm (walking) inside the rig torso,
+  4.4 to 7 cm into the mesh, 57 cm jerk letting go; Nuvexa's LEFT hand on her right ribs laid the forearm 1 to 4.6 cm in.
+  Now: the hand on its own side (selfHand: ribsR right hand, ribsL left); Draxum's hurt shoulder is carried as a guarded
+  left arm, hand on the belly (SelfPart 'armL', mirrored armR; injury.ts SELF shoulderL -> armL, the fixed HOLD limbs
+  removed). Palms: the wrist 3 cm off the torso for a self hold (SELF_M; the general guard's 4.5 cm kept every palm 3 to
+  4 cm off its place), bow 0.12 on the way in and out. Probe self3 (V3), each one's own hold: Nuvexa outside the rig torso
+  throughout (-0.6 to -2.2 cm), palm 1.4 to 1.9 cm off; Draxum and Lyrra outside while holding (0.5 cm at most walking).
+  STILL: letting go while walking, fingers dip 3.4 cm (Draxum) / 2.9 cm (Lyrra) into the rig torso for a few frames, and
+  finger joints sit 1 to 2.7 cm under the clothes' skinned surface (meshIn). New anim_qa scenarios self_ribsR, self_armL,
+  self_armR (+ _walk), last in the list; NOT budgeted yet (no budget entry = not gated): add them from CI's numbers.
+- KNEEL / e2_clay: the 5.0 cm jerk reproduces only in the full sequence (3.7 alone). Cause: kneelLegs dropped the hips
+  by the raw kneel while the legs follow its smoothstep. Now the drop uses the same eased weight: 3.7 in the full
+  sequence (fresh page), nothing else of MegaZroN's over budget. Budget restored to 4.9.
+- NIGHT FIGHT LIGHT COUNT: Combat.warmFight leaves the fire-light pool shown (dark) from the night's warm-up to the
+  fight's end (hidden again after the compile, the scene drew 5 lights and the fight 9). GPU c1 (batch 1): the fight's
+  start then built 3 programs (was 30), BUT the warm-up a tick into the scene built 34 programs IN VIEW: 7.7 s frozen.
+  Batch 2: episode2 night() passes warmFight to passTime as `warm`: it runs under the time-pass black (hour set, pool
+  shown) and the fade back in waits for the link (12 s cap). Not yet seen on the GPU.
+- FILM WORLD WARM-UP DOES NOT MATCH THE DRAW: GPU c1 with the warm-up at beat 88: the world's first draw at beat 240
+  still built all 41 programs (6.2 s frozen, worse than 1.9 s at hit-16). The warm-up's keys differ from the draw's.
+  ~/bs-cap/pods13/keyprobe.py (SwiftShader) diffs the full keys (queued, key1.log). Batch 2 puts the trigger back to
+  hit-16 until the cause is known.
+- FILM: GPU b1 film_end: a 4.6 s visible freeze early in the film (beat 16, the corridor, open.film cheat path) and a
+  1.9 s visible freeze at beat 240 as the world is first drawn (Montage.warmWorld ran at hit-16 = 232, 3 s before).
+  warmWorld now runs from the landings (beat 88). The beat-16 freeze: not looked at yet (check the New Game path).
+- GPU c1 (batch 1): fever: no limp, strain on, red edges; but while walking he holds both fists up (the fight-ready
+  stance: a threat near, "Hands" HUD), which looks odd. Low health: strain on, no limp. Draxum's guarded arm rests on
+  his vest, no sinking seen; Nuvexa's hand on her right ribs reads more as a bent arm than a hand on a hurt. L21: rows
+  now follow the ground in the wide (batch 2 lays each row as three pieces tilted to the ground); one brown piece
+  still crosses a close shot.
+- ALSO SEEN on b1: L14 Oom-Sa's line from in front of her (face readable); L21 harvest close shots still have big dark
+  brown slabs across the lower frame and a black shape at the right of the wide (NOT fixed); L8.fish lands at the
+  fishing spot (1.7 s stall at its first frame); L17, E3, L6.memory, L13 craft: no stall over 0.5 s on screen.
 
 ## 2026-11-28 late: glitch sweep, ninth pass (pods agents 9 and 10: worktree ~/bs-pods11, branch pods11 pushed as-is, then pods12 rebased on main 734cc7c9; probes ~/bs-cap/pods9)
 NOT signed off. What changed, what the checks say, what still looks wrong (GPU notes: see the end of this section).

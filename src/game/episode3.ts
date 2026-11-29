@@ -1317,13 +1317,23 @@ export class Episode3 extends Episode2 {
     const soil = std(0x4a3626, { roughness: 1 }), ridge = std(0x5e4630, { roughness: 1 });
     for (let i = 0; i < n; i++) {
       const off = (i - (n - 1) / 2) * 0.55, p = at.clone().addScaledVector(H.b, off);
-      const fur = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.03, len), soil);
-      fur.position.set(p.x, this.h(p.x, p.z) + 0.01, p.z); fur.rotation.y = Math.atan2(H.a.x, H.a.z); g.add(fur);
-      // the ridge of turned earth beside each furrow: a low flat hump (a round 20 cm cylinder lay across the close harvest
-      // shots of level 21 like a log, GPU takes pods8 a to c)
-      const rd = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, len, 8, 1).rotateX(Math.PI / 2).scale(1.3, 0.3, 1), ridge);
-      const rp = p.clone().addScaledVector(H.b, 0.27); rd.position.set(rp.x, this.h(rp.x, rp.z) + 0.005, rp.z); rd.rotation.y = Math.atan2(H.a.x, H.a.z); g.add(rd);
-      if (st >= 2) this.fieldRows.push(fur);
+      // each row in three pieces, each tilted to the ground under its two ends: one flat 3.6 m piece set at its middle's
+      // height stood up to half a metre out of a slope at its ends (the dark slabs across level 21's close harvest
+      // shots, GPU take pods9 b1)
+      const yaw = Math.atan2(H.a.x, H.a.z), seg = len / 3;
+      const lay = (m: THREE.Mesh, c: THREE.Vector3, lift: number) => {
+        const e0 = c.clone().addScaledVector(H.a, -seg / 2), e1 = c.clone().addScaledVector(H.a, seg / 2), h0 = this.h(e0.x, e0.z), h1 = this.h(e1.x, e1.z);
+        m.position.set(c.x, (h0 + h1) / 2 + lift, c.z); m.rotation.set(-Math.atan2(h1 - h0, seg), yaw, 0, 'YXZ'); g.add(m);
+      };
+      for (let k = -1; k <= 1; k++) {
+        const c = p.clone().addScaledVector(H.a, k * seg);
+        const fur = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.03, seg + 0.02), soil); lay(fur, c, 0.01);
+        if (st >= 2 && k === 0) this.fieldRows.push(fur); // (the row's middle piece: the crop is spread along the row from it)
+        // the ridge of turned earth beside each furrow: a low flat hump (a round 20 cm cylinder lay across the close
+        // harvest shots of level 21 like a log, GPU takes pods8 a to c)
+        const rd = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, seg + 0.02, 8, 1).rotateX(Math.PI / 2).scale(1.3, 0.3, 1), ridge);
+        lay(rd, c.clone().addScaledVector(H.b, 0.27), 0.005);
+      }
     }
     // a peg and a cord along the first row (he sowed to a line)
     const peg = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.012, 0.4, 5), std(0x6a5440)); const pp = at.clone().addScaledVector(H.a, len / 2 + 0.2).addScaledVector(H.b, -((n - 1) / 2) * 0.55); peg.position.set(pp.x, this.h(pp.x, pp.z) + 0.2, pp.z); g.add(peg);

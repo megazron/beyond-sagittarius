@@ -25,7 +25,7 @@ interface CombatLike {
   holster?(): void;
   scatter?(): void;
   /** The coming fight's programs compiled in the background (Combat.warmFight). */
-  warmFight?(): void;
+  warmFight?(): Promise<unknown> | void;
 }
 
 const OOM = 'local' as Who;
@@ -285,14 +285,18 @@ export class Episode2 {
     this.playScene(beats, () => { if (spear) spear.visible = was; this.busy = false; this.wait = 1.2; then?.(); });
   }
   /** A fade to black, a jump in the world's time (and day), back in. */
-  protected passTime(hour: number, nextDay: boolean, card: string | null, then: () => void) {
+  /** `warm`, if given, runs once the picture is black and the hour is set, and the fade back in waits for it (12 s at most):
+   *  programs a coming change needs (the night fight's fire lights) are built under the black, not in view. */
+  protected passTime(hour: number, nextDay: boolean, card: string | null, then: () => void, warm?: () => Promise<unknown> | void) {
     this.busy = true;
     this.ui.fade('black', 1, 0.9);
     this.after(1.0, () => {
       if (nextDay) this.s.day = (this.s.day ?? 1) + 1;
       this.s.timeOfDay = hour;
       if (card) this.ui.banner(t(card, { n: this.s.day }), '');
-      this.after(0.6, () => { this.ui.fade('black', 0, 1.4); this.busy = false; then(); });
+      const back = () => this.after(0.6, () => { this.ui.fade('black', 0, 1.4); this.busy = false; then(); });
+      const w = warm?.();
+      if (w) void Promise.race([w, new Promise((r) => setTimeout(r, 12000))]).catch(() => {}).then(back); else back();
     });
   }
   protected clearHands() { const z = this.z; z.setHold(null); z.setProp(null); z.setLookTarget(null); z.setFace(null); z.setLimbs(null); z.setKneel(false); }
@@ -928,11 +932,12 @@ export class Episode2 {
   private night() {
     this.busy = true;
     const s = this.s, z = this.z, c = this.L.camp;
+    // the night fight after this scene: its fire lights are put in the world under the time-pass black and stay to the
+    // fight's end, and the world's programs for that light set are built before the picture comes back (GPU take pods13
+    // c1: shown a tick into the scene, the first frames built 34 programs in view, 7.7 s; hidden again after the compile,
+    // the fight's start built them all again)
     this.passTime(19.7, false, s.branch?.log?.some((e) => e.id === 'e2.kiln') ? null : 'e2.nextday', () => {
       this.busy = true;
-      // the night fight after this scene: its light set compiled as the scene comes up out of the black (a tick in, with
-      // the pots and the people built), linked in the background while it plays
-      this.after(0.05, () => this.combat()?.warmFight?.());
       if (!this.pots.length) this.buildPots();
       const oom = this.oom();
       // she comes into the light if she trusts him, or for her people's whistle when she does not
@@ -973,7 +978,7 @@ export class Episode2 {
         if (here && oom) { oom.setKneel(false); this.npcs.pin('local', null); this.set('e2.oomsa.hidden'); }
         void this.fight(here);
       });
-    });
+    }, () => this.combat()?.warmFight?.());
   }
   private async fight(here: boolean) {
     const s = this.s, cb = this.combat();
