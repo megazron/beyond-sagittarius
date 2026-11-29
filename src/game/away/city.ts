@@ -2227,7 +2227,7 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
   });
   def('pack', () => {
     // pack: the jacket off the counter, into the open bag beside it, the bag zipped
-    const st = V(12.66, FLOOR, 62.44), jk = jobBits.jacket, bag = jobBits.bag, tj = jk.position.clone().add(V(0, 0.03, 0.05)), tb = bag.position.clone().add(V(0.05, 0.18, 0.06)), tz = bag.position.clone().add(V(0.2, 0.18, 0.11)), tz2 = bag.position.clone().add(V(-0.2, 0.18, 0.11));
+    const st = V(12.66, FLOOR, 62.44), jk = jobBits.jacket, bag = jobBits.bag, tj = jk.position.clone().add(V(0, 0.03, 0.05)), tb = bag.position.clone().add(V(0.05, 0.18, 0.06)), tz = bag.position.clone().add(V(0.2, 0.18, 0.11)), tz2 = bag.position.clone().add(V(-0.08, 0.18, 0.11));
     job.pack = { stand: st, face: V(12.65, KITCHEN_TOP, 61.6), prop: { name: 'kitchen counter (jacket and bag)', box: new THREE.Box3(V(10.4, FLOOR, 61.56), V(14.6, KITCHEN_TOP, KITCHEN_FRONT)).union(boxOf(jk)).union(boxOf(bag)), solid: new THREE.Box3(V(10.4, FLOOR, 61.56), V(14.6, KITCHEN_TOP, KITCHEN_FRONT)) },
       steps: [
         { kind: 'use', at: tj, touch: tj, palm: DOWN, secs: 1.3, contactAt: 0.62, contact: toHand(jk, 0.04) },
@@ -2235,7 +2235,7 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
         // the zip pulled along the bag's top, out from his middle to the bag's far end: one stroke, then the hand is off
         // (it was a press at one spot, the hand still at the bag's near corner, by his hip)
         { kind: 'use', at: tz, touch: tz, palm: DOWN, fingers: V(0, 0, -1), secs: 0.7, contactAt: 0.6 },
-        { kind: 'use', at: tz2, touch: tz2, palm: DOWN, fingers: V(0, 0, -1), secs: 0.9, contactAt: 0.7 },
+        { kind: 'use', at: tz2, touch: tz2, palm: DOWN, fingers: V(0, 0, -1), secs: 1.0, contactAt: 0.75 },
       ] };
   });
   def('phone', () => {
