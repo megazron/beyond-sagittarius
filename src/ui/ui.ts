@@ -311,7 +311,12 @@ export class UI implements CineUI {
       }
       this.promptSize ??= [pr.offsetWidth, pr.offsetHeight];
       const half = this.promptSize[0] / 2;
-      pr.style.transform = `translate(${Math.round(Math.max(half + 10, Math.min(w - half - 10, x)) - half)}px, ${Math.round(Math.max(70, Math.min(h - 130, y - this.promptSize[1] - 12)))}px)`;
+      let left = Math.max(10, Math.min(w - 2 * half - 10, x - half));
+      const top = Math.max(70, Math.min(h - 130, y - this.promptSize[1] - 12));
+      // a phone: never under the left thumb. The stick's area is the lower 70 % of the left 48 % (style.css .joy-zone);
+      // a prompt that would sit in it goes just right of it (GPU mobile L17 and L20 had it there)
+      if (document.body.classList.contains('touch') && top + this.promptSize[1] > h * 0.3 && left < w * 0.48 + 8) left = Math.min(w * 0.48 + 8, w - 2 * half - 10);
+      pr.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
     }
     const m = $('wmark');
     if (!this.markPoint) { m.classList.add('hidden'); return; }
@@ -343,7 +348,8 @@ export class UI implements CineUI {
     $('toasts').appendChild(d);
     setTimeout(() => d.remove(), 5000);
     const all = $('toasts').children;
-    if (all.length > 3) all[0].remove();
+    // a phone: two at most, so the column stays above the left stick's area
+    if (all.length > (document.body.classList.contains('touch') ? 2 : 3)) all[0].remove();
   }
 
   banner(title: string, sub: string) {

@@ -244,7 +244,9 @@ body.can-act #tb-act { background: var(--accent); color: #14120e; box-shadow: no
 body.touch .quest { inset-inline-start: calc(var(--safe-l) + 16px); top: calc(var(--safe-t) + 14px); }
 [dir='rtl'] #tb-pause { right: auto; left: calc(var(--safe-l) + 14px); }
 body.touch .vitals { bottom: auto; top: calc(var(--safe-t) + 76px); inset-inline-start: calc(var(--safe-l) + 16px); width: 130px; }
-body.touch .toasts { bottom: auto; top: calc(var(--safe-t) + 112px); inset-inline-start: calc(var(--safe-l) + 16px); }
+/* the toasts beside the vitals, under the goal: at 112 px (under the vitals) they sat inside the left stick's touch area on a
+   phone held landscape (the stick takes the lower 70 % of the left half; GPU mobile L20) */
+body.touch .toasts { bottom: auto; top: calc(var(--safe-t) + 62px); inset-inline-start: calc(var(--safe-l) + 160px); max-width: min(420px, 100vw - 300px); }
 body.touch .hint { bottom: calc(var(--safe-b) + 150px); font-size: 17px; }
 body.touch .prompt { pointer-events: none; }
 

@@ -842,7 +842,11 @@ export class Combat {
     } else { P.combat = null; this.beat = null; }
     // where the player looks (not the camera: a story or a recording may hold the camera elsewhere)
     { const cp = Math.cos(P.pitch); this.aimW.set(-Math.sin(P.yaw) * cp, Math.sin(P.pitch), -Math.cos(P.yaw) * cp); }
-    this.body.update(P.model, p, dt, this.clock, eng && (threat || !!run || I.aim), I.aim, armed ? p.weapon : null, this.aimW, sim.ammo() ?? 0);
+    // the fists come up for a fight that is on, not for something aware of him 30 m off: he walked the level-18 fever
+    // with both fists raised while a creature watched from the trees. Up while a fight runs, while he aims, or when
+    // something is close (8 m) or gathering itself to strike within 14 m.
+    const close = sim.hostile().some((e) => { const d = Math.hypot(e.x - p.x, e.z - p.z); return d < 8 || ((e.state === 'windup' || e.state === 'strike') && d < 14); });
+    this.body.update(P.model, p, dt, this.clock, eng && (close || !!run || I.aim), I.aim, armed ? p.weapon : null, this.aimW, sim.ammo() ?? 0);
     if (P.combat) { P.combat.crouch = this.body.crouch; if (P.combat.face !== null) P.combat.face += this.body.ranged.faceOffset; }
     P.pose = p.down ? 'lie' : P.pose === 'lie' ? 'idle' : P.pose;
     this.slow = 1;

@@ -1303,6 +1303,18 @@ export class Episode3 extends Episode2 {
     if (!pick) pick = open ?? (() => { const p = H.at.clone().addScaledVector(H.b, -5.2); p.y = this.h(p.x, p.z); return p; })();
     return pick;
   }
+  /** Nothing solid within 1.6 m of a scene camera at `from` nor across the first 4 m of its view towards `to` (the
+   *  cone widens with distance, about the frame's half width at 50 degrees), and the lens not in a crown or a mass. */
+  private clearView(from: THREE.Vector3, to: THREE.Vector3) {
+    const F = this.world.forest, ab = (p: THREE.Vector3) => p.y - this.h(p.x, p.z);
+    if (ab(from) < 0.4 || F.blocks(from.x, from.z, 1.6, ab(from)) || F.inFoliage(from.x, from.y, from.z)) return false;
+    const d = to.clone().sub(from), len = d.length(); d.normalize();
+    for (let s = 0.75; s <= Math.min(4, len - 1); s += 0.75) {
+      const p = from.clone().addScaledVector(d, s);
+      if (F.blocks(p.x, p.z, 0.3 + s * 0.45, ab(p)) || F.inFoliage(p.x, p.y, p.z)) return false;
+    }
+    return true;
+  }
   /** Is a place under a tree's crown (the trees never move: asked once a place) */
   private leafyAt = new Map<string, boolean>();
   private fieldG: THREE.Group | null = null;
@@ -2432,20 +2444,33 @@ export class Episode3 extends Episode2 {
       const grains: THREE.Mesh[] = [];
       const grainPot = this.mesh(new THREE.CylinderGeometry(0.11, 0.08, 0.2, 14, 1, true), std(0x8a5a3a, { roughness: 0.85, side: THREE.DoubleSide }), thresh.clone().addScaledVector(r, 0.6).addScaledVector(f, 0.2).add(v3(0, 0.1, 0)));
       const fill = this.mesh(new THREE.CircleGeometry(0.1, 14), std(0xc8a860, { roughness: 0.95 }), grainPot.position.clone().add(v3(0, -0.08, 0))); fill.rotation.x = -Math.PI / 2;
+      // the wide: the first of these places with nothing near the lens or across the first metres of the view (a dark
+      // trunk or the house's edge stood at the right of the old one, GPU takes pods9 b1 and pods13 c1)
+      const wideTo = at.clone().add(v3(0, 0.5, 0));
+      const wideFrom = [[-4.2, 3.0], [-4.2, -3.0], [4.2, 3.0], [4.2, -3.0], [-5.0, 0], [-3.4, 4.2], [-3.4, -4.2]].map(([u, w]) => at.clone().addScaledVector(H.a, u).addScaledVector(H.b, w).add(v3(0, 2.4, 0)))
+        .find((p) => this.clearView(p, wideTo)) ?? at.clone().addScaledVector(H.a, -4.2).addScaledVector(H.b, 3.0).add(v3(0, 2.4, 0));
+      // the close shots are taken from low in the rows: a row piece within a metre of the lens was a brown slab across
+      // the frame (GPU takes pods9 b1, pods13 c1); those pieces are left out of that shot only
+      const closeFrom = cutAt.clone().addScaledVector(r, 0.55).addScaledVector(f, 0.25).add(v3(0, 0.05, 0));
+      const insertFrom = me.clone().addScaledVector(f, 0.7).addScaledVector(r, 0.35).add(v3(0, 0.75, 0));
+      const rowsNear = (lens: THREE.Vector3 | null) => this.fieldG?.children.forEach((m) => {
+        if (lens) { const d = m.position.clone().sub(lens).setY(0), along = d.dot(H.a), off = d.clone().addScaledVector(H.a, -THREE.MathUtils.clamp(along, -0.6, 0.6)); m.visible = off.length() > 1.0; } else m.visible = true;
+      });
       const beats: Beat[] = [
-        { hold: 3.4, shot: () => ({ from: at.clone().addScaledVector(H.a, -4.2).addScaledVector(H.b, 3.0).add(v3(0, 2.4, 0)), to: at.clone().add(v3(0, 0.5, 0)), fov: 50, push: 0.03 }), /* (nearer and higher: from 6 m out a tree's bough filled the frame's right half, GPU take b) */ run: () => { z.setLookTarget(at); S.anim(3.4, (k) => swing(k)); stooks.slice(0, 2).forEach((x) => { x.visible = true; }); } },
-        { hold: 2.8, shot: () => ({ from: cutAt.clone().addScaledVector(r, 0.55).addScaledVector(f, 0.25).add(v3(0, 0.05, 0)), to: cutAt.clone(), fov: 30, push: 0.008, aperture: 0.004, lightAt: cutAt.clone() }), run: () => { S.anim(2.8, (k) => swing(k + 1)); audio.sample('leather', 0.25, { rate: 1.4 }); } },
+        { hold: 3.4, shot: () => ({ from: wideFrom.clone(), to: wideTo.clone(), fov: 50, push: 0.03 }), /* (nearer and higher: from 6 m out a tree's bough filled the frame's right half, GPU take b) */ run: () => { z.setLookTarget(at); S.anim(3.4, (k) => swing(k)); stooks.slice(0, 2).forEach((x) => { x.visible = true; }); } },
+        { hold: 2.8, shot: () => ({ from: closeFrom.clone(), to: cutAt.clone(), fov: 30, push: 0.008, aperture: 0.004, lightAt: cutAt.clone() }), run: () => { rowsNear(closeFrom); S.anim(2.8, (k) => swing(k + 1)); audio.sample('leather', 0.25, { rate: 1.4 }); } },
         // low along the rows: the reaping goes on (the band beside him when they trust him), more stooks standing
-        { hold: 3.4, shot: () => ({ from: at.clone().addScaledVector(H.b, -(((this.fieldRows.length - 1) / 2) * 0.55 + 3.2)).addScaledVector(H.a, 2.6).add(v3(0, 0.75, 0)), to: at.clone().addScaledVector(H.a, -0.5).add(v3(0, 0.45, 0)), fov: 40, push: 0.02 }), run: () => { stooks.forEach((x, i) => S.after(0.3 + i * 0.4, () => { x.visible = true; })); S.anim(3.4, (k) => swing(k + 2)); } },
+        { hold: 3.4, shot: () => ({ from: at.clone().addScaledVector(H.b, -(((this.fieldRows.length - 1) / 2) * 0.55 + 3.2)).addScaledVector(H.a, 2.6).add(v3(0, 0.75, 0)), to: at.clone().addScaledVector(H.a, -0.5).add(v3(0, 0.45, 0)), fov: 40, push: 0.02 }), run: () => { rowsNear(null); stooks.forEach((x, i) => S.after(0.3 + i * 0.4, () => { x.visible = true; })); S.anim(3.4, (k) => swing(k + 2)); } },
         // insert: the sheaf gathered in his arms and bound with a twist of straw
-        { hold: 2.6, shot: () => ({ from: me.clone().addScaledVector(f, 0.7).addScaledVector(r, 0.35).add(v3(0, 0.75, 0)), to: me.clone().addScaledVector(f, 0.25).add(v3(0, 0.5, 0)), fov: 32, push: 0.006, aperture: 0.004, lightAt: me.clone().add(v3(0, 0.6, 0)) }), run: () => {
-          sickle.visible = false;
+        { hold: 2.6, shot: () => ({ from: insertFrom.clone(), to: me.clone().addScaledVector(f, 0.25).add(v3(0, 0.5, 0)), fov: 32, push: 0.006, aperture: 0.004, lightAt: me.clone().add(v3(0, 0.6, 0)) }), run: () => {
+          sickle.visible = false; rowsNear(insertFrom);
           const hp = me.clone().addScaledVector(f, 0.28).add(v3(0, 0.5, 0)); arms.visible = true; arms.position.copy(hp); arms.quaternion.setFromUnitVectors(UP, r.clone().multiplyScalar(-1).add(v3(0, 0.4, 0)).normalize());
           z.setHold({ L: { at: hp.clone().addScaledVector(r, -0.14), fingers: f.clone(), palm: r.clone(), radius: 0.04, grasp: true }, R: { at: hp.clone().addScaledVector(r, 0.06).add(v3(0, 0.02, 0)), fingers: f.clone().negate(), palm: r.clone().negate(), radius: 0.03, grasp: true } });
           audio.sample('leather', 0.2, { rate: 1.8, delay: 1.2 });
         } },
         // threshing: the sheaf beaten on a flat stone, the grain jumping out of the ears
         { hold: 3.2, shot: () => ({ from: thresh.clone().addScaledVector(f, 1.1).addScaledVector(r, 1.0).add(v3(0, 1.25, 0)), to: thresh.clone().addScaledVector(f, 0.5).add(v3(0, 0.3, 0)), fov: 38, push: 0.01, lightAt: thresh.clone().add(v3(0, 0.5, 0)) }), run: () => {
+          rowsNear(null);
           this.settle(thresh, thresh.clone().addScaledVector(f, 1), false);
           const ff = this.fwd(), rr = this.right(ff), top = stone.position.clone().add(v3(0, 0.07, 0));
           for (let i = 0; i < 26; i++) { const g0 = this.mesh(new THREE.SphereGeometry(0.006, 4, 3), gold, top.clone()); g0.castShadow = false; g0.visible = false; grains.push(g0); }
@@ -2482,6 +2507,7 @@ export class Episode3 extends Episode2 {
       if (F) beats.push({ key: 'e3.hm.reap', who: 'hohma' as Who, shot: () => this.oomClose(F.hohma, 0.4, 1.0), run: () => F.hohma.setLookTarget(this.head()) });
       this.scene(beats, () => {
         S.end(); sickle.removeFromParent(); chaff.forEach((m) => m.removeFromParent()); this.clearHands(); this.homeFolk(); this.bandHarvest = false;
+        rowsNear(null);
         for (const m of [arms, stone, grainPot, fill, ...grains]) m.removeFromParent();
         this.stooks?.forEach((x) => x.removeFromParent()); this.stooks = stooks; // (the stooks stay standing in the field)
         this.s.inventory.grain = (this.s.inventory.grain ?? 0) + Math.round(12 * share);
