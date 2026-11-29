@@ -140,7 +140,7 @@ export function createInserts(deck: THREE.Group) {
   // the horns: upright grips standing up from the bar's ends (a capsule, 0.11 m between its caps' centres, 19 mm round),
   // their lower ends at the bar's top so a hand round a horn has its little finger clear of the bar (the horn's middle
   // was 3.5 cm over the bar's axis: the little finger and the bar met); each hand's socket a little over the middle
-  const HORN_R = 0.019, HORN_H = 0.055, SOCK_Y = 0.012;
+  const HORN_R = 0.019, HORN_H = 0.055, SOCK_Y = 0.008;
   // She faces -z, so her left is -x: her left hand's horn is the one on -x. (Until 2026-11-29 the left hand was sent to
   // the +x horn and the right to the -x one: her arms crossed in front of her chest, a sleeve over the other horn, the
   // owner's "hands are a total glitch".)
@@ -162,16 +162,21 @@ export function createInserts(deck: THREE.Group) {
      *  horn's middle: the palm closes on it, Character.setHold grasp), the fingers' way across the horn (level, forward
      *  and a little in, square to the horn so they wrap it), the palm facing in onto it, and the horn itself as the
      *  handle the fingers close on (wrap). */
-    yokeHold(out: { L: { at: THREE.Vector3; fingers: THREE.Vector3; palm: THREE.Vector3; wrap?: { a: THREE.Vector3; b: THREE.Vector3; r: number } }; R: { at: THREE.Vector3; fingers: THREE.Vector3; palm: THREE.Vector3; wrap?: { a: THREE.Vector3; b: THREE.Vector3; r: number } } }) {
+    yokeHold(palmOff: number, out: { L: { at: THREE.Vector3; fingers: THREE.Vector3; palm: THREE.Vector3; wrap?: { a: THREE.Vector3; b: THREE.Vector3; r: number } }; R: { at: THREE.Vector3; fingers: THREE.Vector3; palm: THREE.Vector3; wrap?: { a: THREE.Vector3; b: THREE.Vector3; r: number } } }) {
       stick.updateWorldMatrix(true, false);
       const q = stick.getWorldQuaternion(new THREE.Quaternion());
       for (const sd of ['L', 'R'] as const) {
         const sx = sd === 'L' ? -1 : 1, o = out[sd]; // which side of the yoke (x) this hand's horn is on
-        o.at.copy(grips[sd]).add(new THREE.Vector3(0, SOCK_Y, 0)).applyMatrix4(stick.matrixWorld);
-        o.fingers.set(-sx * 0.3, 0, -1).normalize().applyQuaternion(q);
-        // (asked level, the hand lay rolled 34 degrees: these rigs' palm, as the hold turns it, is not square to the
-        // knuckles, and the little finger's knuckle sat 9 mm off the horn's axis, inside it; yoke_check's joint dump)
-        o.palm.set(-sx, -0.67, -0.3).normalize().applyQuaternion(q);
+        const f = new THREE.Vector3(-sx * 0.3, 0, -1).normalize();
+        // the palm: asked level, the hand lay rolled 34 degrees (these rigs' palm, as the hold turns it, is not square to
+        // the knuckles) and the little finger's knuckle sat 9 mm off the horn's axis, inside it (yoke_check's joint
+        // dump). So it is asked 34 degrees down, and the grasp's point moved by what that tilt moves the wrist (the hold
+        // sets the wrist off `at` along the palm it is asked for, `palmOff` out), so the hand stays centred on its socket
+        const tilt = (v: THREE.Vector3) => v.addScaledVector(f, -v.dot(f)).normalize();
+        const nAsk = tilt(new THREE.Vector3(-sx, -0.67, -0.3)), nTrue = tilt(new THREE.Vector3(-sx, 0, -0.3));
+        o.at.copy(grips[sd]).add(new THREE.Vector3(0, SOCK_Y, 0)).addScaledVector(nAsk, palmOff).addScaledVector(nTrue, -palmOff).applyMatrix4(stick.matrixWorld);
+        o.fingers.copy(f).applyQuaternion(q);
+        o.palm.copy(nAsk).applyQuaternion(q);
         if (o.wrap) { o.wrap.a.copy(grips[sd]).add(new THREE.Vector3(0, -HORN_H, 0)).applyMatrix4(stick.matrixWorld); o.wrap.b.copy(grips[sd]).add(new THREE.Vector3(0, HORN_H, 0)).applyMatrix4(stick.matrixWorld); o.wrap.r = HORN_R; }
       }
     },

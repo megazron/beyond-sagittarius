@@ -8,7 +8,7 @@ import { FINGER_R, fingerTip, type Character } from '../characters/character';
  *
  *   gap   how far the closed fingers' middle joints are off the grip's surface (m; the fingers should rest on it)
  *   pen   the deepest point of any finger, the palm or the wrist inside any capsule of the control (m)
- *   off   the palm's grip point from its socket on the control (m)
+ *   off   the wrist from where its socket puts it (m; without one, the palm's grip point from the socket)
  *   jump  the largest move of a joint (shoulder, elbow, wrist, a fingertip) in the control's frame since last frame (m)
  *   body  the deepest point of the elbow or forearm inside the torso (m; negative: clear of it)
  *   seat  the deepest point of the elbow or upper arm inside the seat's boxes (m; negative: clear)
@@ -16,7 +16,7 @@ import { FINGER_R, fingerTip, type Character } from '../characters/character';
  */
 export interface Capsule { a: THREE.Vector3; b: THREE.Vector3; r: number }
 /** Which capsule the hand grips, where along it (0 at a, 1 at b) and where on the palm it lies (0 the wrist, 1 the knuckles). */
-export interface GripSocket { cap: number; along: number; palm: number }
+export interface GripSocket { cap: number; along: number; palm: number; /** Where the hold puts the wrist for this socket (world): off is the wrist from it. */ wrist?: THREE.Vector3 }
 export interface HandRow { gap: number; pen: number; penAt: string; off: number; jump: number; body: number; seat: number; side: boolean; wrist: number[]; tips: number[][]; roots: number[][]; elbow: number[] }
 export interface GripRow { t: number; shot: string; L: HandRow | null; R: HandRow | null }
 
@@ -73,7 +73,7 @@ export class GripProbe {
       // the palm's grip point (just under the knuckles) against the socket, on the grip's axis at `along`
       const socket = q.a.clone().lerp(q.b, sock.along);
       const gp = loc(wrist.clone().lerp(kn, sock.palm));
-      off = Math.abs(segDist(gp, q.a, q.b) - q.r - PALM_T) + Math.abs(V().subVectors(gp, socket).dot(V().subVectors(q.b, q.a).normalize()));
+      off = sock.wrist ? wrist.distanceTo(sock.wrist) : Math.abs(segDist(gp, q.a, q.b) - q.r - PALM_T) + Math.abs(V().subVectors(gp, socket).dot(V().subVectors(q.b, q.a).normalize()));
     }
     // jumps in the control's frame
     const key = `${(c as unknown as { id?: string }).id ?? ''}${sd}`, now = [shoulder, elbow, wrist, ...tips].map(loc), prev = this.last.get(key);
