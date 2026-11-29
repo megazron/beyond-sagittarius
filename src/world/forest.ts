@@ -409,6 +409,21 @@ export class Forest {
     }
     return false;
   }
+  /** The lowest bough over a point that is in a crown (the base of the lowest crown round it at that height), or null
+   *  when the point is in no crown (a rock or nothing): where a camera in the boughs can drop to, under them. */
+  foliageBase(x: number, y: number, z: number): number | null {
+    const cx = Math.floor(x / 10), cz = Math.floor(z / 10);
+    let base: number | null = null;
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      const a = this.screens.get(`${cx + dx},${cz + dz}`);
+      if (a) for (const o of a) {
+        if (y < o.y0 || y > o.y1) continue;
+        const r = o.cone ? o.r * (1 - (y - o.y0) / (o.y1 - o.y0)) : o.r;
+        if (Math.hypot(x - o.x, z - o.z) < r && (base === null || o.y0 < base)) base = o.y0;
+      }
+    }
+    return base;
+  }
   /** A conifer's crown as a cone: base boughs (height * spread + 0.45 long) droop about a third of their length. */
   private screenConifer(x: number, z: number, ground: number, sc: number, sy: number, h: number, start: number, spread: number) {
     const L = h * spread + 0.45;

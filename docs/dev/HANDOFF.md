@@ -6,6 +6,29 @@ and owns scenes, dialogue, choices, cutscenes and voices; I do not edit its file
 
 Read first: `MECHANICS_NOTES.md` (why the rules are what they are), then `src/combat/index.ts` (the API).
 
+## 2026-11-29: glitch sweep, twelfth pass (pods agent 13: worktree ~/bs-pods13, branch pods16 on pods15b; probes ~/bs-cap/pods15)
+NOT signed off. Code changed, NOT yet seen on the GPU (no take of this build yet). The tests are the only check so far.
+- L4 FIRE (drill.ts): the nest's hold was dropped in one go as the fire caught (arms from the cupped hands to the
+  kneel's hunched arms-back pose in about 0.3 s, same angle, no cut, his back). Now the hands are carried (glide: holds
+  interpolated per frame): nest down towards the fire lay (0.6 s), the fire takes, palms onto his thighs (0.9 s), kept
+  there through the choice, let go only as he stands. Shots built from the board, not cover.close (the camp blocked the
+  front, the fallback was behind him): nestShot (in front, below the face), fireShot (his side, face and fire), choiceShot
+  (other side, wider). The 90 degree probe snap at p1 933 s is earlier (scene before the steady moment), not looked at.
+- FILM END (montage.warmWorld, World.prepView): the film is NOT the video on New Game (public/film/manifest.json only has
+  pull_a4, no 'scatter'; FilmVideo.open returns null): it is the real-time film. The 5.07 s task at p1 673 s is in the
+  film's world entry (state film, tris 4.7M), GPU take d1: tick 4.8 s, 31 programs (terrain, leaf|treebark): the warm-up
+  compiled the world as it stood round its last update, the near trees' LOD 0 meshes hidden. Now the warm-up first sets the
+  world's LOD for the scientist's landing wide (terrain.update, forest.update). The wake: after its prewarm, one small
+  off-screen frame with the shadow map redrawn on the card (shadow depth programs: 9 programs, 0.55 s in view before).
+- L21 WIDE: places on the sun's side tried first (lit order), plus a fill light on him (lightAt, 0.5).
+- L18 CAMERA IN BOUGHS (player.orbit, Forest.foliageBase): a lens point still in a crown drops under the lowest bough
+  there (eased 12/s in, 3/s out), or where that is too low pulls in along the line to the last clear point.
+- CRAFT-KNEEL LEG SNAP: probe ~/bs-cap/pods15/legprobe5.py (per tick, A panel then walk). Result: see below / leg5.log.
+- FISHING 1.7 s (and L8 hunt 0.9, L10 0.9, L21 1.6 s): the first frame of play after a Continue/cheat jump compiles
+  18 to 25 programs in the TICK (terrain, leaf|treebark), draw 0: something rendered in world.update, most likely the
+  lake's mirror (water.reflect), with keys the prewarm did not build. NOT FIXED; the fishing spear moment itself later
+  built 31 programs in a 9.5 s draw and 27 in a 6.7 s tick (light set change?). Needs full keys (hitch names are cut).
+
 ## 2026-11-29: glitch sweep, eleventh pass (pods agent 12: worktree ~/bs-pods13, branches pods14..pods14d, pods15; probes ~/bs-cap/pods14)
 NOT signed off. LANDED: main 2c736539 by fast-forward from 4fa023b4 (branch pods14d, CI run 46266906315 green on that
 sha, no reruns): 42ecc5ee (the wake shot) + the items below. After it, branch pods15 (NOT landed): level 21's pot shot.

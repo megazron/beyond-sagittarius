@@ -173,6 +173,19 @@ export class World {
    * exposure follows them), but the grass, the forest and the lake's mirrored render of the whole world are left alone:
    * the lake used to redraw the planet for a camera standing in the city (5.7 M triangles a frame on Ultra).
    */
+  /**
+   * The world's level of detail set for a camera before anything is drawn from it (a warm-up): the near trees and rocks
+   * of the forest (their LOD 0 meshes are hidden, so not compiled, until a camera comes near), the terrain's chunks.
+   * The film's world warm-up compiled the world as it stood round the last place it was updated: the title shot's first
+   * draw then refreshed every field at once and built 31 programs for the near trees, a 5 s freeze in the film's world
+   * entry on New Game (playthrough p1 probe 673 s, GPU take d1: tick 4.8 s, 31 programs, leaf|treebark|ibatch).
+   */
+  prepView(cam: THREE.PerspectiveCamera) {
+    cam.updateMatrixWorld();
+    this.terrain.update(cam.position);
+    this.forest.update(cam.position, cam);
+  }
+
   update(dt: number, time: number, hours: number, focus: THREE.Vector3, cam: THREE.Camera, renderer: THREE.WebGLRenderer, drawn = true) {
     const sky = this.sky;
     sky.update(hours, cam.position, time);

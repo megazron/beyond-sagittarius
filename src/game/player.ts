@@ -44,6 +44,8 @@ export class Player {
   pose: CrewPose = 'idle';
   private camPos = new THREE.Vector3();
   private camClip = 1; private camDt = 1 / 60;
+  /** How far the follow camera is let down under the boughs it would stand in (eased). */
+  private boughS = 0;
   /** Damped point the camera orbits, so it trails the body a little. */
   private focus = new THREE.Vector3();
   private yawS = 0;
@@ -105,7 +107,7 @@ export class Player {
   /** The body is posed by someone else this frame (an arrival): the player only moves the camera. */
   skipAnimate = false;
 
-  constructor(private terrain: Pick<Terrain, 'height'>, private forest: Pick<Forest, 'collide' | 'blocks' | 'clearance'> & Partial<Pick<Forest, 'inFoliage'>> & { ceiling?: (fx: number, fz: number, fy: number, cx: number, cz: number) => number; keepOff?: (p: THREE.Vector3) => void }, public camera: THREE.PerspectiveCamera, detail = 1, id: CrewId = 'scientist', skin?: string) {
+  constructor(private terrain: Pick<Terrain, 'height'>, private forest: Pick<Forest, 'collide' | 'blocks' | 'clearance'> & Partial<Pick<Forest, 'inFoliage' | 'foliageBase'>> & { ceiling?: (fx: number, fz: number, fy: number, cx: number, cz: number) => number; keepOff?: (p: THREE.Vector3) => void }, public camera: THREE.PerspectiveCamera, detail = 1, id: CrewId = 'scientist', skin?: string) {
     this.model = createCharacter(id, detail, undefined, skin);
     this.baseFov = camera.fov;
     this.model.setGround((x, z) => this.terrain.height(x, z));
@@ -289,7 +291,7 @@ export class Player {
   }
 
   /** Orbit position around `focus` at `dist`, kept above the ground. */
-  private orbit(out: THREE.Vector3, focus: THREE.Vector3, yaw: number, pitch: number, dist: number) {
+  private orbit(out: THREE.Vector3, focus: THREE.Vector3, yaw: number, pitch: number, dist: number, probe = false) {
     const cp = Math.cos(pitch);
     out.set(Math.sin(yaw) * cp, -Math.sin(pitch), Math.cos(yaw) * cp).multiplyScalar(dist);
     out.add(focus);
@@ -319,6 +321,24 @@ export class Player {
       const f = Math.max(0.16, lo);
       out.x = hx + (out.x - hx) * f; out.y = hy + (out.y - hy) * f; out.z = hz + (out.z - hz) * f;
     }
+    // the lens itself out of the boughs: the line test leaves the head's first fifth alone, and the pulled-in point
+    // could still stand in a crown (level 18's fever walk: 157 frames in a tree's boughs, GPU take pods14 d1). Let down
+    // under the lowest bough there (eased, both ways), or where that is too low, pulled in along the line to the last
+    // point clear of them
+    let drop = 0;
+    if (this.forest.inFoliage?.(out.x, out.y, out.z)) {
+      const base = this.forest.foliageBase?.(out.x, out.y, out.z) ?? null, floor = Math.max(this.terrain.height(out.x, out.z) + 0.45, hy - 0.75);
+      if (base !== null && base - 0.25 > floor) drop = out.y - (base - 0.25);
+      else if (!this.forest.inFoliage(hx, hy, hz)) {
+        let lo = 0, hi = 1;
+        for (let s = 0; s < 7; s++) { const m = (lo + hi) / 2; if (this.forest.inFoliage(hx + (out.x - hx) * m, hy + (out.y - hy) * m, hz + (out.z - hz) * m)) hi = m; else lo = m; }
+        const f = Math.max(0.16, lo);
+        out.x = hx + (out.x - hx) * f; out.y = hy + (out.y - hy) * f; out.z = hz + (out.z - hz) * f;
+      }
+    }
+    // (eased on the frame's real placing only: the trial placing for the collision distance has its own drop)
+    if (!probe) this.boughS += (drop - this.boughS) * (this.camDt >= 1 ? 1 : 1 - Math.exp(-this.camDt * (drop > this.boughS ? 12 : 3)));
+    out.y -= probe ? drop : this.boughS;
     // pulled in hard (a slope, a log or the camp's stones behind the player) the camera would sit inside the head:
     // keep it a metre off by rising over the head instead, looking down past it
     const near = Math.min(dist, 1.05), ox = out.x - hx, oz = out.z - hz, oh = Math.hypot(ox, oz);
@@ -369,7 +389,7 @@ export class Player {
     if (this.combat?.lowCam !== undefined) pitchV0 = Math.max(pitchV0, this.combat.lowCam);
     const yawV = this.yawS + back * 2.75 + this.turnS, pitchV = pitchV0;
     // soft collision: pull in fast when a trunk blocks the view, ease back out slowly
-    const want = this.orbit(tmpA, this.focus, yawV, pitchV, this.camDist);
+    const want = this.orbit(tmpA, this.focus, yawV, pitchV, this.camDist, true);
     // (the line from the head to the camera is no lower than the lower of its two ends above the ground under them)
     const lowA = Math.min(this.focus.y + 1.65 - this.terrain.height(this.focus.x, this.focus.z), want.y - this.terrain.height(want.x, want.z));
     const clear = this.forest.clearance(this.focus.x, this.focus.z, want.x, want.z, 0.4, lowA);

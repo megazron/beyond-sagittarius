@@ -9,6 +9,8 @@ import { cover, type Beat, type Shot } from '../cinematic/cutscene';
 import type { TensionResult, TensionSpec } from '../combat/sim/tension';
 
 type Try = 'slow' | 'die' | 'ok';
+type HandSide = { at: THREE.Vector3; fingers: THREE.Vector3; palm: THREE.Vector3; radius?: number; grasp?: boolean };
+type Hands = { L: HandSide; R: HandSide };
 
 /**
  * Episode One 1.6, fire by friction: the hand drill (INVENTION_TREE.md Age 1 row 5). He kneels at the pit with a split
@@ -251,8 +253,17 @@ export class FireDrill {
       ], () => { z.setFace(null); this.after(0.5, () => this.attempt(b, lit)); });
       return;
     }
-    // it catches: the ember into the nest, lifted and blown, his face lit from below; then he laughs and looks round
+    // it catches: the ember into the nest, lifted and blown, his face lit from below; then the nest goes down into the
+    // fire lay, the fire takes, he laughs and looks round. The hands are carried from place to place (glide): the nest's
+    // hold was dropped in one go as the fire caught and the arms swung from the cupped hands to the kneel's hunched pose,
+    // arms back, in a third of a second with no cut, filmed from behind him (playthrough p1, level 4, owner's list)
     const nest = () => new THREE.Vector3().setFromMatrixPosition(z.head.matrixWorld).addScaledVector(this.fwd(), 0.28).add(new THREE.Vector3(0, -0.22, 0));
+    const f0 = this.dir(b), side = new THREE.Vector3(f0.z, 0, -f0.x), fire = b.at.clone().addScaledVector(f0, 0.95);
+    const cupped = (n: THREE.Vector3): Hands => ({
+      // grasps: the palms cupped under the nest's middle
+      R: { at: n.clone().addScaledVector(side, -0.035), fingers: f0.clone(), palm: new THREE.Vector3(0, 1, 0), radius: 0.02, grasp: true },
+      L: { at: n.clone().addScaledVector(side, 0.035), fingers: f0.clone(), palm: new THREE.Vector3(0, 1, 0), radius: 0.02, grasp: true },
+    });
     this.playScene([
       // the insert: the notch, black dust, the smoke thick now, and in it a red point that stays when he stops
       { hold: 1.8, shot: () => this.notchShot(b), run: () => {
@@ -260,29 +271,91 @@ export class FireDrill {
         this.after(0.5, () => this.emberAt(b.at.clone().add(new THREE.Vector3(0, 0.012, 0))));
         z.setLookTarget(b.at); audio.human('breath', 0.3);
       } },
-      { hold: 2.4, shot: () => cover.close(z, 0.3, 0.8, 0.25), run: () => {
+      // the nest in his cupped hands under his face, filmed from in front and below (the ember lights his face)
+      { hold: 2.4, shot: () => this.nestShot(b, nest()), run: () => {
         z.setProp(null); this.stick(null);
-        const n = nest(), f = this.fwd();
-        // grasps: the palms cupped under the nest's middle
-        z.setHold({ R: { at: n.clone().addScaledVector(new THREE.Vector3(f.z, 0, -f.x), -0.035), fingers: f.clone(), palm: new THREE.Vector3(0, 1, 0), radius: 0.02, grasp: true }, L: { at: n.clone().addScaledVector(new THREE.Vector3(f.z, 0, -f.x), 0.035), fingers: f.clone(), palm: new THREE.Vector3(0, 1, 0), radius: 0.02, grasp: true } });
+        const n = nest();
+        this.glide(() => cupped(n), 0);
         z.setLookTarget(n); z.setFace({ open: 0.3, squint: 0.2 });
         this.emberAt(n.clone().add(new THREE.Vector3(0, 0.02, 0)));
         for (let i = 0; i < 3; i++) this.after(0.4 + i * 0.6, () => audio.human('breath', 0.6));
       } },
-      { hold: 2.2, shot: () => cover.close(z, -0.3, 0.9, 0.2), run: () => {
-        this.emberAt(null); z.setHold(null); lit();
-        audio.tone(90, 1.4, 'sawtooth', 0.1, 0, 40);
-        z.setFace({ smile: 0.8, open: 0.4 }); this.after(0.3, () => audio.human('laugh', 0.6));
+      // the nest goes down into the fire lay, the fire takes, the hands come back to his thighs; from his side, his face
+      // and the fire in one frame
+      { hold: 2.8, shot: () => this.fireShot(b, fire), run: () => {
+        const low = b.at.clone().addScaledVector(f0, 0.3).add(new THREE.Vector3(0, 0.1, 0));
+        this.glide(() => cupped(low), 0.6);
+        z.setLookTarget(low);
+        this.after(0.3, () => this.emberAt(null));
+        this.after(0.55, () => {
+          lit(); audio.tone(90, 1.4, 'sawtooth', 0.1, 0, 40);
+          this.glide(() => this.onThighs(), 0.9);
+          z.setLookTarget(fire.clone().add(new THREE.Vector3(0, 0.4, 0)));
+          z.setFace({ smile: 0.8, open: 0.4 });
+        });
+        this.after(0.85, () => audio.human('laugh', 0.6));
         // and then he looks round, as if someone heard
-        this.after(1.4, () => { const f = this.fwd(); z.setLookTarget(new THREE.Vector3().setFromMatrixPosition(z.head.matrixWorld).addScaledVector(new THREE.Vector3(f.z, 0, -f.x), 3).addScaledVector(f, 1)); z.setFace({ smile: 0.3 }); });
+        this.after(1.95, () => { const f = this.fwd(); z.setLookTarget(new THREE.Vector3().setFromMatrixPosition(z.head.matrixWorld).addScaledVector(new THREE.Vector3(f.z, 0, -f.x), 3).addScaledVector(f, 1)); z.setFace({ smile: 0.3 }); });
       } },
-      { choice: 'e1.fire', shot: () => cover.mid(z, 0.7, 2.4) },
+      { choice: 'e1.fire', shot: () => this.choiceShot(b, fire) },
     ], () => {
       this.stick(null);
       this.dusk(null);
       this.s.flags['inv.fireDrill'] = true;
       this.ui.toast(t('e1.learn.fire'));
+      // the hands leave his thighs as he gets up (eased out by the hold's own weight)
+      this.glideN++; z.setHold(null);
       z.setFace(null); z.setLookTarget(null); z.setLimbs(null); z.setKneel(false);
     });
+  }
+
+  /** The hands' holds as last set here, so a glide (even one begun while another runs) starts from them. */
+  private held: Hands | null = null;
+  private glideN = 0;
+  /**
+   * Both hands carried from the last hold set here to `to()` over `sec` seconds (eased in and out, read each frame so
+   * a target on the body moves with it). sec 0 sets it at once (the hold's own spring brings the hand there).
+   */
+  private glide(to: () => Hands, sec: number) {
+    const z = this.z, from = this.held, run = ++this.glideN, t0 = performance.now();
+    const mix = (a: HandSide, c: HandSide, k: number): HandSide => ({
+      at: a.at.clone().lerp(c.at, k), fingers: a.fingers.clone().lerp(c.fingers, k).normalize(), palm: a.palm.clone().lerp(c.palm, k).normalize(),
+      radius: c.radius, grasp: k < 0.5 ? a.grasp : c.grasp,
+    });
+    const step = () => {
+      if (run !== this.glideN) return;
+      const k = sec > 0 ? Math.min(1, (performance.now() - t0) / 1000 / sec) : 1, e = k * k * (3 - 2 * k), c = to();
+      const h = from && e < 1 ? { L: mix(from.L, c.L, e), R: mix(from.R, c.R, e) } : c;
+      z.setHold(h); this.held = h;
+      if (k >= 1) return;
+      requestAnimationFrame(step);
+    };
+    step();
+  }
+  /** His palms resting on his thighs, two thirds of the way to the knees, fingers towards the knees. */
+  private onThighs(): Hands {
+    const at = (s: 'L' | 'R'): HandSide => {
+      const hip = new THREE.Vector3(), knee = new THREE.Vector3();
+      this.z.root.getObjectByName(`upperleg${s}`)?.getWorldPosition(hip);
+      this.z.root.getObjectByName(`lowerleg${s}`)?.getWorldPosition(knee);
+      const along = knee.clone().sub(hip); along.y = Math.min(along.y, 0); along.normalize();
+      return { at: hip.clone().lerp(knee, 0.62).addScaledVector(along, -0.07).add(new THREE.Vector3(0, 0.1, 0)), fingers: along.clone().add(new THREE.Vector3(0, -0.3, 0)).normalize(), palm: new THREE.Vector3(0, -1, 0), grasp: false };
+    };
+    return { L: at('L'), R: at('R') };
+  }
+  /** In front of him and a little below his face, to one side: the cupped hands, the nest and his face over it. */
+  private nestShot(b: { kneel: THREE.Vector3; at: THREE.Vector3 }, nest: THREE.Vector3): Shot {
+    const f = this.dir(b), r = new THREE.Vector3(f.z, 0, -f.x), h = new THREE.Vector3().setFromMatrixPosition(this.z.head.matrixWorld);
+    return { from: nest.clone().addScaledVector(f, 0.55).addScaledVector(r, 0.42).add(new THREE.Vector3(0, -0.06, 0)), to: h.clone().lerp(nest, 0.45), push: 0.02 };
+  }
+  /** From his side and a little in front, low: his face turned to the fire and the fire beyond his hands. */
+  private fireShot(b: { kneel: THREE.Vector3; at: THREE.Vector3 }, fire: THREE.Vector3): Shot {
+    const f = this.dir(b), r = new THREE.Vector3(f.z, 0, -f.x), h = new THREE.Vector3().setFromMatrixPosition(this.z.head.matrixWorld);
+    return { from: b.kneel.clone().addScaledVector(r, -1.45).addScaledVector(f, 0.55).add(new THREE.Vector3(0, 0.8, 0)), to: h.clone().lerp(fire.clone().add(new THREE.Vector3(0, 0.35, 0)), 0.38).add(new THREE.Vector3(0, -0.1, 0)), push: 0.03 };
+  }
+  /** Wider, from his other side: him kneeling by the fire he made. */
+  private choiceShot(b: { kneel: THREE.Vector3; at: THREE.Vector3 }, fire: THREE.Vector3): Shot {
+    const f = this.dir(b), r = new THREE.Vector3(f.z, 0, -f.x), h = new THREE.Vector3().setFromMatrixPosition(this.z.head.matrixWorld);
+    return { from: b.kneel.clone().addScaledVector(r, 2.3).addScaledVector(f, 0.7).add(new THREE.Vector3(0, 1.05, 0)), to: h.clone().lerp(fire.clone().add(new THREE.Vector3(0, 0.3, 0)), 0.45).add(new THREE.Vector3(0, -0.2, 0)), push: 0.05 };
   }
 }

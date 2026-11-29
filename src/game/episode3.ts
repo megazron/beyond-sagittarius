@@ -2449,7 +2449,12 @@ export class Episode3 extends Episode2 {
       // the wide: the first of these places with nothing near the lens or across the first metres of the view (a dark
       // trunk or the house's edge stood at the right of the old one, GPU takes pods9 b1 and pods13 c1)
       const wideTo = at.clone().add(v3(0, 0.5, 0));
-      const wideFrom = [[-4.2, 3.0], [-4.2, -3.0], [4.2, 3.0], [4.2, -3.0], [-5.0, 0], [-3.4, 4.2], [-3.4, -4.2]].map(([u, w]) => at.clone().addScaledVector(H.a, u).addScaledVector(H.b, w).add(v3(0, 2.4, 0)))
+      // (the places on the sun's side first: the first clear one in a fixed order looked into the sun at the side of him
+      // and the rows in their own shade, a very dark wide, GPU take pods14 d1)
+      const sunF = v3(this.world.sky.sunDir.x, 0, this.world.sky.sunDir.z), sunK = sunF.lengthSq() > 1e-6 ? 1 : 0; sunF.normalize();
+      const lit = (p: THREE.Vector3) => sunK * p.clone().sub(at).setY(0).normalize().dot(sunF);
+      const wideFrom = [[-4.2, 3.0], [-4.2, -3.0], [4.2, 3.0], [4.2, -3.0], [-5.0, 0], [-3.4, 4.2], [-3.4, -4.2], [5.0, 0]].map(([u, w]) => at.clone().addScaledVector(H.a, u).addScaledVector(H.b, w).add(v3(0, 2.4, 0)))
+        .sort((p, q) => lit(q) - lit(p))
         .find((p) => this.clearView(p, wideTo)) ?? at.clone().addScaledVector(H.a, -4.2).addScaledVector(H.b, 3.0).add(v3(0, 2.4, 0));
       // the close shots are taken from low in the rows: a row piece within a metre of the lens was a brown slab across
       // the frame (GPU takes pods9 b1, pods13 c1); those pieces are left out of that shot only
@@ -2459,7 +2464,7 @@ export class Episode3 extends Episode2 {
         if (lens) { const d = m.position.clone().sub(lens).setY(0), along = d.dot(H.a), off = d.clone().addScaledVector(H.a, -THREE.MathUtils.clamp(along, -0.6, 0.6)); m.visible = off.length() > 1.0; } else m.visible = true;
       });
       const beats: Beat[] = [
-        { hold: 3.4, shot: () => ({ from: wideFrom.clone(), to: wideTo.clone(), fov: 50, push: 0.03 }), /* (nearer and higher: from 6 m out a tree's bough filled the frame's right half, GPU take b) */ run: () => { z.setLookTarget(at); S.anim(3.4, (k) => swing(k)); stooks.slice(0, 2).forEach((x) => { x.visible = true; }); } },
+        { hold: 3.4, shot: () => ({ from: wideFrom.clone(), to: wideTo.clone(), fov: 50, push: 0.03, lightAt: at.clone().add(v3(0, 1.0, 0)), lightScale: 0.5 }), /* (nearer and higher: from 6 m out a tree's bough filled the frame's right half, GPU take b) */ run: () => { z.setLookTarget(at); S.anim(3.4, (k) => swing(k)); stooks.slice(0, 2).forEach((x) => { x.visible = true; }); } },
         { hold: 2.8, shot: () => ({ from: closeFrom.clone(), to: cutAt.clone(), fov: 30, push: 0.008, aperture: 0.004, lightAt: cutAt.clone() }), run: () => { rowsNear(closeFrom); S.anim(2.8, (k) => swing(k + 1)); audio.sample('leather', 0.25, { rate: 1.4 }); } },
         // low along the rows: the reaping goes on (the band beside him when they trust him), more stooks standing
         { hold: 3.4, shot: () => ({ from: at.clone().addScaledVector(H.b, -(((this.fieldRows.length - 1) / 2) * 0.55 + 3.2)).addScaledVector(H.a, 2.6).add(v3(0, 0.75, 0)), to: at.clone().addScaledVector(H.a, -0.5).add(v3(0, 0.45, 0)), fov: 40, push: 0.02 }), run: () => { rowsNear(null); stooks.forEach((x, i) => S.after(0.3 + i * 0.4, () => { x.visible = true; })); S.anim(3.4, (k) => swing(k + 2)); } },

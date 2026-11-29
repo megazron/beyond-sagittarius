@@ -563,6 +563,9 @@ export class Montage {
     const cast = this.crew;
     const saved = ORDER.map((id) => { const c = cast[id]; return { c, parent: c.root.parent, v: c.root.visible }; });
     const shown = [...this.extras(), w.explorer.root].map((o) => [o, o.visible] as const);
+    // from where the world is first seen (the scientist's landing, wide): its near trees are shown for the compile
+    const l = this.lands.find((x) => x.id === 'scientist');
+    if (l) { this.wcam.position.copy(l.wide[0]); this.wcam.fov = 46; this.wcam.updateProjectionMatrix(); this.wcam.lookAt(l.wide[1]); w.prepView(this.wcam); }
     for (const id of ORDER) { const c = cast[id]; w.scene.add(c.root); c.root.visible = true; }
     for (const [o] of shown) o.visible = true;
     try { compile(w.scene, this.wcam); } finally {

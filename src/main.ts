@@ -694,6 +694,16 @@ function enterWorld(fresh: boolean) {
         const p = renderer.prewarm(world.scene, camera, undefined, 6000).catch(() => {});
         r.visible = was;
         return p;
+      }).then(() => {
+        // then one small off-screen frame with the shadows redrawn, still on the card: the shadow map's depth programs
+        // (prewarm compiles what the scene pass draws, not the shadow's) were built in the wake's first frames in view,
+        // 9 programs and 0.55 s (playthrough p1, GPU take d1)
+        if (player.model !== fig) return;
+        const r = fig.root, was = r.visible, sm = renderer.renderer.shadowMap;
+        r.visible = true; renderer.warmBegin();
+        try { sm.needsUpdate = true; renderer.warm(world.scene, camera, true); } catch { /* built on first draw */ } finally {
+          renderer.warmEnd(); renderer.setScene(world.scene, camera, true); renderer.aoHidden = world.aoHidden(); r.visible = was;
+        }
       }).then(go, go);
     }));
   }
