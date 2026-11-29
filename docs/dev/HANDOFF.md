@@ -112,6 +112,47 @@ Hinglish, and the texts are all English even in Hinglish"; "keep hinglish option
   changed by me: the shop "Haji Orbital Dry Fruits" (city.ts sign list; "Haji" is a pilgrim's title), the Urdu
   e3d.hm.joke ("سلام", where Hindi says "नमस्ते"), and "rooh"/"ruhaani" (soul) in the Mir lines, which read neutral.
 
+## 2026-11-29: the pilot's hands (pilot agent; worktree ~/bs-pilothands, branches pilot-hands1..N; kit ~/bs-cap/pilot1)
+Owner: "Whoever is piloting the spaceship, their hands are a total glitch." NOT signed off. My files: src/cinematic/
+gripcheck.ts (new), the cockpit parts of cinematic.ts and inserts.ts, tools/yoke_check.py, and in character.ts only the
+hold/finger code (HoldSide.wrap, HoldSide.elbow, setHold(h, instant), FINGER_R, fingerTip, wrapDeg).
+- WHERE ANYONE FLIES: only the pull's cockpit, shots D1 to D3 (the unnamed pilot on the yoke). Searched src for
+  cockpit/yoke/stick/throttle/pilot/helm/shuttle/pod/landing: the take-off (game/away/boarding.ts) is filmed from outside
+  the liner, the six landings are falls (arrival.ts), Episodes Two and Three have no craft, no menu or film shows the
+  cockpit. Nobody presses a switch in the cockpit. A new piloting moment goes in tools/yoke_check.py MOMENTS.
+- WHAT WAS WRONG (GPU, main 77ea0938, Windows Chrome ultra, frame-stepped, ~/bs-cap/pilot1/g1/a_*):
+  1. Crossed arms: inserts.ts sent the LEFT hand to the +x horn, which is on her RIGHT (she faces -z), and the right hand
+     to her left: forearms crossed in front of her chest, a coat sleeve over the other horn, the right forearm 11 cm
+     into her torso and 8 cm into the seat. (The old comment said "measured": it was not.)
+  2. The hands flew onto the yoke inside D1 (the hold eased in from her standing arms: 97 cm off at the cut, 24 cm a
+     frame) and the cut's own frame could show her unposed: a body in a hidden group counts as "not drawn" and the rig
+     poses it one frame in four (character.ts throttle), so the cut frame was one it skipped (CI: 58 cm jump frame 2).
+  3. Fingers: 1 to 2.7 cm into the horns and 1.4 cm short of them elsewhere (one authored curl for any hand placement).
+  4. The yoke's motion was a sine per shot on the wall clock, not the flight.
+- WHAT I CHANGED: each hand to the horn on its own side; grip sockets authored on the yoke (inserts.ts yokeHold: the
+  horn's middle, fingers square to the horn, palm onto it; the rig's palm lies rolled 34 degrees from its knuckles, so
+  it is asked 34 degrees down and the grasp point corrected); horns raised to stand on the bar (the little finger met the
+  bar); HoldSide.wrap: every finger joint closes until its bone rests on the handle (scan + halving, capped at 95
+  degrees for cutscene_qa); HoldSide.elbow: the arm's pole (out and down); setHold(h, true) on the cut; the pilot hidden
+  with the cockpit and told once (so she is posed the frame she shows); one flight state on the film's timeline drives
+  the yoke (haul back, turned against the roll, buffet) and the attitude display.
+- THE CHECK (tools/yoke_check.py, CI job `yoke`): from the cockpit's FIRST frame, per hand: wrist from where its socket
+  puts it (< 1 cm), closed fingers off the horn (< 1 cm), any finger or the palm into any part of the yoke (< 0.3 cm),
+  joint jump in a frame (< 6 cm), elbow/forearm in the torso, arm in the seat, hand on its own side (body frame), and the
+  old wrist jitter/wander. Prints each shot's worst and a frame's joints in the yoke's frame (no CI artifacts).
+- MEASURED AFTER (GPU, RTX A500, Windows Chrome ultra, frame-stepped 1/30 s over D1 to D3, ~/bs-cap/pilot1/g3; CI the
+  same to the mm): both hands on their own side every frame; wrist from its socket 0.0 to 0.1 cm; closed fingers off the
+  horn 0.0 cm; deepest point in the yoke 0.2 cm (index finger's middle segment); largest joint move 0.2 cm a frame;
+  forearms 11 to 19 cm clear of the torso, arms 9 to 11 cm clear of the seat. Before (g1, main 77ea0938): crossed,
+  97 cm off at the cut, 24 cm jumps, fingers 2.7 cm in, forearm 11 cm in the torso, 8 cm in the seat.
+- STILL WRONG / NOT DONE (seen on the GPU stills): the pilot's face and hair are unchanged (not this task); the right
+  elbow sits about 6 cm higher and 6 cm nearer her side than the left (g3 data; the stand clip under her is not
+  symmetric; inside every limit, but a looker may see one arm tucked); the hands hold one grip the whole time (no regrip, no squeeze on
+  the "come on"s); her fingers' contact is solved against a capsule, so a finger can show a hair's gap or 2 mm in on
+  the GPU where the horn's mesh and the finger's skin differ from the capsule and the bone line + 8 mm.
+- Clips: Downloads/BS_Game_v1.1/pilot_hands/ (before/after frame by frame, quarter speed, real time with sound, NOTES).
+- Owner sign-off: not given. Landing: fast-forward of a fully green sha only.
+
 ## 2026-11-29: glitch sweep, tenth pass (pods agent 11: worktree ~/bs-pods13, branch pods13 on main 7b024b58; probes ~/bs-cap/pods13)
 NOT signed off. LANDED: main 77ea0938 by fast-forward from 7b024b58 (branch pods13c, CI run 46236292949 green on that
 sha; levels_smoke rerun once for "inventory did not open"). After it on branch pods13 (not landed): the wake shot's
