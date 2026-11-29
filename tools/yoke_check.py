@@ -88,6 +88,9 @@ for name, rows, grips in results:
             t, shot, h = worst(k)
             print(f'  {k:5s} worst {h[k] * 100:6.2f} cm at {t} ({shot})')
             if h[k] > lim: bad.append(f'{name} {sd} {what}: {h[k] * 100:.2f} cm at {t} ({shot})')
+        for shot in sorted({x[1] for x in hs}):
+            sh = [x[2] for x in hs if x[1] == shot]
+            print(f'  {shot}: ' + ', '.join(f"{k} {max(h[k] for h in sh) * 100:.2f}" for k in ('off', 'gap', 'pen', 'jump', 'body', 'seat')) + f' cm over {len(sh)} frames')
         wrong = [x for x in hs if not x[2]['side']]
         if wrong: bad.append(f'{name} {sd} hand on the other grip at {wrong[0][0]} ({len(wrong)} frames)')
 for x in bad: print('FAIL', x)
