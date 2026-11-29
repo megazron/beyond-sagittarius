@@ -88,7 +88,11 @@ like a door. If you move the camera angle you can see/pass through buildings: ve
   the jacket off the counter, into the open bag beside it, zipped; phone: his phone from the counter's front edge (counter 0.92 m, was 1.04), then a look at it;
   parcel: Lamazon's locker wall (inside the shop now), the code on its screen, the cell's door swings open, the parcel
   out; chai: a glass off the stall's table, Skyvra across it with her ledger (she was 5 m up the street); tram: a hand
-  flat on the door leaf (it was in the air where he stood); ring: caught on the fountain's rim (it was at his feet).
+  flat on the door leaf (it was in the air where he stood); ring: caught on a brass spout on the fountain's rim (it was at
+  his feet). A standing arm reaches about 0.45 m from the shoulder: every reach is made turned so the thing is in front
+  of the right shoulder, items sit at a counter's front edge, counters' collision is 0.1 m in (you stand at them).
+  Measured in CI (city_layout): palm 5 to 11 cm from each touch point at contact (it stops a few cm above the thing,
+  the reach's end), hand points at most 3 cm into a prop; the test allows 12 and 3.5 cm.
 - MUM (C1, C2): "Ammi" is "Mum" / माँ / ماں on screen (en, hi, ur; the moments' sealed strings; NAMES.md, VOICE_CAST.md,
   LEVELS.md; ~/bs-story docs and episode_moments.json). Internal ids stay (`ammi.called`, `e1.w.ammi`, speaker `ammi`).
   She is in the flat before she speaks: her note by the plate (`city.note.mum`) and her video call on a tablet on the

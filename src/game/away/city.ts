@@ -259,7 +259,7 @@ const TASKS: { id: string; x: number; z: number; r?: number; need?: string[] }[]
   { id: 'paratha', x: 10.78, z: 62.44 }, // at the kitchen counter, the plate in front of him, Mum's tablet beside it
   { id: 'pack', x: 12.66, z: 62.44, need: ['paratha'] }, // further along the counter, the jacket and the open bag on it
   { id: 'phone', x: FRONT + SHOP_ROOM_COUNTER + 0.1 - 0.36, z: 43.03, r: 1.6, need: ['pack'] }, // at the counter in the phone shop, facing the clerk (it was at the door, x 8.4)
-  { id: 'parcel', x: -(FRONT + 7 - 0.45 - 0.52), z: 30.0, r: 1.6, need: ['phone'] }, // in Lamazon Orbit, at the lockers on its back wall
+  { id: 'parcel', x: -(FRONT + 7 - 0.45 - 0.38), z: 30.0, r: 1.6, need: ['phone'] }, // in Lamazon Orbit, at the lockers on its back wall
   { id: 'chai', x: 7.32, z: 12.56, need: ['parcel'] }, // at the chai stall's table, Skyvra across it
   { id: 'tram', x: -3.86, z: -28.9, need: ['chai'] }, // on the kerb at the tram's door (TRAM_Z + 2.9)
   { id: 'ring', x: 0.2, z: -41.33, r: 2.2, need: ['tram'] }, // at the fountain's rim, the ring caught on it
@@ -740,6 +740,7 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
   const lit = (map: THREE.Texture, k = 0.6) => new THREE.MeshStandardMaterial({ map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: k, roughness: 0.5 });
   const plane = (w: number, h: number, m: THREE.Material, x: number, y: number, z: number, yaw: number) => { const p = add(new THREE.Mesh(new THREE.PlaneGeometry(w, h), m)); p.position.set(x, y, z); p.rotation.y = yaw; return p; };
   // shop glass seen from the street and from inside (both sides), its frosted band, the OPEN and CLOSED signs, a shutter
+  let glassPanes = 0;
   const glassShopM = new THREE.MeshStandardMaterial({ color: 0xa9c4d4, transparent: true, opacity: 0.2, roughness: 0.04, metalness: 0.45, side: THREE.DoubleSide, depthWrite: false });
   const frostM = new THREE.MeshBasicMaterial({ color: 0xeef4f6, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
   const openM = lit(canvasTex(256, 96, (g) => { g.fillStyle = '#10241a'; g.fillRect(0, 0, 256, 96); g.strokeStyle = '#6effa0'; g.lineWidth = 6; g.strokeRect(6, 6, 244, 84); g.fillStyle = '#7dffaa'; g.font = '700 54px Rajdhani, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = '#6effa0'; g.shadowBlur = 10; g.fillText('OPEN', 128, 50); }), 1.1);
@@ -874,7 +875,7 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
             // and its glass leaf standing open into the shop
             const d0 = shop.z + SHOP_ROOM.door[0], d1 = shop.z + SHOP_ROOM.door[1], e0 = shop.z - SHOP_ROOM.half, e1 = shop.z + SHOP_ROOM.half, gx = face + out * 0.2;
             for (const [a0, a1] of [[e0, d0], [d1, e1]]) {
-              plane(a1 - a0, 2.7, glassShopM, gx, 1.6 + FLOOR, (a0 + a1) / 2, yawF);
+              plane(a1 - a0, 2.7, glassShopM, gx, 1.6 + FLOOR, (a0 + a1) / 2, yawF); glassPanes++;
               plane(a1 - a0, 0.16, frostM, gx + out * 0.005, 1.2 + FLOOR, (a0 + a1) / 2, yawF);
               blocks.push(new THREE.Box3(new THREE.Vector3(Math.min(face, face + out * 0.3), 0, a0), new THREE.Vector3(Math.max(face, face + out * 0.3), 3.2, a1)));
               box(0.12, 0.12, a1 - a0, frameM, gx, 0.3 + FLOOR, (a0 + a1) / 2); box(0.12, 0.08, a1 - a0, frameM, gx, 2.6 + FLOOR, (a0 + a1) / 2); // sill and transom
@@ -1492,9 +1493,12 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
   // the square dressed as a place to sit: benches facing the fountain either side, planters down the old road bed
   for (const [bx, bz, by] of [[-3.3, -47.5, Math.PI / 2], [3.3, -47.5, -Math.PI / 2]] as number[][]) { place('painted_wooden_bench', bx, 0, bz, by); blocks.push(new THREE.Box3(new THREE.Vector3(bx - 0.45, 0, bz - 0.95), new THREE.Vector3(bx + 0.45, 0.9, bz + 0.95))); }
   for (const [px, pz] of [[-3.2, -26], [3.2, -24.5], [3.2, -36], [-3.2, -54], [3.2, -54], [-3.2, -62], [3.2, -62]] as number[][]) { if (px < 0 && pz > -39 && pz < -25) continue; place('planter_box_01', px, 0, pz, 0); blocks.push(new THREE.Box3(new THREE.Vector3(px - 0.55, 0, pz - 0.55), new THREE.Vector3(px + 0.55, 0.8, pz + 0.55))); }
+  // a brass spout on the rim, the ring light caught on it (at the water it was out of a standing reach)
+  { const sp = add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.42, 12), new THREE.MeshStandardMaterial({ color: 0xc99a3c, roughness: 0.3, metalness: 0.9 }))); sp.position.set(0.36, 0.91, -41.72); sp.castShadow = true;
+    const lip = add(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.22, 10), sp.material)); lip.rotation.x = Math.PI / 2 - 0.4; lip.position.set(0.36, 1.1, -41.64); }
   const water = add(new THREE.Mesh(new THREE.CircleGeometry(2.25, 32), new THREE.MeshStandardMaterial({ color: 0x4a9fc4, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.85 })));
   water.rotation.x = -Math.PI / 2; water.position.set(0, 0.62, -44);
-  const ringLight = add(new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.03, 8, 24), new THREE.MeshBasicMaterial({ color: 0xffffff }))); ringLight.position.set(0.35, 0.715, -41.72); ringLight.rotation.x = -Math.PI / 2; ringLight.name = 'ringlight'; jobBits.ringLight = ringLight; // caught on the rim, half over the water
+  const ringLight = add(new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.03, 8, 24), new THREE.MeshBasicMaterial({ color: 0xffffff }))); ringLight.position.set(0.36, 1.08, -41.62); ringLight.rotation.x = -0.2; ringLight.name = 'ringlight'; jobBits.ringLight = ringLight; // caught on the rim, half over the water
   // the boarding gateway: two pylons with light running up them, a floating ring of panels, the departures board
   const gateM = new THREE.MeshStandardMaterial({ color: 0xe8edf2, metalness: 0.4, roughness: 0.25 });
   const cyan = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x6ff7ff).multiplyScalar(2.4), toneMapped: false });
@@ -2176,7 +2180,7 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
   def('pack', () => {
     // pack: the jacket off the counter, into the open bag beside it, the bag zipped
     const st = V(12.66, FLOOR, 62.44), jk = jobBits.jacket, bag = jobBits.bag, tj = jk.position.clone().add(V(0, 0.03, 0.05)), tb = bag.position.clone().add(V(0.05, 0.18, 0.06)), tz = bag.position.clone().add(V(-0.18, 0.18, 0.1));
-    job.pack = { stand: st, face: V(12.65, KITCHEN_TOP, 61.6), prop: { name: 'kitchen counter (jacket and bag)', box: new THREE.Box3(V(10.4, FLOOR, 61.56), V(14.6, KITCHEN_TOP, KITCHEN_FRONT)) },
+    job.pack = { stand: st, face: V(12.65, KITCHEN_TOP, 61.6), prop: { name: 'kitchen counter (jacket and bag)', box: new THREE.Box3(V(10.4, FLOOR, 61.56), V(14.6, KITCHEN_TOP, KITCHEN_FRONT)).union(boxOf(jk)).union(boxOf(bag)) },
       steps: [
         { kind: 'use', at: wrist(tj, st, 0.06, 0.035), touch: tj, secs: 1.1, contactAt: 0.6, contact: toHand(jk, 0.04) },
         { kind: 'use', at: wrist(tb, st, 0.06, 0.04), touch: tb, secs: 1.1, contactAt: 0.55, contact: hide(jk) },
@@ -2195,7 +2199,7 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
   def('parcel', () => {
     // the parcel: the code on the locker's screen, its door swings open, the parcel out, held in both hands
     const scr = jobBits.lockerScreen, door = jobBits.lockerDoor, pc = jobBits.parcel, sd = -1;
-    const st = V(sd * (FRONT + SHOP_ROOM.depth - 0.45 - 0.52), FLOOR, 30.0), ts = scr.position.clone().add(V(-sd * 0.02, -0.1, 0.06)), tc = pc.position.clone().add(V(-sd * 0.15, 0.02, 0));
+    const st = V(sd * (FRONT + SHOP_ROOM.depth - 0.45 - 0.38), FLOOR, 30.0), ts = scr.position.clone().add(V(-sd * 0.02, -0.1, 0.06)), tc = pc.position.clone().add(V(-sd * 0.15, 0.02, 0));
     job.parcel = { stand: st, face: V(sd * (FRONT + SHOP_ROOM.depth), 1.2, 30.0), prop: { name: 'Lamazon lockers', box: new THREE.Box3(V(sd * (FRONT + SHOP_ROOM.depth), FLOOR, 30 - 2.42), V(sd * (FRONT + SHOP_ROOM.depth - 0.47), FLOOR + 2.3, 30 + 2.42)) },
       steps: [
         { kind: 'use', at: wrist(ts, st, 0.12, 0.0), touch: ts, secs: 1.5 },
@@ -2222,9 +2226,9 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
   });
   def('ring', () => {
     // the ring light: caught on the fountain's rim, picked off it
-    const st = V(0.2, FLOOR, -41.33), rl = jobBits.ringLight, tr = rl.position.clone().add(V(0, 0.02, 0.05));
-    job.ring = { stand: st, face: rl.position, prop: { name: 'fountain rim', box: new THREE.Box3(V(-0.6, 0, -41.8), V(1.3, 0.7, -41.55)) }, // (the rim's near side: the basin's water is not solid)
-      steps: [{ kind: 'pickup', at: wrist(tr, st, 0.04, 0.02), touch: tr, prop: null, contactAt: 0.42, contact: toHand(rl, 0.03) }] };
+    const st = V(0.2, FLOOR, -41.33), rl = jobBits.ringLight, tr = rl.position.clone().add(V(0, 0.0, 0.08));
+    job.ring = { stand: st, face: rl.position, prop: { name: 'fountain spout', box: new THREE.Box3(V(0.28, 0.7, -41.8), V(0.44, 1.18, -41.5)) },
+      steps: [{ kind: 'use', at: wrist(tr, st, 0.06, 0.03), touch: tr, secs: 1.3, contactAt: 0.6, contact: toHand(rl, 0.03) }] };
   });
   const tasks: AwayTask[] = TASKS.map((x) => ({ id: x.id, pos: new THREE.Vector3(x.x, hx(x.x), x.z), radius: x.r ?? 1.8, label: label(`city.task.${x.id}`), need: x.need, ...job[x.id] }));
   // townsfolk and friends answer whenever you like; they never count towards leaving
@@ -2460,7 +2464,7 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
         const out = -r.side, o = new THREE.Vector3(r.side * (FRONT + 2.5), 1.5, r.z - 1.3), d = new THREE.Vector3(out, 0, 0);
         const mat = (x: THREE.Intersection) => { const m = (x.object as THREE.Mesh).material; return (Array.isArray(m) ? m[x.face?.materialIndex ?? 0] : m) as THREE.Material | undefined; };
         const all = hits(o, d, 3.5), h = all.find((x) => mat(x)?.transparent);
-        return { id: r.id, fromInside: h ? +h.distance.toFixed(2) : null, first: all.slice(0, 3).map((x) => [+x.distance.toFixed(2), x.object.name || x.object.type, mat(x)?.type ?? '', !!mat(x)?.transparent]) };
+        return { id: r.id, fromInside: h ? +h.distance.toFixed(2) : null, first: all.slice(0, 3).map((x) => [+x.distance.toFixed(2), x.object.name || x.object.type, mat(x)?.type ?? '', !!mat(x)?.transparent]), twoSided: glassShopM.side === THREE.DoubleSide, panes: glassPanes };
       });
       const props: [string, number, number, number][] = [];
       for (const e of placed.values()) for (const m of e.at) { TMP_V.setFromMatrixPosition(m); props.push([e.name, +TMP_V.x.toFixed(2), +TMP_V.y.toFixed(2), +TMP_V.z.toFixed(2)]); }
