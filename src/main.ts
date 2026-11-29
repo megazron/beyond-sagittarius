@@ -154,7 +154,7 @@ const world = new World(quality);
 // all 41 programs again (GPU takes pods9 b1 and pods13 c1: 1.9 s and 6.2 s frozen; keys ~/bs-cap/pods13/key2.log)
 {
   const prewarm = renderer.prewarm.bind(renderer), warm = renderer.warm.bind(renderer);
-  renderer.prewarm = (sc, cam, progress, maxMs) => { if (sc === world.scene) patchSceneFog(sc); return prewarm(sc, cam, progress, maxMs); };
+  renderer.prewarm = (sc, cam, progress, maxMs, all) => { if (sc === world.scene) patchSceneFog(sc); return prewarm(sc, cam, progress, maxMs, all); };
   renderer.warm = (sc, cam, ao) => { if (sc === world.scene) patchSceneFog(sc); return warm(sc, cam, ao); };
 }
 // a stage left behind is freed on the GPU, except whatever the planet and the films still draw (core/disposeTree.ts)
@@ -1294,7 +1294,10 @@ async function boot() {
     // in the background under a moment of black instead
     if (state === 'game') {
       warmHold = true; ui.fade('black', 1, 0.01);
-      void renderer.prewarm(sc, camera, undefined, 6000).catch(() => {}).then(() => { warmHold = false; ui.fade('black', 0, 0.5); });
+      // then everything it holds that is hidden now (the city's far stretches of street, its rooms, the take-off's liner and
+      // gantry), linked by the browser in the background while you play: compiled on first sight they froze the picture
+      // 5.4 and 4.4 s walking the city's jobs and 7.2 s as the take-off began (the glitch agent's New Game on the A500)
+      void renderer.prewarm(sc, camera, undefined, 6000).catch(() => {}).then(() => { if (renderer.stageInfo().scene === sc) void renderer.prewarm(sc, camera, undefined, 60000, true).catch(() => {}); warmHold = false; ui.fade('black', 0, 0.5); }); // (its programs made while still black; linked after)
     }
     // phones: what the planet, the films, the vault and the title's stage hold on the GPU goes while you are away (it is
     // uploaded again when next drawn); ?awayrelease=0 keeps it
