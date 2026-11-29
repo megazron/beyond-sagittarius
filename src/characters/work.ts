@@ -65,8 +65,9 @@ export function handDrill(s: number, base: THREE.Vector3, f: THREE.Vector3, r: T
 
 /** Episode Two's kneeling work, sat back on the heels (settleWork): how far out in front of the kneel spot and how high
  *  each piece is worked (m). The bark is split held up in front of the chest; the resin and the bow drill are on the
- *  ground out past the knees (at 0.42 m out the bow hand sawed and the twig stirred in his lap). */
-export const E2_WORK = { barkY: 0.62, barkOut: 0.42, groundOut: 0.55 };
+ *  ground out past the knees (at 0.42 m out the bow hand sawed and the twig stirred in his lap; at 0.55 m his
+ *  hands could not reach them). The bow is worked 24 cm up the spindle (at 16 cm the bow hand never reached the bow). */
+export const E2_WORK = { barkY: 0.62, barkOut: 0.42, groundOut: 0.48, bowHand: 0.24 };
 
 /** The bow's stroke across the spindle at k seconds (m to his right of its middle, -0.18..0.18): long strokes that
  *  start slow, run faster, and a pause half way to settle the socket stone and the grip. */

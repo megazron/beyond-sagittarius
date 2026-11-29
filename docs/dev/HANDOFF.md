@@ -9,8 +9,8 @@ Read first: `MECHANICS_NOTES.md` (why the rules are what they are), then `src/co
 ## 2026-11-29 task motions (taskanim agent: worktree ~/bs-taskanim, branch taskanim1 from main 2c736539; probes and clips ~/bs-cap/taskanim)
 Owner: most of Zenvik's task motions read as something else entirely (a rubbing stroke at the lap). NOT signed off.
 - CHECK: src/characters/lapqa.ts (off unless LAPQA.on): each palm in the body's frame round the pelvis; a stay in the box
-  in front of the pelvis (|x| < 18 cm, 45 cm under the hips to 12 cm over, 5 cm behind to 35 cm in front) or low while
-  standing during a task or hold is counted in strokes (turns of way > 1.5 cm). tools/anim_qa.py fails any task_*,
+  in front of the pelvis (|x| < 18 cm, 45 cm under the hips to 12 cm over, 5 cm behind to 45 cm in front) or low while
+  standing during a task or hold is counted in strokes (turns of way > 2 cm). tools/anim_qa.py fails any task_*,
   kneel_*, stone_knap, drill, e2_*, work_* scenario with 3 or more (a rule, not a budget). In the game: `__bs.lapqa`;
   tools/task_motion_probe.py plays levels from their cheat checkpoints with it on and lists the stays.
 - SHARED MOTIONS: src/characters/work.ts (hand drill passes, knapping and vine places, Episode Two's bark peel, bow

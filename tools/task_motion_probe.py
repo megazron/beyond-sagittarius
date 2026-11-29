@@ -30,6 +30,7 @@ def main():
     ap.add_argument("--rounds", type=int, default=900)
     ap.add_argument("--out", default="task_motion_probe.json")
     ap.add_argument("--fail", action="store_true")
+    ap.add_argument("--scenes", type=float, default=40, help="seconds each scene is played before it is skipped")
     a = ap.parse_args()
     if a.points:
         pts = a.points.split(",")
@@ -65,7 +66,7 @@ def main():
                 L = int(tid[1:].split(".")[0])
                 stop = lambda st, L=L: (st["level"] or 0) > L
             try:
-                why = drive(page, ev, lambda *x: None, stop, rounds=a.rounds)
+                why = drive(page, ev, lambda *x: None, stop, rounds=a.rounds, scenes=a.scenes)
             except Exception as e:
                 why = f"error: {str(e)[:160]}"
             res = ev("({worst: __bs.lapqa.worst, events: __bs.lapqa.events})")

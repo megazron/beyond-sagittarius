@@ -328,7 +328,7 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
   let kneel = 0, kneelGoal = 0, heels = 0, heelsGoal = 0, heldProp: PropKind | null = null, heldShown = false;
   const KQ = new THREE.Quaternion(), KR = { c: new THREE.Quaternion(), q: new THREE.Quaternion(), f: new THREE.Vector3(), t: new THREE.Vector3() }, legRest = new Map<string, THREE.Quaternion>();
   // a task in the hands (doTask): time in, length, where the hand goes, which hands
-  type TaskRun = { kind: TaskKind; t: number; dur: number; at: THREE.Vector3 | null; hands: 'L' | 'R' | 'both'; prop: PropKind | null; onContact?: (() => void) | null; clipOk?: boolean; /** The task's clip, chosen on its first frame (null: the procedural reach). */ clip?: string | null; /** the work's own point (fix, use: chosen on the task's first frame) and how low it is (the crouch's weight) */ wk?: THREE.Vector3 | null; low?: number; /** the strokes' own uneven timing */ seed?: number };
+  type TaskRun = { kind: TaskKind; t: number; dur: number; at: THREE.Vector3 | null; hands: 'L' | 'R' | 'both'; prop: PropKind | null; onContact?: (() => void) | null; clipOk?: boolean; /** The task's clip, chosen on its first frame (null: the procedural reach). */ clip?: string | null; /** the work's own point (fix, use: chosen on the task's first frame) and how low it is (the crouch's weight) */ wk?: THREE.Vector3 | null; low?: number; bend?: number; /** the strokes' own uneven timing */ seed?: number };
   let task: TaskRun | null = null;
   /** A task asked for in the last moments of the running one: it starts as that one ends. Started at once, it set the
    *  task clip's clock back to 0 while the clip still had most of its weight: the arm turned ~120 degrees in a frame
@@ -1585,11 +1585,15 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
         const d = V3.copy(T.at).sub(hip).setY(0); let L = d.length(); if (L < 1e-3) { d.copy(fwd); L = 0; } d.normalize();
         // facing it: the player turns to `at`; a body that does not keeps the work in front
         if (d.dot(fwd) < 0.5) d.copy(fwd);
-        W.copy(hip).addScaledVector(d, clamp(L, 0.45, 0.6)).setY(clamp(T.at.y, gy + hipH * 0.35, chestY));
+        // under the belt the thing is kept out past the lap's reach (52 cm), and he leans out over it
+        const y = clamp(T.at.y, gy + hipH * 0.35, chestY);
+        W.copy(hip).addScaledVector(d, clamp(L, y < hip.y + 0.15 ? 0.52 : 0.42, 0.62)).setY(y);
       } else W.copy(hip).addScaledVector(fwd, 0.4).setY(chestY - 0.08);
       T.wk = W;
       // below the hips: crouched to it, by how far down it is
-      T.low = T.kind === 'fix' ? clamp((hip.y - W.y) / (hipH * 0.5), 0, 1) * 0.85 : 0;
+      T.low = clamp((hip.y - 0.05 - W.y) / (hipH * 0.5), 0, 1) * 0.85;
+      // the back bends over work below the chest (a counter, a bench: the hands out on it, not hanging at the belt)
+      T.bend = clamp((chestY - 0.15 - W.y) / 0.4, 0, 1);
     }
     const W = T.wk, k = T.t;
     const lh = sd === 'L';
@@ -1602,17 +1606,20 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     }
     // the left hand steadies the piece (and holds it at the finish); the right works it
     if (lh) return out.copy(W).addScaledVector(side, 0.08).add(V1.set(0, 0.02, 0));
-    const u = strokeAt(T);
+    const u = strokeAt(T, 0.35, 0.6);
+    // held up in front of the chest (no thing given) the blows are shorter, from the elbow more than the shoulder (a full
+    // lift there took the right elbow into the chest)
+    const lift = T.at ? 0.22 : 0.15, back = T.at ? 0.05 : 0;
     const rest = V2.copy(W).addScaledVector(side, 0.1).add(V1.set(0, 0.12, 0));
     if (u < 0) return out.copy(W).addScaledVector(side, 0.035).add(V1.set(0, 0.025, 0)).lerp(rest, 1 - smooth01((k - (T.dur - 0.7)) / 0.3));
-    const top = V3.copy(W).addScaledVector(side, 0.12).addScaledVector(fwd, -0.06).add(V1.set(0, 0.3, 0));
+    const top = V3.copy(W).addScaledVector(side, T.at ? 0.12 : 0.14).addScaledVector(fwd, -back).add(V1.set(0, lift, 0));
     const hit = out.copy(W).addScaledVector(side, 0.03).add(V1.set(0, 0.02, 0));
     if (u === 0) return hit.copy(rest);
     // lifted from the shoulder (eased out), down fast (eased in), a beat on the piece, back to rest
-    if (u < 0.55) return hit.copy(rest).lerp(top, smooth01(u / 0.55));
-    if (u < 0.72) { top.lerp(hit, ((u - 0.55) / 0.17) ** 2); return hit.copy(top); }
-    if (u < 0.8) return hit;
-    return hit.lerp(rest, smooth01((u - 0.8) / 0.2));
+    // (the blow over a quarter second, eased both ends: over 0.09 s the wrist jumped 20 cm in a frame)
+    if (u < 0.45) return hit.copy(rest).lerp(top, smooth01(u / 0.45));
+    if (u < 0.83) { top.lerp(hit, smooth01((u - 0.45) / 0.38)); return hit.copy(top); }
+    return hit.lerp(rest, smooth01((u - 0.83) / 0.17));
   }
   /** Where a hand goes for a task at time k (0..1 through it), in the world. */
   function handGoal(bs: Map<string, THREE.Bone>, sd: 'L' | 'R', k: number, t: number, out: THREE.Vector3) {
@@ -1860,9 +1867,9 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     const sides: ('L' | 'R')[] = T.hands === 'both' || (taskClipName && TASK_CLIPS[T.kind]) ? ['L', 'R'] : [T.hands];
     root.updateWorldMatrix(true, true);
     // low work: the back bends over it once, before either arm reaches (as far as the working hand needs)
-    if (!taskClipName && T.kind === 'fix' && T.wk && (T.low ?? 0) > 0.1 && RIG_OPTS.plantBend > 0) {
+    if (!taskClipName && (T.kind === 'fix' || T.kind === 'use') && T.wk && Math.max(T.low ?? 0, T.bend ?? 0) > 0.1 && RIG_OPTS.plantBend > 0) {
       const upR = bs.get('upperarmR'), loR = bs.get('lowerarmR'), hdR = bs.get('handR');
-      if (upR && loR && hdR) { reachBend(bs, upR, loR, hdR, T.wk, w * T.low!); root.updateWorldMatrix(true, true); }
+      if (upR && loR && hdR) { reachBend(bs, upR, loR, hdR, T.wk, w * Math.max(T.low ?? 0, T.bend ?? 0)); root.updateWorldMatrix(true, true); }
     }
     for (const sd of sides) {
       const up = bs.get(`upperarm${sd}`), lo = bs.get(`lowerarm${sd}`), hd = bs.get(`hand${sd}`);

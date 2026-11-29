@@ -83,7 +83,7 @@ const HOLDS: Scenario[] = [
   { name: 'stone_carry_walk', v: 1.3, sec: 3, setup: (x) => x.c.setProp('stone'), hold: (x) => ({ R: item(x, [-0.18, 1.1, 0.26], [0.3, 0, 1], [0, 1, 0], 0.035) }) },
   { name: 'stone_chest_2h', v: 1.0, sec: 3, hold: (x) => ({ R: item(x, [0, 1.08, 0.33], [0.2, 0.3, 1], [1, 0.2, 0], 0.06), L: item(x, [0, 1.08, 0.33], [-0.2, 0.3, 1], [-1, 0.2, 0], 0.06) }) },
   { name: 'stone_knap', sec: 3, setup: (x) => { x.c.setKneel(true, true, true); x.c.setLimbs({ bend: 0.5 }); x.c.setProp('stone'); },
-    hold: (x) => { const u = (x.k * x.dt) % 0.62, top = u < 0.22 ? Math.sin((u / 0.22) * Math.PI / 2) : u < 0.3 ? 1 - ((u - 0.22) / 0.08) ** 2 : 0; return { R: item(x, [-0.03, KNAP.y + 0.1 + 0.1 * top, KNAP.out + 0.02], [0.4, -0.6, 1], [0, -1, 0], 0.035), L: item(x, [0.035, KNAP.y, KNAP.out], [-0.2, 0, 1], [0, 1, 0], 0.04) }; } },
+    hold: (x) => { const top = ease(tri(x.k * x.dt * 1.6)); return { R: item(x, [-0.03, KNAP.y + 0.08 + 0.14 * top, KNAP.out + 0.02], [0.4, -0.6, 1], [0, -1, 0], 0.035), L: item(x, [0.035, KNAP.y, KNAP.out], [-0.2, 0, 1], [0, 1, 0], 0.04) }; } },
   // the hand drill as level 4 plays it (src/game/drill.ts: on his heels, the back bent, the board DRILL.out out)
   { name: 'drill', sec: 4, setup: (x) => { x.c.setKneel(true, true, true); x.c.setLimbs({ bend: 0.55 }); }, crewOnly: true,
     hold: (x) => { const H = handDrill(x.k * x.dt, x.c.root.localToWorld(new THREE.Vector3(0, 0.02, DRILL.out)), x.D(0, 0, 1), x.D(-1, 0, 0), DRILL_PASSES); return { R: H.R, L: H.L }; } },
@@ -100,7 +100,7 @@ const HOLDS: Scenario[] = [
   { name: 'e2_vine', sec: 2.4, setup: (x) => x.c.setKneel(true, true), crewOnly: true, hold: (x) => { const a = Math.min(1, Math.max(0, x.k * x.dt - 1.4) / 0.4) * 0.15; return { L: item(x, [0.2 + a, 0.5, 0.34], [0, 0, 1], [-1, 0, 0], 0.008), R: item(x, [-0.2 - a, 0.5, 0.34], [0, 0, 1], [1, 0, 0], 0.008) }; } },
   { name: 'e2_cord', sec: 2, setup: (x) => x.c.setKneel(true, true), crewOnly: true, hold: (x) => ({ L: item(x, [0.25, 0.52, 0.34], [0, 0, 1], [-1, 0, 0], 0.01), R: item(x, [-0.25, 0.52, 0.34], [0, 0, 1], [1, 0, 0], 0.01) }) },
   { name: 'e2_bark', sec: 2.5, setup: (x) => x.c.setKneel(true, true), crewOnly: true, hold: (x) => { const w = barkPeel(x.k * x.dt), y = E2_WORK.barkY, o = E2_WORK.barkOut; return { L: item(x, [0.15, y, o], [-1, 0, 0], [0, 1, 0], 0.004), R: item(x, [-0.12 - w, y, o], [1, 0, 0], [0, -1, 0], 0.004) }; } },
-  { name: 'e2_bowdrill', sec: 3, setup: (x) => x.c.setKneel(true, true), crewOnly: true, hold: (x) => { const w = bowSaw(x.k * x.dt), o = E2_WORK.groundOut; return { L: item(x, [0, 0.37, o], [0, 0, 1], [0, -1, 0], 0.03), R: item(x, [-(0.2 + w), 0.16, o - 0.02], [1, 0, 0], [0, 0, -1], 0.008) }; } },
+  { name: 'e2_bowdrill', sec: 3, setup: (x) => x.c.setKneel(true, true), crewOnly: true, hold: (x) => { const w = bowSaw(x.k * x.dt), o = E2_WORK.groundOut; return { L: item(x, [0, 0.37, o], [0, 0, 1], [0, -1, 0], 0.03), R: item(x, [-(0.2 + w), E2_WORK.bowHand, o - 0.02], [1, 0, 0], [0, 0, -1], 0.008) }; } },
   { name: 'e2_coil', sec: 3, setup: (x) => x.c.setKneel(true, true), crewOnly: true, hold: (x) => { const t = x.k * x.dt, y = 0.04 + 0.2 * Math.min(1, 0.1 + t / 3); return { L: grip(x, [0.1, y, 0.52], [0, 0, 1], [-1, 0, 0], 0.01), R: grip(x, [-0.1, y, 0.52 + Math.sin(t * 6) * 0.02], [0, 0, 1], [1, 0, 0], 0.01) }; } },
   { name: 'e2_clay', sec: 2, setup: (x) => x.c.setKneel(true, true), crewOnly: true, hold: (x) => ({ L: grip(x, [0.05, 0.52, 0.34], [0, 0, 1], [0, 1, 0], 0.05), R: grip(x, [-0.05, 0.58, 0.34], [0, 0, 1], [0, -1, 0], 0.05) }) },
   { name: 'e2_resin', sec: 3, setup: (x) => x.c.setKneel(true, true), crewOnly: true, hold: (x) => { const t = x.k * x.dt; return { R: item(x, [Math.cos(t * 4) * 0.025, 0.305, E2_WORK.groundOut - 0.05 + Math.sin(t * 4) * 0.025], [0, -1, 0.2], [1, 0, 0], 0.004) }; } },
@@ -332,7 +332,7 @@ export function* scenarioFrames(c: Character, name: string, h: QaHooks, every = 
   holdErrs.sort((a, b) => a - b);
   const cm = (v: number) => +(v * 100).toFixed(1);
   return {
-    scenario: name, lapStroke: lw?.lap ?? 0, lowStroke: lw?.low ?? 0, lapEv: LAPQA.events.slice(0, 4), armPenCm: cm(Math.max(0, armPen)), handPenCm: cm(Math.max(0, handPen)), penAt, jerkCm: cm(jerk), jerkAt,
+    scenario: name, lapStroke: lw?.lap ?? 0, lowStroke: lw?.low ?? 0, lapBox: lw?.box, lapEv: LAPQA.events.slice(0, 4), armPenCm: cm(Math.max(0, armPen)), handPenCm: cm(Math.max(0, handPen)), penAt, jerkCm: cm(jerk), jerkAt,
     holdErrCm: cm(holdErr), holdP50Cm: cm(holdErrs[holdErrs.length >> 1] ?? 0), holdAt, holdFree: !!sc.holdFree, reach: +reach.toFixed(2), propGapCm: cm(propGap), propAt, flags: fl, poses, holdK, meshInCm: cm(meshIn), meshAt, mouthCm: Number.isFinite(mouth) ? cm(mouth) : 0, mouthAt,
   };
 }

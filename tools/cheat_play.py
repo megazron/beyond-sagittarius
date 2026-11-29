@@ -16,7 +16,9 @@ from levels_smoke import play_craft
 MODAL = "!document.getElementById('modal').classList.contains('hidden')"
 
 
-def drive(page, ev, log, stop, rounds=900, pick="Digit1"):
+def drive(page, ev, log, stop, rounds=900, pick="Digit1", scenes=0.0):
+    """scenes > 0: a scene is played (game time stepped with real time, its own animation frames running) for up to
+    that many seconds before it is skipped (tools/task_motion_probe.py watches the hands in them)."""
     taken, last_prog, stuck = set(), "", 0
     for it in range(rounds):
         st = ev("({state: __bs.state, level: __bs.level, mode: __bs.mode, hound: __bs.state === 'game' && __bs.save ? __bs.hound : null})")
@@ -57,6 +59,13 @@ def drive(page, ev, log, stop, rounds=900, pick="Digit1"):
             continue
         if st["mode"] == "wake":
             page.keyboard.press("Enter"); ev("__bs.step(0.5)"); time.sleep(0.3); continue
+        if st["mode"] == "scene" and scenes > 0:
+            t0 = time.time()
+            while time.time() - t0 < scenes and ev("__bs.mode") == "scene" and not ev("__bs.branch.open"):
+                ev("__bs.step(0.05)"); time.sleep(0.04)
+            if ev("__bs.mode") == "scene" and not ev("__bs.branch.open"):
+                ev("__bs.skip()"); ev("__bs.step(0.1)")
+            continue
         if st["mode"] == "scene":
             for _ in range(8):
                 ev("__bs.step(0.2)")

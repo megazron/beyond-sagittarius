@@ -514,7 +514,7 @@ export class Episode2 {
       beats.push({ hold: 3.8, shot: bowShot, run: () => {
         z.setLookTarget(notch);
         this.anim(3.8, (k) => {
-          const w = bowSaw(k), hand = notch.clone().add(v3(0, 0.14, 0)).addScaledVector(r, 0.2 + w).addScaledVector(f, -0.02);
+          const w = bowSaw(k), hand = notch.clone().add(v3(0, E2_WORK.bowHand - 0.02, 0)).addScaledVector(r, 0.2 + w).addScaledVector(f, -0.02);
           bow.position.copy(hand.clone().addScaledVector(r, -0.15)); bow.rotation.set(0, z.root.rotation.y, Math.PI * 0.72);
           cordM.position.copy(hand.clone().addScaledVector(r, -0.22)); cordM.rotation.y = z.root.rotation.y;
           spindle.rotation.y = k * 20;
