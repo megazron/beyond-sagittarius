@@ -596,7 +596,7 @@ body.touch:has(#hud:not(.hidden) #tutorial:not(.hidden)) .subtitle { bottom: cal
   .menu-page:has(.map) > .map { flex: 1 1 auto; height: auto; }
   .menu-page:has(> .my-switch) { display: flex; flex-direction: column; }
   .menu-page > .my-pathv, .menu-page > .my-board { order: 1; }
-  .menu-page > .my-switch { order: 2; position: sticky; bottom: 0; flex: none; margin: 12px auto 0; background: rgba(8, 7, 5, 0.92); }
+  .menu-page > .my-switch { order: 2; position: sticky; bottom: 0; z-index: 2; flex: none; margin: 12px auto 0; background: rgba(8, 7, 5, 0.92); }
   .menu-page > .my-switch button { min-height: 44px; }
 }
 @media (max-height: 520px) and (orientation: landscape) {

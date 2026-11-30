@@ -405,7 +405,9 @@
   "src/ui/ui.ts:btn small": "a CSS class list or an svg attribute, not text",
   "src/ui/ui.ts:btn small crew-play": "a CSS class list or an svg attribute, not text",
   "src/ui/ui.ts:eyebrow dim": "a CSS class list or an svg attribute, not text",
-  "src/ui/ui.ts:opacity s ease": "a CSS class list or an svg attribute, not text"
+  "src/ui/ui.ts:opacity s ease": "a CSS class list or an svg attribute, not text",
+  "src/main.ts:of the story's props": "the lens watch's report (a test probe, named for the test log)",
+  "src/main.ts:: f.inSolid(LP.x, LP.y, LP.z) ? ', in rock'": "the lens watch's report (a test probe, named for the test log)"
  },
  "pending": {},
  "neutral": {
