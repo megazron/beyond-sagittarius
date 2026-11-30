@@ -2710,7 +2710,9 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
         // sideways in one frame (glitch_city: a pop of 0.78 m crossing the street)
         // and against a nose or tail you slide off round its nearer corner, 3 cm a frame: held there, the car waited for
         // you and you for it, for good (GPU take after9: 85 s at a taxi's nose on the crossing)
-        let na = al, nc = ac; if (2.4 + r - Math.abs(al) < 0.95 + r - Math.abs(ac)) { na = Math.sign(al || 1) * (2.4 + r); nc = ac + Math.sign(ac || 1) * 0.03; } else nc = Math.sign(ac || 1) * (0.95 + r);
+        // and along its side towards its nearer end, the same: a car stopped for you at your elbow held you against its
+        // side for good (glitch_city, cityfix7: 20 s at (0.2, 6.35), a waiting car in the lane beside)
+        let na = al, nc = ac; if (2.4 + r - Math.abs(al) < 0.95 + r - Math.abs(ac)) { na = Math.sign(al || 1) * (2.4 + r); nc = ac + Math.sign(ac || 1) * 0.03; } else { nc = Math.sign(ac || 1) * (0.95 + r); na = al + Math.sign(al || 1) * 0.03; }
         p.x = c.x + na * fx + nc * fz; p.z = c.z + na * fz - nc * fx;
       }
       for (const q of people) { const dx = p.x - q.pos.x, dz = p.z - q.pos.z, dd = Math.hypot(dx, dz); if (dd < r + 0.3 && dd > 1e-6) { p.x = q.pos.x + dx / dd * (r + 0.3); p.z = q.pos.z + dz / dd * (r + 0.3); } }
