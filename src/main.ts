@@ -1068,6 +1068,7 @@ function memoryGuard(now: number) {
 if (new URLSearchParams(location.search).has('geocensus')) startCensus();
 const hitches: { t: number; ms: number; tick: number; draw: number; programs: number; geometries: number; textures: number; where: string; cover?: number; names?: Record<string, number> }[] = [];
 const hitchLast = { programs: -1, geometries: 0, textures: 0 };
+const builtInView: { t: number; where: string; key: string }[] = [];
 function hitchFrame(t0: number, t1: number) {
   const r = renderer.renderer, prog = (r.info.programs?.length ?? 0), mem = r.info.memory, now = performance.now(), ms = now - t0;
   if (hitchLast.programs < 0) { hitchLast.programs = prog; hitchLast.geometries = mem.geometries; hitchLast.textures = mem.textures; return; }
@@ -1076,6 +1077,10 @@ function hitchFrame(t0: number, t1: number) {
   // body's or an onBeforeCompile material's name is "": then the two ends of its cacheKey, which say what it was built from)
   const names = dp > 0 && ms > 90 ? (r.info.programs as unknown as { name: string; cacheKey?: string; usedTimes: number }[]).slice(-dp).map((p) => p.name || `key ${(p.cacheKey ?? '').slice(0, 80)} .. ${(p.cacheKey ?? '').slice(-80)}`).reduce((m, n) => { m[n] = (m[n] ?? 0) + 1; return m; }, {} as Record<string, number>) : undefined;
   hitchLast.programs = prog; hitchLast.geometries = mem.geometries; hitchLast.textures = mem.textures;
+  // programs built in a frame the player saw (in the game, no black over it): tools/walk_programs.py fails on any
+  if (dp > 0 && state === 'game' && !warmHold && fadeCover() < 0.05 && builtInView.length < 200) {
+    for (const p of (r.info.programs as unknown as { name: string; cacheKey?: string }[]).slice(-dp)) builtInView.push({ t: +(now / 1000).toFixed(2), where: `${game?.mode} L${game?.save?.level}`, key: `${p.name}|${p.cacheKey ?? ''}` });
+  }
   if (ms > 90 && hitches.length < 400) hitches.push({ cover: +fadeCover().toFixed(2), t: +(now / 1000).toFixed(2), ms: Math.round(ms), tick: Math.round(t1 - t0), draw: Math.round(now - t1), programs: dp, geometries: dg, textures: dt, where: `${state}${state === 'game' ? ` ${game?.mode} L${game?.save?.level}${combat?.encounter ? ` fight ${combat.encounter.id}` : ''}` : ''}${state === 'cinematic' ? ` ${cine.time.toFixed(1)} ${cine.shotLabel}` : ''}${state === 'film' ? ` b${film.beat.toFixed(1)}${film.inWorld ? ' world' : ''}` : ''}${state === 'game' && game?.mode === 'wake' ? ` w${game.wakeClock.toFixed(1)}` : ''}`, ...(names ? { names } : {}) });
 }
 
@@ -1492,6 +1497,9 @@ window.addEventListener('resize', () => {
   geoCensus() { const st = renderer.stageInfo() as { scene?: THREE.Scene }; return { sweep: { ...sweepStats }, heap: (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0, ...census([world.scene, cine.scene, ...(st.scene && st.scene !== world.scene ? [st.scene] : [])]), gpu: renderer.renderer.info.memory.geometries }; },
   /** Long frames and what they did (hitchFrame). */
   get hitches() { return hitches; },
+  /** Programs built in a frame seen in play (no black over it); `builtInViewReset()` empties the list. */
+  get builtInView() { return builtInView; },
+  builtInViewReset() { builtInView.length = 0; },
   /** The lights of the scene being drawn (shown ones; * casts a shadow): the set is part of every lit program's key, so a
    *  change of it builds them all again (probes: what changed when programs were built in view). */
   lightSet() { const out: string[] = []; (renderer.stageInfo().scene as THREE.Scene | undefined)?.traverseVisible((o) => { const l = o as THREE.Light; if (l.isLight) out.push(`${l.type}${l.castShadow ? '*' : ''}`); }); return out.sort().join(','); },
