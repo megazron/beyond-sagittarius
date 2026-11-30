@@ -247,6 +247,16 @@ body.touch .vitals { bottom: auto; top: calc(var(--safe-t) + 76px); inset-inline
 /* the toasts beside the vitals, under the goal: at 112 px (under the vitals) they sat inside the left stick's touch area on a
    phone held landscape (the stick takes the lower 70 % of the left half; GPU mobile L20) */
 body.touch .toasts { bottom: auto; top: calc(var(--safe-t) + 62px); inset-inline-start: calc(var(--safe-l) + 160px); max-width: min(420px, 100vw - 300px); }
+/* ...but not over the goal's own words: while the goal flares its description runs on under the title, and at 844 x 390
+   "The ground trembles" lay over it (GPU take phone9 pl9, level 10). Landscape: the goal kept to a narrower column and the
+   toasts beside it, short of the minimap and the buttons; portrait: the toasts under the goal's longest description */
+@media (orientation: landscape) {
+  body.touch .quest { max-width: min(340px, 40vw); }
+  body.touch .toasts { inset-inline-start: calc(var(--safe-l) + 30px + min(340px, 40vw)); max-width: max(160px, 100vw - var(--safe-l) - 30px - min(340px, 40vw) - var(--safe-r) - 190px); }
+}
+@media (orientation: portrait) {
+  body.touch .toasts { top: calc(var(--safe-t) + 156px); inset-inline-start: calc(var(--safe-l) + 16px); max-width: calc(100vw - 32px - 130px); }
+}
 body.touch .hint { bottom: calc(var(--safe-b) + 150px); font-size: 17px; }
 body.touch .prompt { pointer-events: none; }
 

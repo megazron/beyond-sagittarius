@@ -617,13 +617,20 @@ function playOpening(withCity: boolean, replay: boolean, from: 'vault' | 'city' 
     else {
       warmHold = true; ui.fade('black', 1, 0);
       void deckWarm.then(() => {
-        cineWarm = true; go(); ui.fade('black', 1, 0);
-        requestAnimationFrame(() => requestAnimationFrame(() => {
+        go(); ui.fade('black', 1, 0);
+        // the film runs on under the black until the scene the jump lands in is up (the lounge's stage starts at 14.2, the
+        // jump lands at 13.9 on the take-off's Earth: compiled there, the GPU take phone9 web9 showed the Earth, then froze
+        // 1.2 s in the lounge), then it is held and compiled as it stands
+        const t0 = performance.now();
+        const ready = () => {
+          if (state === 'cinematic' && !cine.staged && performance.now() - t0 < 3000) { requestAnimationFrame(ready); return; }
+          cineWarm = true;
           void prewarmHidden(cine.scene, cine.camera, 20000).catch(() => {}).then(() => {
             if (state === 'cinematic') warmFrame(cine.scene, cine.camera);
             cineWarm = false; warmHold = false; ui.fade('black', 0, 0.3);
           });
-        }));
+        };
+        requestAnimationFrame(() => requestAnimationFrame(ready));
       });
     }
   };
