@@ -236,6 +236,17 @@ like a door. If you move the camera angle you can see/pass through buildings: ve
   shows the camera in his head looking at the floor (the corner swing in player.ts is the answer, not yet seen).
   perf_gate: from (6, 26) looking south the bazaar drew 144 to 146 calls and 0.80 M triangles on phones (over 145 /
   0.76 M); the spot is now (6, 17) looking north (103 calls, 0.51 M, 9 bodies); that south view's cost is NOT fixed.
+- LANDED 2026-11-30: main 105651cc (branch cityfix9, CI run 46391939173 green on that sha; levels_smoke rerun once for
+  "inventory did not open"). GPU take after12 of that build (~/bs-cap/cityfix/after12): the phone job is a palm on the
+  counter, then the phone held in both hands at his chest, read from his right; no hand at his head.
+  The Godot trial agent's recording of the OLDER main c4a1460d (before this landing), city at night, flat to Capple:
+  (1) the stop-and-turn at the counter is a wide lunge with the feet sliding (after12 shows it too, 25.1 to 25.7 s:
+  the last few cm eased in while faceTo turns him at 8/s, the legs still in the walk; NOT fixed); (2) the phone job's
+  hand went to his head (the old 'use' reach; on 105651cc it is the hold and 'type' at the chest, see above);
+  (3) a foot raised up to 11 cm while he stands at the counter (NOT checked here: the standing pose and foot plant are
+  the rig's, for the task-motion agent); (4) leaving the flat the camera passed through the ceiling fan, tight on his
+  head: branch cityfix10 makes the fan a roof for the follow camera (covers), the flat's tight camera otherwise
+  stands; (5) live 1% low 30 fps, worst frame 733 ms on that walk (Ultra, A500): NOT looked at by me.
 ## 2026-11-29 languages: Hindi, Urdu and Hinglish all the way through (l10n agent: worktree ~/bs-l10n, branch l10n1)
 Owner: "Not all the dialogues are properly working: in between English comes out even though it's in Hindi, Urdu,
 Hinglish, and the texts are all English even in Hinglish"; "keep hinglish option as well". NOT signed off.

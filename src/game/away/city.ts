@@ -1228,6 +1228,9 @@ export function buildCity(label: (k: string) => string, detail = 1): AwayStage &
       ['vintage_electric_kettle', 13.5, TABLE_TOP, 67.0, 0.4, 1], ['wall_clock', x1 - 0.2, 2.2, 68.6, -Math.PI / 2, 1], ['potted_plant_02', 10.4, FLOOR, 76.0, 0, 0.8],
       ['ceiling_fan', x0 + 3.5, hgt + FLOOR - 0.05, 71.5, 0, 0.8], ['cardboard_box_01', 11.0, FLOOR, 64.7, 0.3, 0.8], ['wicker_basket_01', 18.0, FLOOR, 75.8, 0, 1],
     ] as [string, number, number, number, number, number][]) place(n, x, y, z, yaw, sc);
+    // the ceiling fan as a roof for the follow camera (the Godot trial's take of main c4a1460d: leaving the flat the lens
+    // passed through its blades): the camera stays under its sweep
+    covers.push(new THREE.Box3(new THREE.Vector3(x0 + 3.5 - 0.8, hgt + FLOOR - 0.55, 71.5 - 0.8), new THREE.Vector3(x0 + 3.5 + 0.8, hgt + FLOOR, 71.5 + 0.8)));
     for (const b of [[13.215, 66.4, 0.56, 0.9], [13.2, 67.7, 0.23, 0.3], [10.2, 71.8, 0.5, 1.0], [19.6, 73.6, 0.9, 1.1], [16.2, 75.9, 1.0, 0.3], [20.6, 69.2, 0.4, 0.6]]) blocks.push(new THREE.Box3(new THREE.Vector3(b[0] - b[2], 0, b[1] - b[3]), new THREE.Vector3(b[0] + b[2], 1, b[1] + b[3])));
     // (the table, dining_table at 0.8, stands 0.70 m: its plate, kettle, mug and notebook were set at 0.63, inside the top)
     // on the kitchen counter, at its front edge ("Paratha is on the counter"): at the table's 0.70 m the hand could not reach
