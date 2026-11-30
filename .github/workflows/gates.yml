@@ -52,6 +52,10 @@ jobs:
           # controls, buttons a thumb cannot reach, in landscape and portrait with notch insets
           - { name: perf_gate_low, run: 'python tools/perf_gate.py --quality low --out "$RUNNER_TEMP/perf_low.json"' }
           - { name: phone_layout, run: 'python tools/phone_layout.py --shots "$RUNNER_TEMP/phone"' }
+          # no shader program built after play starts (a program linked in view froze Web play for 1 to 3 s): level jumps,
+          # play under no black, then a walk towards the objective with the program count read before and after (level 16
+          # walks into a stage: its arrival under the black, then play there)
+          - { name: walk_programs, run: 'python tools/walk_programs.py --levels 4,10,16,18 --out "$RUNNER_TEMP/walk_programs.json"' }
           - { name: text_fit, run: 'python tools/text_fit.py --before --out "$RUNNER_TEMP/textfit.json"' }
           # words on 3D surfaces read the right way round (signs, boards, neon); no key hints on a touch screen
           - { name: signs_touch, run: 'python tools/sign_faces.py && python tools/touch_hints.py' }

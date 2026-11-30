@@ -4,9 +4,11 @@ preset. Level jumps (cheat points) into play, then the pause menu, the Ledger an
 buttons. Fails when:
   - words on screen in play lie over a touch button (act, items, menu, codex), the minimap or the stick's home ring
     (a thumb covers them there; levels 17 and 20 had the prompt in the stick's corner);
+  - a toast lies over the goal's words while the goal flares, or over a touch button;
   - a touch button is smaller than 44 x 44 or off the screen, or something else is drawn over its centre;
   - a menu button cannot be reached: off the screen after scrolling it into view, or covered at its centre;
-  - the page scrolls.
+  - the page scrolls;
+  - portrait: the menu's tabs or the Ledger's PATH / QUESTIONS switch outside the lower half of the screen (one hand).
 Software GL draws slowly, so only the layout is checked here, never frame times (tools/gpu_capture.py on the GPU for those).
   python tools/phone_layout.py [--dist DIR] [--points L1.start,L17.start] [--shots DIR]"""
 import argparse, functools, http.server, pathlib, sys, threading, time
@@ -67,6 +69,40 @@ MENU = """() => {
   return out;
 }"""
 
+# a toast while the goal flares (its description open): the toast's words clear of the goal's and of the touch controls
+# ("The ground trembles" lay over level 10's goal at 844 x 390, GPU take phone9 pl9)
+TOAST_ON = """() => {
+  const q = document.querySelector('#hud .quest'), tc = document.querySelector('#hud .toasts');
+  if (!q || !tc) return false;
+  q.classList.add('flare');
+  const d = document.createElement('div'); d.className = 'toast'; d.id = 'pl-toast'; d.style.animation = 'none';
+  d.textContent = 'The ground trembles. Far-off footsteps.'; tc.appendChild(d); return true;
+}"""
+TOAST_CHECK = """() => {
+  const out = [], d = document.getElementById('pl-toast'); if (!d) return ['no toast'];
+  const t = d.getBoundingClientRect();
+  const hit = (b, name) => { const w = Math.min(t.right, b.right) - Math.max(t.left, b.left), h = Math.min(t.bottom, b.bottom) - Math.max(t.top, b.top); if (w > 2 && h > 2) out.push(`the toast over ${name}`); };
+  for (const e of document.querySelectorAll('#hud .quest *')) { let own = ''; for (const n of e.childNodes) if (n.nodeType === 3) own += n.textContent.trim(); if (!own) continue; const b = e.getBoundingClientRect(); if (b.width > 2 && b.height > 2 && getComputedStyle(e).opacity > 0.05) hit(b, `the goal's "${own.slice(0, 24)}"`); }
+  for (const id of ['tb-act', 'tb-inv', 'tb-pause', 'tb-codex', 'minimap']) { const e = document.getElementById(id); if (e && e.offsetParent !== null) hit(e.getBoundingClientRect(), id); }
+  if (t.right > innerWidth || t.left < 0) out.push('the toast off the screen');
+  d.remove(); document.querySelector('#hud .quest').classList.remove('flare');
+  return out;
+}"""
+
+# a phone held upright, one hand: the menu's tabs and the Ledger's PATH / QUESTIONS switch in the thumb's reach (the lower
+# half of the screen) as the menu opens, without scrolling (at the top of an 844-high screen they were a stretch)
+THUMB = """() => {
+  const H = innerHeight, out = [];
+  const els = [...document.querySelectorAll('#modal-card .main-tabs .tab, #modal-card .my-switch button')].filter((e) => e.offsetParent !== null);
+  if (!els.some((e) => e.closest('.main-tabs'))) out.push('no menu tabs');
+  for (const e of els) {
+    const r = e.getBoundingClientRect(), name = (e.textContent || e.id).trim().slice(0, 24);
+    if (r.top < H * 0.5 || r.bottom > H) out.push(`"${name}" not in the thumb's reach (top ${Math.round(r.top)} of ${H})`);
+    if (r.height < 40) out.push(`"${name}" is ${Math.round(r.height)} high, under 40`);
+  }
+  return out;
+}"""
+
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *x): pass
 
@@ -97,6 +133,9 @@ with sync_playwright() as pw:
                 page.wait_for_function("!document.getElementById('touch').classList.contains('hidden')", timeout=240000, polling=500)
                 time.sleep(3)
                 for m in page.evaluate(PLAY): fails.append(f'[{name}] play: {m}')
+                if page.evaluate(TOAST_ON):
+                    time.sleep(0.8)  # (the goal's description opens over 0.4 s)
+                    for m in page.evaluate(TOAST_CHECK): fails.append(f'[{name}] play: {m}')
                 if shots: page.screenshot(path=str(shots / f'{tag}_{pt}_play.jpg'), type='jpeg', quality=80, timeout=60000)
                 tap = lambda sel: (lambda bb: (cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': bb['x'] + bb['width'] / 2, 'y': bb['y'] + bb['height'] / 2}]}), time.sleep(0.06), cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})))(page.locator(sel).bounding_box())
                 tap('#tb-pause')
@@ -104,14 +143,22 @@ with sync_playwright() as pw:
                 time.sleep(0.8)
                 for m in page.evaluate(MENU): fails.append(f'[{name}] pause menu: {m}')
                 if pt == a.points.split(',')[0]:
-                    for tab, label in (('#tab-ledger', 'Ledger'), ('#tab-pause', 'Game'), ('#p-set', 'Settings')):
+                    for tab, label in (('#tab-ledger', 'Ledger'), ('#tab-map', 'Map'), ('#tab-pause', 'Game'), ('#p-set', 'Settings')):
                         loc = page.locator(tab).first
                         if loc.count() == 0:
                             fails.append(f'[{name}] no {label} button'); continue
                         page.evaluate("(s) => document.querySelector(s).scrollIntoView({block: 'nearest', inline: 'nearest'})", tab); tap(tab)
                         time.sleep(1.0)
+                        if tag == 'portrait' and label != 'Settings':
+                            for m in page.evaluate(THUMB): fails.append(f'[{name}] {label} one-handed: {m}')
                         for m in page.evaluate(MENU): fails.append(f'[{name}] {label}: {m}')
                         if shots and label != 'Game': page.screenshot(path=str(shots / f'{tag}_{pt}_{label}.jpg'), type='jpeg', quality=80, timeout=60000)
+                        if label == 'Map':
+                            # Close by a tap on the map's page (the GPU take's tap on Close there left the map up)
+                            tap('#m-close')
+                            try: page.wait_for_function("document.getElementById('modal').classList.contains('hidden')", timeout=8000, polling=200)
+                            except Exception: fails.append(f'[{name}] Map: Close did not close the menu')
+                            tap('#tb-pause'); page.wait_for_function("!document.getElementById('modal').classList.contains('hidden')", timeout=30000, polling=300); time.sleep(0.8)
                 print(f'[{name}] checked in {time.time() - t0:.0f} s')
             except Exception as e:
                 fails.append(f'[{name}] did not finish: {str(e)[:200]} (state {page.evaluate("window.__bs ? [__bs.state, __bs.mode] : null")})')

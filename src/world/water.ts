@@ -153,7 +153,16 @@ export function createWater(terrain: Terrain, sky: Sky, q: Quality) {
   let frame = 0;
   const every = q.name === 'web' ? 3 : q.name === 'ultra' ? 2 : 1;
 
-  /** Mirrors `cam` in the plane y = 0 and renders the scene, minus `hidden`, into the reflection. */
+  const off: THREE.Object3D[] = [];
+  const holdsLight = (o: THREE.Object3D): boolean => (o as THREE.Light).isLight || o.children.some(holdsLight);
+  /** `o` hidden for the mirror, or, when a light is in it, everything in it but the lights. */
+  const leaveOut = (o: THREE.Object3D) => {
+    if ((o as THREE.Light).isLight) return;
+    if (!holdsLight(o)) { off.push(o); return; }
+    // (a mesh with a light under it is drawn: hiding it would hide the light)
+    for (const c of o.children) leaveOut(c);
+  };
+  /** Mirrors `cam` in the plane y = 0 and renders the scene, minus `hidden` (its lights kept), into the reflection. */
   function reflect(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.PerspectiveCamera, hidden: THREE.Object3D[]) {
     if (!rt) return;
     const toLake = cam.position.distanceTo(lake);
@@ -187,8 +196,14 @@ export function createWater(terrain: Terrain, sky: Sky, q: Quality) {
     qv.w = (1 + e[10]) / e[14];
     clip.multiplyScalar(2 / clip.dot(qv));
     e[2] = clip.x; e[6] = clip.y; e[10] = clip.z + 1 - 0.003; e[14] = clip.w;
-    const was = hidden.map((o) => o.visible);
-    hidden.forEach((o) => (o.visible = false));
+    // what is left out of the mirror goes, but never a light in it (the camp's fire): the light set is part of every lit
+    // program's key, so a mirror drawn with two lights fewer built its own program for each body and prop the first time
+    // it came into the reflection, in the update, on screen (Web walking 0.5 to 2.7 s, GPU take phone1 web1: the keys
+    // differed from the play's only in the number of point lights, 3 against 5)
+    off.length = 0;
+    for (const o of hidden) leaveOut(o);
+    const was = off.map((o) => o.visible);
+    off.forEach((o) => (o.visible = false));
     const shadows = r.shadowMap.autoUpdate;
     r.shadowMap.autoUpdate = false;
     const prev = r.getRenderTarget();
@@ -197,7 +212,7 @@ export function createWater(terrain: Terrain, sky: Sky, q: Quality) {
     r.render(scene, mirror);
     r.setRenderTarget(prev);
     r.shadowMap.autoUpdate = shadows;
-    hidden.forEach((o, i) => (o.visible = was[i]));
+    off.forEach((o, i) => (o.visible = was[i]));
     uniforms.tRefl.value = rt.texture;
   }
 
