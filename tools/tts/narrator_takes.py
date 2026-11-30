@@ -34,7 +34,9 @@ ROOMS = {  # rt60 (s), wet level (dB under the dry voice), pre-delay (ms), brigh
 # (owner 2026-11-28: "MegaZroN is very cool and nonchalant": low, dry, relaxed and conversational, a slight smile in it,
 # no booming narrator, no drama. The third pass's 0.62 to 0.9 read as acting; these sit at the model's relaxed end)
 EMO = {'dry': 0.45, 'calm': 0.42, 'ominous': 0.48, 'warm': 0.5, 'theatrical': 0.55, 'eerie': 0.42, 'cold': 0.42, 'deadpan': 0.4, 'amused': 0.52}
-HUMAN_F0_SD = 2.9   # semitones: LibriTTS-R male readers 3.4 (13 utterances, voice_metrics.py); the old takes 3.05
+# (v5, owner: less monotone: the v4 takes moved 2.6 semitones against human readers' 3.4; the target can be raised for a
+# pass with MZ_F0_SD, the cool, relaxed manner kept by the exaggeration table above)
+HUMAN_F0_SD = float(os.environ.get('MZ_F0_SD', 2.9))   # semitones: LibriTTS-R male readers 3.4 (13 utterances, voice_metrics.py); the old takes 3.05
 
 
 def deep_ref(lang):
