@@ -58,7 +58,7 @@ MENU = """() => {
   const W = innerWidth, H = innerHeight, out = [];
   const card = document.getElementById('modal-card'); if (!card) return ['no menu card'];
   for (const e of card.querySelectorAll('button, .btn, .tab')) {
-    if (e.closest('.hidden') || e.offsetParent === null) continue;
+    if (e.closest('.hidden') || e.offsetParent === null || getComputedStyle(e).visibility === 'hidden') continue;
     e.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     const r = e.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
     const x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2, name = (e.textContent || e.getAttribute('aria-label') || e.id).trim().slice(0, 24);
@@ -158,6 +158,7 @@ with sync_playwright() as pw:
                             tap('#m-close')
                             try: page.wait_for_function("document.getElementById('modal').classList.contains('hidden')", timeout=8000, polling=200)
                             except Exception: fails.append(f'[{name}] Map: Close did not close the menu')
+                            page.wait_for_function("(() => { const e = document.getElementById('tb-pause'); return !document.getElementById('touch').classList.contains('hidden') && e && e.getBoundingClientRect().width > 0; })()", timeout=30000, polling=300)
                             tap('#tb-pause'); page.wait_for_function("!document.getElementById('modal').classList.contains('hidden')", timeout=30000, polling=300); time.sleep(0.8)
                 print(f'[{name}] checked in {time.time() - t0:.0f} s')
             except Exception as e:
