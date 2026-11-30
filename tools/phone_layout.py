@@ -6,7 +6,8 @@ buttons. Fails when:
     (a thumb covers them there; levels 17 and 20 had the prompt in the stick's corner);
   - a touch button is smaller than 44 x 44 or off the screen, or something else is drawn over its centre;
   - a menu button cannot be reached: off the screen after scrolling it into view, or covered at its centre;
-  - the page scrolls.
+  - the page scrolls;
+  - portrait: the menu's tabs or the Ledger's PATH / QUESTIONS switch outside the lower half of the screen (one hand).
 Software GL draws slowly, so only the layout is checked here, never frame times (tools/gpu_capture.py on the GPU for those).
   python tools/phone_layout.py [--dist DIR] [--points L1.start,L17.start] [--shots DIR]"""
 import argparse, functools, http.server, pathlib, sys, threading, time
@@ -67,6 +68,20 @@ MENU = """() => {
   return out;
 }"""
 
+# a phone held upright, one hand: the menu's tabs and the Ledger's PATH / QUESTIONS switch in the thumb's reach (the lower
+# half of the screen) as the menu opens, without scrolling (at the top of an 844-high screen they were a stretch)
+THUMB = """() => {
+  const H = innerHeight, out = [];
+  const els = [...document.querySelectorAll('#modal-card .main-tabs .tab, #modal-card .my-switch button')].filter((e) => e.offsetParent !== null);
+  if (!els.some((e) => e.closest('.main-tabs'))) out.push('no menu tabs');
+  for (const e of els) {
+    const r = e.getBoundingClientRect(), name = (e.textContent || e.id).trim().slice(0, 24);
+    if (r.top < H * 0.5 || r.bottom > H) out.push(`"${name}" not in the thumb's reach (top ${Math.round(r.top)} of ${H})`);
+    if (r.height < 40) out.push(`"${name}" is ${Math.round(r.height)} high, under 40`);
+  }
+  return out;
+}"""
+
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *x): pass
 
@@ -110,6 +125,8 @@ with sync_playwright() as pw:
                             fails.append(f'[{name}] no {label} button'); continue
                         page.evaluate("(s) => document.querySelector(s).scrollIntoView({block: 'nearest', inline: 'nearest'})", tab); tap(tab)
                         time.sleep(1.0)
+                        if tag == 'portrait' and label != 'Settings':
+                            for m in page.evaluate(THUMB): fails.append(f'[{name}] {label} one-handed: {m}')
                         for m in page.evaluate(MENU): fails.append(f'[{name}] {label}: {m}')
                         if shots and label != 'Game': page.screenshot(path=str(shots / f'{tag}_{pt}_{label}.jpg'), type='jpeg', quality=80, timeout=60000)
                 print(f'[{name}] checked in {time.time() - t0:.0f} s')

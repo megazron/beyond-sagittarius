@@ -2240,7 +2240,10 @@ export class Episode3 extends Episode2 {
         // (from across the rows, him beyond them: from behind him the lens came in along its line to clear a crown and the shot
         // was his coat, GPU take pods8 b)
         { hold: 3.2, shot: () => ({ from: at.clone().addScaledVector(H.a, 5.5).addScaledVector(H.b, 2.6).add(v3(0, 2.2, 0)), to: at.clone().addScaledVector(H.a, -0.8).add(v3(0, 0.5, 0)), fov: 50, push: 0.03 }), run: () => z.setLookTarget(at) },
-        { hold: 2.4, shot: () => { const p = this.fieldRows[0]?.position.clone() ?? at.clone(); return { from: p.clone().addScaledVector(H.b, 0.5).add(v3(0, 0.25, 0)), to: p.clone().add(v3(0, 0.06, 0)), fov: 28, push: 0.006, aperture: 0.004, lightAt: p.clone() }; } },
+        // the insert on the yellowing sprouts, from the field's outer edge: from 0.5 m towards the next row and 25 cm up the
+        // lens sat on that row's furrow (inside the planks on a slope; GPU take phone1 pl1 L20), under the scene camera's
+        // 35 cm clearance, and the set-up was pushed about from there
+        { hold: 2.4, shot: () => { const p = this.fieldRows[0]?.position.clone() ?? at.clone(), f = p.clone().addScaledVector(H.b, -0.6).addScaledVector(H.a, 0.35); f.y = Math.max(this.h(f.x, f.z), p.y) + 0.42; return { from: f, to: p.clone().add(v3(0, 0.06, 0)), fov: 30, push: 0.006, aperture: 0.004, lightAt: p.clone() }; } },
         { key: 'e3.ir.1', who: 'scientist', shot: () => cover.close(z, 0.45, 1.0, 0.24), run: () => z.setLookTarget(this.ahead()) },
         { key: 'e3.ir.rise', who: 'scientist', if: { flag: 'e3.site.rise' }, shot: () => cover.close(z, -0.4, 1.0, 0.24) },
       ];
