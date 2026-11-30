@@ -26,7 +26,8 @@ Downloads/BS_Game_v1.1/phone_perf/.
   (arrival.ts's fill light does that now).
 - Warm-ups (main.ts): prewarmHidden(sc, cam, ms) compiles with what a scene holds hidden shown for the compile only (not a
   hidden group with a light in it); warmFrame(sc, cam, ao) is one 96x54 off-screen frame through the post chain with the
-  shadow map redrawn, hidden things shown and culling off (shadow depth programs, buffers and texture uploads). Used on
+  shadow map redrawn, hidden things shown, culling off and the people's meshes casting (a body casts only near you; its
+  shadow's depth program has its own morph count): shadow depth programs, buffers and texture uploads. Used on
   Continue (with npcs.prepare() first), the Vault, the opening jumps (the lounge: warmed once cine.staged, clock held by
   cineWarm) and a small stage's arrival (deferred a microtask so an arrival's own things exist; the city keeps main's
   background warm). The atmosphere is patched into what is shown every frame before world.update (patchShownFog,
