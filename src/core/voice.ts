@@ -1,5 +1,7 @@
 import { audio } from './audio';
 import { getLang, isRenamed, playerFemale, tDefault, Lang } from '../i18n';
+/** How far the narrator's viseme track runs ahead of his sound (s; Voice.viseme). */
+const VIS_LEAD = 0.06;
 
 const BASE = import.meta.env.BASE_URL;
 
@@ -232,7 +234,10 @@ class Voice {
     const file = this.lipFile;
     if (!file || (this.manual ? now > this.manualEnd : !this.src || !audio.ctx)) return null;
     const track = this.vis[this.langOf(file)]?.[file];
-    return track ? { track, at: now - this.startedAt } : null;
+    // (v6) the mouth a little ahead of the sound, as a drawn mouth is: measured on the GPU takes the picture ran 20 to 50 ms
+    // behind its sound (ST's stamp, drawn and heard on one frame), and a mouth that shapes a word after it is heard reads
+    // as dubbed. The narrator's films only (the crew's mouths read mouth())
+    return track ? { track, at: now - this.startedAt + VIS_LEAD } : null;
   }
 
   /**
