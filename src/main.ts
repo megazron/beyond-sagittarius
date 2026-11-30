@@ -204,7 +204,7 @@ function prewarmHidden(sc: THREE.Scene, cam: THREE.Camera, maxMs: number) {
 }
 /**
  * One small off-screen frame of a scene through the real post chain with the shadows redrawn, what it holds hidden shown
- * (not a group with a lamp in it): the programs a draw builds that a compile does not (the shadow map's depth programs,
+ * (not a group with a lamp in it) and nothing culled: the programs a draw builds that a compile does not (the shadow map's depth programs,
  * the post chain's variants) are built now, under the black. The Vault's first shadowed shot built them on screen (2.3 s,
  * GPU take phone1 pl1); prewarm compiles what the scene pass draws, not the shadow's.
  */
@@ -212,11 +212,16 @@ function warmFrame(sc: THREE.Scene, cam: THREE.PerspectiveCamera, ao = false) {
   const shown: THREE.Object3D[] = [];
   const lit = (o: THREE.Object3D): boolean => (o as THREE.Light).isLight || o.children.some(lit);
   sc.traverse((o) => { if (!o.visible && !lit(o)) { o.visible = true; shown.push(o); } });
+  // culling off: what is out of view now goes to the GPU too, its buffers and textures (level 7's walk uploaded 15
+  // geometries and 9 textures in one frame on screen, 0.3 s, GPU take phone9 web9)
+  const culled: THREE.Object3D[] = [];
+  sc.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
   const sm = renderer.renderer.shadowMap;
   renderer.warmBegin();
   try { sm.needsUpdate = true; renderer.warm(sc, cam, ao); } catch { /* built on first draw */ } finally {
     renderer.warmEnd(); renderer.setScene(sc, cam, ao);
     for (const o of shown) o.visible = false;
+    for (const o of culled) o.frustumCulled = true;
   }
 }
 /** A cheat jump into the opening is compiled as it lands: the film's clock waits meanwhile. */
