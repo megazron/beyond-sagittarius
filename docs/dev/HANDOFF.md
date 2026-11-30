@@ -47,6 +47,32 @@ NOT signed off. The gates are green on the landed sha; that is all it says.
   collected; not a leak.) The city half of the soak did not run (the capture ended early).
 - STILL WRONG: the Ledger's tabs at the top of a portrait phone are a stretch for one hand; level 20's harvest scene has a
   shot from inside the planks (scene code); clips and notes: Downloads/BS_Game_v1.1/phone_perf/.
+## 2026-11-30 task motions, second pass (taskanim5: worktree ~/bs-taskanim5, branch taskanim5; probes, variants and clips ~/bs-cap/taskanim5)
+Owner: "Most of the tasks Zenvik is doing look more like he is masturbating rather than the tasks" and "Properly look for
+glitches and problems." NOT signed off.
+- HOLE IN THE CHECK, closed: tools/anim_qa.py zeroed holdErr whenever the hold was past 0.97 of the arm's reach, so a
+  hand 20 to 45 cm off its work passed. dev/animqa.ts now records reachErrCm (the hand's error on frames whose hold is out
+  of reach); anim_qa.py fails any work scenario (task_, kneel_, stone_knap, drill, e2_, work_) over 3 cm (a rule, not a
+  budget) and prints the others (reach_across, spear_thrust, spear_walk: rig tests, the prop rides the hand; not gated).
+  Also measured wrong: the grasp ignored the grip's place along the fingers (the drill read 1.4 cm off on every frame).
+- WHAT IT HID, fixed (work.ts constants shared by scene and scenario; values from variant runs over all seven crew):
+  quern QUERN (on his heels 0.46 m back, bent 1.4; was 12 to 30 cm off the stone), bow drill and clay E2_POSE/E2_WORK
+  (bent over, bow higher on the spindle, the pot on a flat stone; were 20 to 37 cm off), hafted spear HAFT (held across
+  him, turned down about the hands; the left hand was 34 cm off), bark and resin E2_POSE (a little bend), ochre OCHRE_AT
+  (slab on a low rock, sat back and bent; was 40 cm short), comb wipe COMB (knelt in close; 20 cm short), hand drill
+  DRILL.bend 0.85 (the short crew 5 to 9 cm off). New scenarios work_comb, work_ochre; work_quern, work_comb and
+  work_ochre budgeted from the run (new, nothing raised).
+- task_fix jerk (6 to 7 cm, the forearm): the lift's top was drawn 5 cm back towards him and the elbow stopped dead on the
+  torso guard there (RIG_OPTS.fixBack 0). task_plant three turns: the hand now holds its side at the soil (plantX).
+  A hold put on at once (under a cut) now has its lean at once too (reachFor: the first frames jerked 5 cm).
+- GPU (A500) takes v3, v4: Downloads/BS_Game_v1.1/task_anims/taskanim5_BEFORE_*, taskanim5_AFTER_*, NOTES_v2.md. The v2
+  take had him standing at kneeling work in the bark and bow scenes and absent from L15, L17 sowing and the quern insert;
+  in SwiftShader and in v3 (6 s more wait after the level's intro) he knelt every time: a capture timing artefact as far
+  as I can tell, not seen in play. Cheat jumps to L16 and L21 landed elsewhere in the dev server take.
+- STILL WRONG (see NOTES_v2.md): bent over the bow drill and the quern his head goes down into the work and from in front
+  he reads as a huddle with his face hidden (the hands are on the work now); the comb wipe close shot is still crowded by
+  his own arm and coat; resin's free left hand hangs out to the side.
+
 ## 2026-11-29 task motions (taskanim agent: worktree ~/bs-taskanim3, branch taskanim4 on main; probes and clips ~/bs-cap/taskanim3)
 Owner: most of Zenvik's task motions read as something else entirely (a rubbing stroke at the lap). NOT signed off.
 - CHECK: src/characters/lapqa.ts (off unless LAPQA.on): each palm in the body's frame round the pelvis; a stay in the box

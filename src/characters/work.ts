@@ -29,8 +29,10 @@ export function drillPasses(seed: number, n = 12) {
   return out;
 }
 
-/** The spindle's top over the board and where the hands run on it (m over the notch). */
-export const DRILL = { len: 0.6, top: 0.56, bottom: 0.3, out: 0.45 };
+/** The hand drill (level 4, drill.ts, anim_qa drill): the spindle's length, its top over the board and where the hands
+ *  run on it (m over the notch), the board `out` in front of the knees, the back's `bend` (rad). Bent 0.55 the shorter crew's right hand came 5 to 9 cm off the
+ *  spindle for half a second at a time, out of reach (anim_qa drill); bent 0.85 every crew body keeps it. */
+export const DRILL = { len: 0.6, top: 0.56, bottom: 0.3, out: 0.45, bend: 0.85 };
 
 /**
  * The hand drill at s seconds: the palms flat either side of the spindle, its foot in the board's notch at `base`, f the
@@ -70,7 +72,33 @@ export function handDrill(s: number, base: THREE.Vector3, f: THREE.Vector3, r: T
  *  each piece is worked (m). Moved out to 0.48 and 0.55 m, the hands no longer reached the bow and the twig, and
  *  anim_qa's budgets for those scenes failed; kept where they were, with strokes that are not a metronome (bowSaw,
  *  barkPeel). NOT yet seen on the GPU. */
-export const E2_WORK = { barkY: 0.5, barkOut: 0.42, groundOut: 0.42, bowHand: 0.16, resinSide: 0.26, bowMid: 0.21, barkR: 0.17 };
+export const E2_WORK = { barkY: 0.5, barkOut: 0.42, groundOut: 0.42, bowHand: 0.26, resinSide: 0.26, bowMid: 0.14, barkR: 0.17 };
+/** How he kneels for each of Episode Two's kneeling works (episode2.ts workScene, anim_qa e2_*): `heels` sat back on
+ *  the heels or up on the knees, `bend` the back's bend over the work (rad); the clay's pot `out` in front on a flat stone
+ *  `rise` high. Sat upright on his heels his right hand stopped 20 to 30 cm short of the bow and the clay, the bow sawing
+ *  on its own (anim_qa e2_bowdrill, e2_coil, out of reach); bent over them, the bow held higher on the spindle, they
+ *  are in his hands. */
+export const E2_POSE = { bark: { heels: true, bend: 0.3 }, bow: { heels: true, bend: 1.1 }, resin: { heels: true, bend: 0.3 }, clay: { heels: true, bend: 1.2, out: 0.46, rise: 0.14 } };
+
+/** The hafted spear tested (level 12, episode2.ts haft, anim_qa e2_haft), in his body space (x to his left, y up, z
+ *  forward, m): the middle between his hands at `mid`, the shaft level and turned `toward` (rad) across his body to his
+ *  left, the right hand `near` and the left `far` from the butt; turned down onto the log `log` m out about his hands (the
+ *  butt rises behind), then the thrust `push` along the shaft. (From a butt by his right hip and the left hand 0.58 m
+ *  along a level shaft, his left hand was 34 cm off the shaft and the right 12: anim_qa e2_haft, out of reach.) */
+export const HAFT = { mid: [-0.04, 1.16, 0.3] as [number, number, number], toward: 0.63, near: 0.3, far: 0.54, push: 0.03, log: 1.4, turn: 0.8 };
+
+/** The honey comb wipe (Episode Three, level 18, episode3.ts doseScene, anim_qa work_comb): where he kneels from the mat,
+ *  along `out` (away from the shelter) and `d` (the camp's axis), the boy's foot at `foot` m out; sat back on the heels or
+ *  not; the back's bend (rad). */
+export const COMB = { out: 0.55, d: -0.35, foot: 0.42, heels: true, bend: 1.6 };
+/** The comb wiped off the foot with his fingers, lifted on the way back, wipe by wipe. */
+export const COMB_WIPE = strokePlan(0.83, { t0: 0.4, push: [0.4, 0.55], back: [0.35, 0.45], gap: [0.15, 0.35] });
+
+/** The ochre ground on a slab (Episode Two, level 13, episode2.ts grind, anim_qa work_ochre): the slab `out` m in front
+ *  of where he kneels, on a flat rock `rise` m high; sat back on the heels or up; the back's bend (rad). */
+export const OCHRE_AT = { out: 0.5, bend: 1.4, heels: true, rise: 0.2 };
+/** The ochre ground out in pushes away from him, each its own length, and drawn back. */
+export const OCHRE_GRIND = strokePlan(0.13, { t0: 0.2, push: [0.4, 0.55], back: [0.3, 0.4], gap: [0.1, 0.25] });
 
 /** The resin worked with the twig (Episode Two): the stone at his right knee (E2_WORK.resinSide out to his right: in
  *  front of him the twig hand went round and round in front of his lap), the charcoal folded in a draw at a time, the
@@ -110,6 +138,11 @@ export function barkPeel(k: number) {
 /** Knapping (level 3): the cobble held up in his left hand in front of his chest, out past his knees, sat back on his
  *  heels; the hammer comes down onto it from 20 cm above (knap.ts tap). (At 36 cm up, over his knees, the GPU take still
  *  read as hands at his lap from every side: the work is lifted clear of it.) */
+/** The hafted spear tested (level 12): turned down onto the log over HAFT.turn s (0.8: over 0.6 s Skyvra's right hand trailed the shaft by 1.5 cm), then the thrust in 0.25 s
+ *  from 0.95 s, both eased at both ends (a = the turn down, th = the thrust). Started at full speed, the turn and the
+ *  thrust jerked the forearm 9.6 cm in a frame (anim_qa e2_haft). */
+export function haftThrust(k: number) { return { a: ease(k / HAFT.turn), th: k < 0.95 ? 0 : ease((k - 0.95) / 0.25) }; }
+
 export const KNAP = { out: 0.42, y: 0.66 };
 /** The hammer hand's way off the struck edge (knap.ts tap, anim_qa stone_knap), `u` 0 on the edge to 1 at the top of the
  *  lift: up and out to his right, a little forward, so the blow comes down across from his right shoulder. (Lifted 17 cm
@@ -122,8 +155,11 @@ export function knapLift(u: number) { return { up: 0.12 * u, right: 0.14 * u, ou
  *  `heels` sat back on the heels or up on the knees, `bend` the back's bend (rad). Shared by the scene
  *  (episode3.ts beforeGrain) and anim_qa work_quern. Up on his knees 0.55 m back, the back bent 1 rad, the stone pushed
  *  out 18 cm: sat on his heels 0.5 m back with 16 cm strokes his knees were under the stone and his elbows folded at his
- *  sides (owner: cramped). In the studio every body reaches it on its knees (holdErr 0, nothing into the torso). */
-export const QUERN = { dist: 0.55, top: 0.25, wide: 0.08, near: 0, far: 0.18, heels: false, bend: 1.0 };
+ *  sides (owner: cramped). Up on his knees the hands never reached the stone: 12 to 19 cm off it on the crew (median), 24
+ *  to 30 at the stroke's far end, the stone sliding on its own (anim_qa had counted a hand off a hold out of reach as 0).
+ *  Sat back on his heels 0.46 m back, bent 1.4 rad over it, every crew body has both palms on it (within 1.1 cm) through
+ *  the whole stroke, nothing into the torso (anim_qa qv/qh variants, taskanim5). */
+export const QUERN = { dist: 0.46, top: 0.25, wide: 0.08, near: 0, far: 0.18, heels: true, bend: 1.4 };
 export const QUERN_GRIND = { t0: 0.35, push: [0.75, 1.0] as [number, number], back: [0.5, 0.65] as [number, number], gap: [0.12, 0.3] as [number, number] };
 
 /** The vine tested (the first night, level 6): held up in front of his chest between his fists, three hard pulls of

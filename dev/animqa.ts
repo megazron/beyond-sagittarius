@@ -15,7 +15,7 @@
 //   flags    the play capture's own pixel passes (dev/chars.ts poke): skin out through cloth, an inner garment out
 //            through an outer one, skin seen from behind; summed over the sampled views
 import { LAPQA } from '../src/characters/lapqa';
-import { DRILL, drillPasses, handDrill, KNAP, knapLift, QUERN, QUERN_GRIND, strokePlan, strokeAt, VINE, vinePull, E2_WORK, barkPeel, bowSaw, resinStir } from '../src/characters/work';
+import { DRILL, drillPasses, handDrill, KNAP, knapLift, QUERN, QUERN_GRIND, strokePlan, strokeAt, VINE, vinePull, E2_WORK, E2_POSE, HAFT, COMB, COMB_WIPE, OCHRE_AT, OCHRE_GRIND, barkPeel, bowSaw, haftThrust, resinStir } from '../src/characters/work';
 import * as THREE from 'three';
 import { graspWrist } from '../src/characters/character';
 import type { Character, CrewPose, TaskKind, PropKind, Limbs } from '../src/characters/character';
@@ -53,7 +53,14 @@ const DRILL_PASSES = drillPasses(0.448);
 const Q_GRIND = strokePlan(0.23, QUERN_GRIND);
 /** Episode Two's work is settled under a cut (episode2.ts settle: knelt at once) and the hands are on it from the
  *  scene's first frame: the bark, the bow drill and the resin run that way. */
-const kneelNow = (x: Ctx) => x.c.setKneel(true, true, true);
+/** knelt at once as each of Episode Two's works is (work.ts E2_POSE: on the heels or up, the back bent over it) */
+const e2Kneel = (p: { heels: boolean; bend: number }) => (x: Ctx) => { x.c.setKneel(true, p.heels, true); if (p.bend) x.c.setLimbs({ bend: p.bend }); };
+/** the comb wipe's foot in his body space (episode3.ts doseScene: knelt facing the mat, the foot COMB.foot out from it) */
+const combFoot = () => {
+  const mx = -COMB.out, mz = COMB.d, fl = Math.hypot(mx, mz), fx = -mx / fl, fz = -mz / fl, rx = -fz, rz = fx;
+  const px = -COMB.foot - mx, pz = -mz;
+  return { z: px * fx + pz * fz, r: px * rx + pz * rz };
+};
 const ease = (a: number) => a * a * (3 - 2 * a);
 const tri = (s: number) => 1 - Math.abs(((s % 1) + 1) % 1 * 2 - 1);
 
@@ -92,8 +99,9 @@ const HOLDS: Scenario[] = [
   // beat's cut; taken up half a second into a kneel that was still going down, the arms jerked 12 cm)
   { name: 'stone_knap', sec: 3, snap: true, setup: (x) => { x.c.setKneel(true, true, true); x.c.setProp('stone'); },
     hold: (x) => { const o = knapLift(0.5 + 0.5 * ease(tri(x.k * x.dt * 1.6))); return { R: item(x, [0.005 - o.right, KNAP.y + 0.095 + o.up, KNAP.out - 0.02 + o.out], [0, -0.5, 1], [0.3, -1, 0], 0.035), L: item(x, [0.035, KNAP.y, KNAP.out], [-0.2, 0, 1], [0, 1, 0], 0.04) }; } },
-  // the hand drill as level 4 plays it (src/game/drill.ts: on his heels, the back bent, the board DRILL.out out)
-  { name: 'drill', sec: 4, setup: (x) => { x.c.setKneel(true, true); x.c.setLimbs({ bend: 0.55 }); }, crewOnly: true,
+  // the hand drill as level 4 plays it (src/game/drill.ts: on his heels, the back bent, the board DRILL.out out; knelt
+  // already when the rub starts, the scene's first beat is 1.8 s: kneeling down under the hold, the hands trailed 2.6 cm)
+  { name: 'drill', sec: 4, setup: (x) => { x.c.setKneel(true, true, true); x.c.setLimbs({ bend: DRILL.bend }); }, crewOnly: true,
     hold: (x) => { const H = handDrill(x.k * x.dt, x.c.root.localToWorld(new THREE.Vector3(0, 0.02, DRILL.out)), x.D(0, 0, 1), x.D(-1, 0, 0), DRILL_PASSES); return { R: H.R, L: H.L }; } },
   // the vine tested on the first night (src/game/night.ts vines), and fixing with nothing given (crafting, a trap set:
   // combat.ts) and at a thing on the ground
@@ -104,6 +112,16 @@ const HOLDS: Scenario[] = [
   { name: 'work_quern', sec: 4, snap: true, setup: (x) => { x.c.setKneel(true, QUERN.heels, true); x.c.setLimbs({ bend: QUERN.bend }); }, crewOnly: true,
     hold: (x) => { const w = QUERN.near + (QUERN.far - QUERN.near) * strokeAt(x.k * x.dt, Q_GRIND).out, z = QUERN.dist + w;
       return { L: item(x, [QUERN.wide, QUERN.top, z], [0, 0, 1], [0, -1, 0], 0.03), R: item(x, [-QUERN.wide, QUERN.top, z], [0, 0, 1], [0, -1, 0], 0.03) }; } },
+  // the comb wiped off the boy's foot (episode3.ts doseScene clean), knelt facing the mat: the right hand's fingers across
+  // and lifted back, the left steadying beside it
+  { name: 'work_comb', sec: 3.6, snap: true, setup: (x) => { x.c.setKneel(true, COMB.heels, true); if (COMB.bend) x.c.setLimbs({ bend: COMB.bend }); }, crewOnly: true,
+    hold: (x) => { const ft = combFoot(), w = strokeAt(x.k * x.dt, COMB_WIPE), u = -0.045 + 0.09 * w.out;
+      return { R: grip(x, [-(ft.r + u), 0.09 + 0.03 * w.lift, ft.z], [0, 0, 1], [0, -1, 0], 0.02), L: grip(x, [-(ft.r - 0.09), 0.08, ft.z], [0, 0, 1], [0, -1, 0], 0.03) }; } },
+  // the ochre ground on its slab (episode2.ts grind), knelt up: the lump under the right palm pushed out and drawn back,
+  // the left hand on the slab's edge
+  { name: 'work_ochre', sec: 2.8, snap: true, setup: (x) => { x.c.setKneel(true, OCHRE_AT.heels, true); if (OCHRE_AT.bend) x.c.setLimbs({ bend: OCHRE_AT.bend }); }, crewOnly: true,
+    hold: (x) => { const st = strokeAt(x.k * x.dt, OCHRE_GRIND), o = OCHRE_AT.out, y = OCHRE_AT.rise;
+      return { R: item(x, [-0.02 * Math.sin(Math.PI * st.out), y + 0.11, o - 0.04 + 0.08 * st.out], [0, 0, 1], [0, -1, 0], 0.03), L: grip(x, [0.17, y + 0.06, o], [0, 0, 1], [0, -1, 0], 0.02) }; } },
   { name: 'work_fix_free', sec: 3, crewOnly: true, setup: (x) => x.c.doTask('fix', { seconds: 2.6 }) },
   { name: 'work_fix_ground', sec: 3, crewOnly: true, setup: (x) => x.c.doTask('fix', { at: x.P(0, 0.02, 0.6), seconds: 2.6 }) },
   { name: 'work_use_free', sec: 2.5, crewOnly: true, setup: (x) => x.c.doTask('use', { seconds: 2.0 }) },
@@ -114,19 +132,20 @@ const HOLDS: Scenario[] = [
   // the lump of clay, resin stirred with a twig; standing, the hafted spear held and thrust
   { name: 'e2_vine', sec: 2.4, setup: (x) => x.c.setKneel(true, true), crewOnly: true, hold: (x) => { const a = Math.min(1, Math.max(0, x.k * x.dt - 1.4) / 0.4) * 0.15; return { L: item(x, [0.2 + a, 0.5, 0.34], [0, 0, 1], [-1, 0, 0], 0.008), R: item(x, [-0.2 - a, 0.5, 0.34], [0, 0, 1], [1, 0, 0], 0.008) }; } },
   { name: 'e2_cord', sec: 2, setup: (x) => x.c.setKneel(true, true), crewOnly: true, hold: (x) => ({ L: item(x, [0.25, 0.52, 0.34], [0, 0, 1], [-1, 0, 0], 0.01), R: item(x, [-0.25, 0.52, 0.34], [0, 0, 1], [1, 0, 0], 0.01) }) },
-  { name: 'e2_bark', sec: 3, snap: true, setup: kneelNow, crewOnly: true, hold: (x) => { const y = E2_WORK.barkY, o = E2_WORK.barkOut, L = item(x, [0.15, y, o], [-1, 0, 0], [0, 1, 0], 0.004); const w = barkPeel(x.k * x.dt); return { L, R: item(x, [-E2_WORK.barkR - w, y, o], [1, 0, 0], [0, -1, 0], 0.004) }; } },
-  { name: 'e2_bowdrill', sec: 3.5, setup: kneelNow, crewOnly: true, hold: (x) => { const o = E2_WORK.groundOut, L = item(x, [0, 0.37, o], [0, 0, 1], [0, -1, 0], 0.03); const w = bowSaw(x.k * x.dt); return { L, R: item(x, [-(E2_WORK.bowMid + w), E2_WORK.bowHand - 0.02, o - 0.02], [1, 0, 0], [0, 0, -1], 0.008) }; } },
-  { name: 'e2_coil', sec: 3, setup: (x) => x.c.setKneel(true, true), crewOnly: true, hold: (x) => { const t = x.k * x.dt, y = 0.04 + 0.2 * Math.min(1, 0.1 + t / 3); return { L: grip(x, [0.1, y, 0.52], [0, 0, 1], [-1, 0, 0], 0.01), R: grip(x, [-0.1, y, 0.52 + Math.sin(t * 6) * 0.02], [0, 0, 1], [1, 0, 0], 0.01) }; } },
+  { name: 'e2_bark', sec: 3, snap: true, setup: (x) => e2Kneel(E2_POSE.bark)(x), crewOnly: true, hold: (x) => { const y = E2_WORK.barkY, o = E2_WORK.barkOut, L = item(x, [0.15, y, o], [-1, 0, 0], [0, 1, 0], 0.004); const w = barkPeel(x.k * x.dt); return { L, R: item(x, [-E2_WORK.barkR - w, y, o], [1, 0, 0], [0, -1, 0], 0.004) }; } },
+  { name: 'e2_bowdrill', sec: 3.5, snap: true, setup: (x) => e2Kneel(E2_POSE.bow)(x), crewOnly: true, hold: (x) => { const o = E2_WORK.groundOut, L = item(x, [0, 0.37, o], [0, 0, 1], [0, -1, 0], 0.03); const w = bowSaw(x.k * x.dt); return { L, R: item(x, [-(E2_WORK.bowMid + w), E2_WORK.bowHand - 0.02, o - 0.02], [1, 0, 0], [0, 0, -1], 0.008) }; } },
+  { name: 'e2_coil', sec: 3, snap: true, setup: (x) => e2Kneel(E2_POSE.clay)(x), crewOnly: true, hold: (x) => { const t = x.k * x.dt, y = E2_POSE.clay.rise + 0.04 + 0.2 * Math.min(1, 0.1 + t / 3), o = E2_POSE.clay.out; return { L: grip(x, [0.1, y, o], [0, 0, 1], [-1, 0, 0], 0.01), R: grip(x, [-0.1, y, o + Math.sin(t * 6) * 0.02], [0, 0, 1], [1, 0, 0], 0.01) }; } },
   { name: 'e2_clay', sec: 2, setup: (x) => x.c.setKneel(true, true), crewOnly: true, hold: (x) => ({ L: grip(x, [0.05, 0.52, 0.34], [0, 0, 1], [0, 1, 0], 0.05), R: grip(x, [-0.05, 0.58, 0.34], [0, 0, 1], [0, -1, 0], 0.05) }) },
-  { name: 'e2_resin', sec: 3.5, setup: kneelNow, crewOnly: true, hold: (x) => { const st = resinStir(x.k * x.dt); return { R: item(x, [-E2_WORK.resinSide - st.r, 0.305 + st.up, E2_WORK.groundOut - 0.05 + st.f], [0, -1, 0.2], [1, 0, 0], 0.004) }; } },
-  { name: 'e2_haft', sec: 3, crewOnly: true, hold: (x) => {
-    // the butt by the right hip, level, then a short thrust down at a log 1.25 m out (episode2.ts haft)
-    const t = x.k * x.dt, a = Math.min(1, t / 1.0), th = t < 1.5 ? 0 : Math.min(1, (t - 1.5) / 0.18);
-    const lv = new THREE.Vector3(0, -0.03, 1).normalize(), butt = new THREE.Vector3(-0.15, 1.1, 0), aim = new THREE.Vector3(0, 0.24, 1.25).sub(butt).normalize();
-    const dir = lv.clone().lerp(aim, a).normalize(), b = butt.clone().addScaledVector(dir, -0.1 * a + 0.22 * th);
+  { name: 'e2_resin', sec: 3.5, snap: true, setup: (x) => e2Kneel(E2_POSE.resin)(x), crewOnly: true, hold: (x) => { const st = resinStir(x.k * x.dt); return { R: item(x, [-E2_WORK.resinSide - st.r, 0.305 + st.up, E2_WORK.groundOut - 0.05 + st.f], [0, -1, 0.2], [1, 0, 0], 0.004) }; } },
+  { name: 'e2_haft', sec: 3, snap: true, crewOnly: true, hold: (x) => {
+    // held level across him, turned down about the hands onto a log HAFT.log out and a short thrust (episode2.ts haft)
+    const { a, th } = haftThrust(Math.max(0, x.k * x.dt - 0.4));
+    const lv = new THREE.Vector3(Math.sin(HAFT.toward), -0.03, Math.cos(HAFT.toward)).normalize(), hands = new THREE.Vector3(...HAFT.mid), mid = (HAFT.near + HAFT.far) / 2;
+    const aim = new THREE.Vector3(0, 0.24, HAFT.log).sub(hands).normalize();
+    const dir = lv.clone().lerp(aim, a).normalize(), b = hands.clone().addScaledVector(dir, HAFT.push * th - mid);
     const rgt = new THREE.Vector3(-1, 0, 0), palm = dir.clone().cross(rgt).normalize();
     const at = (k: number) => b.clone().addScaledVector(dir, k).toArray() as [number, number, number];
-    return { R: item(x, at(0.3), [1, 0, 0], palm.toArray() as [number, number, number], 0.02), L: item(x, at(0.58), [-1, 0, 0], palm.clone().negate().toArray() as [number, number, number], 0.02) };
+    return { R: item(x, at(HAFT.near), [1, 0, 0], palm.toArray() as [number, number, number], 0.02), L: item(x, at(HAFT.far), [-1, 0, 0], palm.clone().negate().toArray() as [number, number, number], 0.02) };
   } },
   { name: 'throw_over', sec: 2.4, crewOnly: true, hold: (x) => {
     // wind back over the shoulder for 0.8 s, then forward and down in 0.25 s, then let go
@@ -251,7 +270,7 @@ export function* scenarioFrames(c: Character, name: string, h: QaHooks, every = 
   sc.setup?.(x);
   const tracks = new Map<string, THREE.Vector3[]>();
   let reach = 0, armPen = 0, handPen = 0, penAt = '', jerk = 0, jerkAt = '', holdErr = 0, holdAt = '', propGap = 0, propAt = '', holdStart = -1;
-  const holdErrs: number[] = [], holdK: string[] = []; let meshIn = 0, meshAt = ''; let mouth = Infinity, mouthAt = ''; let lastHold: { L?: HoldSide; R?: HoldSide } | null = null;
+  let reachErr = 0, reachAt = ''; const holdErrs: number[] = [], holdK: string[] = []; let meshIn = 0, meshAt = ''; let mouth = Infinity, mouthAt = ''; let lastHold: { L?: HoldSide; R?: HoldSide } | null = null;
   const poses: { pose: string; q: Record<string, number[]> }[] = [];
   const fl = { skinPoke: 0, clothPoke: 0, back: 0, samples: 0, worst: 0, worstK: -1 };
   for (let k = 0; k < frames; k++) {
@@ -293,7 +312,9 @@ export function* scenarioFrames(c: Character, name: string, h: QaHooks, every = 
       const hs = lastHold?.[s];
       if (hs && holdStart >= 0 && k - holdStart >= ((globalThis as { __qaFrom?: number }).__qaFrom ?? 18)) {
         // a grasp: the wrist against where it must be for the palm to close on the thing
-        const goal = hs.grasp ? graspWrist(new THREE.Vector3(), hs.at, hs.fingers, hs.palm, hs.radius ?? 0.02, bone(c, `hand${s}`).distanceTo(bone(c, `finger3_1${s}`))) : hs.at;
+        // (with the grip's own place along the fingers, as the rig solves it: without it the drill's grip, along 0.45, read
+        // 1.4 cm off on every frame it was on the spindle)
+        const goal = hs.grasp ? graspWrist(new THREE.Vector3(), hs.at, hs.fingers, hs.palm, Math.min(0.08, Math.max(0, hs.radius ?? 0.02)), bone(c, `hand${s}`).distanceTo(bone(c, `finger3_1${s}`)), (hs as { along?: number }).along ?? 0.6) : hs.at;
         // a prop on the hand (a stone): its middle against the target, which is what is seen
         const pm = hs.grasp && s === 'R' ? propMid(c) : null;
         const e = pm ? pm.distanceTo(hs.at) : bone(c, `hand${s}`).distanceTo(goal); holdErrs.push(e);
@@ -301,7 +322,9 @@ export function* scenarioFrames(c: Character, name: string, h: QaHooks, every = 
         // how far the target is, as a share of the arm's length: over 0.97 the arm cannot get there (the scenario's
         // fault, or a scene's), and the error says nothing about the rig
         const sh = bone(c, `upperarm${s}`), el = bone(c, `lowerarm${s}`), wr = bone(c, `hand${s}`);
-        reach = Math.max(reach, sh.distanceTo(goal) / (sh.distanceTo(el) + el.distanceTo(wr)));
+        const rf = sh.distanceTo(goal) / (sh.distanceTo(el) + el.distanceTo(wr)); reach = Math.max(reach, rf);
+        // the hand off its hold on a frame where the hold is out of the arm's reach (anim_qa.py fails a work scenario on it)
+        if (rf > 0.97 && e > reachErr) { reachErr = e; reachAt = `${s} f${k}`; }
         if (e > holdErr) { holdErr = e; holdAt = `${s} f${k}`; }
       }
     }
@@ -348,7 +371,7 @@ export function* scenarioFrames(c: Character, name: string, h: QaHooks, every = 
   const cm = (v: number) => +(v * 100).toFixed(1);
   return {
     scenario: name, lapStroke: lw?.lap ?? 0, lowStroke: lw?.low ?? 0, lapBox: lw?.box, lapEv: LAPQA.events.slice(0, 4), armPenCm: cm(Math.max(0, armPen)), handPenCm: cm(Math.max(0, handPen)), penAt, jerkCm: cm(jerk), jerkAt,
-    holdErrCm: cm(holdErr), holdP50Cm: cm(holdErrs[holdErrs.length >> 1] ?? 0), holdAt, holdFree: !!sc.holdFree, reach: +reach.toFixed(2), propGapCm: cm(propGap), propAt, flags: fl, poses, holdK, meshInCm: cm(meshIn), meshAt, mouthCm: Number.isFinite(mouth) ? cm(mouth) : 0, mouthAt,
+    holdErrCm: cm(holdErr), holdP50Cm: cm(holdErrs[holdErrs.length >> 1] ?? 0), holdAt, holdFree: !!sc.holdFree, reach: +reach.toFixed(2), reachErrCm: cm(reachErr), reachAt, propGapCm: cm(propGap), propAt, flags: fl, poses, holdK, meshInCm: cm(meshIn), meshAt, mouthCm: Number.isFinite(mouth) ? cm(mouth) : 0, mouthAt,
   };
 }
 export const scenarioNames = (crew: boolean) => SCENARIOS.filter((s) => crew || !s.crewOnly).map((s) => s.name);
