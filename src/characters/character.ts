@@ -529,9 +529,10 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
   const footOff = [0, 0];
   const pin = [new THREE.Vector3(), new THREE.Vector3()], pinOff = [new THREE.Vector3(), new THREE.Vector3()], pinned = [false, false];
   // feet planted in a performance (the narrator's films, setPlant): see '---- feet in a performance ----'
-  type PFoot = { lock: boolean; y0: number; toe0: THREE.Vector3; since: number; swung: boolean; p: THREE.Vector3; yaw: number; off: THREE.Vector3; offV: THREE.Vector3; offYaw: number; offYawV: number; step: { from: THREE.Vector3; yaw0: number; u: number; dur: number } | null; prev: THREE.Vector3 | null };
-  const pf: PFoot[] = [0, 1].map(() => ({ lock: false, y0: 0, toe0: new THREE.Vector3(), since: 0, swung: false, p: new THREE.Vector3(), yaw: 0, off: new THREE.Vector3(), offV: new THREE.Vector3(), offYaw: 0, offYawV: 0, step: null, prev: null }));
-  let plantOn = false, plantW = 0, plantLow = Infinity, plantYaw = 0, plantYawRate = 0;
+  type PFoot = { lock: boolean; heel: boolean; y0: number; toe0: THREE.Vector3; since: number; swung: boolean; p: THREE.Vector3; yaw: number; off: THREE.Vector3; offV: THREE.Vector3; offYaw: number; offYawV: number; step: { from: THREE.Vector3; yaw0: number; u: number; dur: number } | null; prev: THREE.Vector3 | null };
+  const pf: PFoot[] = [0, 1].map(() => ({ lock: false, heel: false, y0: 0, toe0: new THREE.Vector3(), since: 0, swung: false, p: new THREE.Vector3(), yaw: 0, off: new THREE.Vector3(), offV: new THREE.Vector3(), offYaw: 0, offYawV: 0, step: null, prev: null }));
+  let plantOn = false, plantW = 0, plantLow = Infinity, plantToeLow = Infinity, plantYaw = 0, plantYawRate = 0;
+  const kneeCap: { L: number | null; R: number | null } = { L: null, R: null };
   const trackPos = new THREE.Vector3();
   let tracked = false, trackYaw = 0, groundSpeed = 0, yawRate = 0, gaitOn = false, eyeY = 0;
   const lastPos = new THREE.Vector3(), swing = new THREE.Vector3(), swingV = new THREE.Vector3(), tmp = new THREE.Vector3();
@@ -1307,6 +1308,19 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     selfPen = pen; selfGap = hd.lerp(f3, 0.5).distanceTo(SH.p);
   }
   const FA = { e: new THREE.Vector3(), w: new THREE.Vector3(), m: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), q: new THREE.Quaternion() };
+  // solids a held arm keeps out of (setSolids; the narrator's films: his desk's top, the book on it): world boxes, level.
+  // A point counts when it is over a box (grown by a sleeve's thickness) and lower than its top plus that thickness; its
+  // depth is how far it must rise (seated at the Ledger his forearm lay 3.5 cm into the desk top, probe q7)
+  let solids: THREE.Box3[] = []; const solidSide = { L: true, R: true };
+  const SOLID_R = 0.045;
+  function solidPen(p: THREE.Vector3, r = SOLID_R) {
+    let pen = 0;
+    for (const b of solids) {
+      if (p.x < b.min.x - r || p.x > b.max.x + r || p.z < b.min.z - r || p.z > b.max.z + r || p.y < b.min.y - r) continue;
+      pen = Math.max(pen, b.max.y + r - p.y);
+    }
+    return pen;
+  }
   /** A hand target inside the torso (hips to neck capsules, plus a hand's thickness) is moved out to its surface. With
    *  `fingers` (the way the held hand's fingers point) and `reach` (wrist to fingertip, m), the middle of the fingers and
    *  their tips are kept out too, a finger's thickness off the surface: a hold starting from the side or reaching across
@@ -1382,9 +1396,12 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
 
   /** How far the elbow or the middle of the forearm is inside the torso (capsules plus a forearm's thickness), m. */
   function forearmPen(bs: Map<string, THREE.Bone>, lo: THREE.Bone, hd: THREE.Bone) {
-    if (!torsoR) return 0;
     const el = lo.getWorldPosition(FA.e), wr = hd.getWorldPosition(FA.w), mid = FA.m.copy(el).lerp(wr, 0.5);
     let pen = 0;
+    // the solids of the set (setSolids: a desk's top, a book): the elbow and the forearm's first two thirds kept a
+    // sleeve's thickness over them (the hand itself is put on them by its hold)
+    if (solids.length && solidSide[lo.name.endsWith('L') ? 'L' : 'R']) { for (const k of [0, 0.33, 0.66]) pen = Math.max(pen, solidPen(FA.a.copy(el).lerp(wr, k))); const sh = lo.parent as THREE.Object3D | null; if (sh) pen = Math.max(pen, solidPen(sh.getWorldPosition(FA.b).lerp(el, 0.75))); }
+    if (!torsoR) return pen;
     for (let j = 0; j < TORSO.length; j++) {
       const a = bs.get(TORSO[j][0])!.getWorldPosition(FA.a), b = bs.get(TORSO[j][1])!.getWorldPosition(FA.b);
       for (const p of [el, mid]) pen = Math.max(pen, torsoIn(j, a, b, p, 0.035));
@@ -1403,7 +1420,7 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     const q0 = up.quaternion.clone(); let best = 0, bestPen = p0;
     // the search starts on the side the arm is already swung to, so the choice does not flip from side to side
     const sg = faAng[sd] < 0 ? -1 : 1;
-    if (p0 > 0) for (const a of [0.15, 0.3, 0.5, 0.75, 1.0].flatMap((v) => [v * sg, -v * sg])) {
+    if (p0 > 0) for (const a of (solids.length ? [0.15, 0.3, 0.5, 0.75, 1.0, 1.3, 1.6] : [0.15, 0.3, 0.5, 0.75, 1.0]).flatMap((v) => [v * sg, -v * sg])) {
       up.quaternion.copy(q0); worldRotate(up, FA.q.setFromAxisAngle(ax, a)); up.updateWorldMatrix(false, true);
       const pn = forearmPen(bs, lo, hd);
       if (pn < bestPen - 1e-4) { bestPen = pn; best = a; }
@@ -1415,7 +1432,9 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
       up.quaternion.copy(q0); worldRotate(up, FA.q.setFromAxisAngle(ax, faAng[sd] * 0.8)); up.updateWorldMatrix(false, true);
       if (forearmPen(bs, lo, hd) > 0) want = faAng[sd];
     }
-    faAng[sd] += (want - faAng[sd]) * (1 - Math.exp(-dt * 10));
+    // (with the set's solids on, at most 1.5 rad a second: eased at 10 alone, the narrator's elbow swung 14 cm in a frame as
+    // his hand came over the desk's edge, probe v5c)
+    { let st = (want - faAng[sd]) * (1 - Math.exp(-dt * 10)); if (solids.length) st = clamp(st, -1.5 * dt, 1.5 * dt); faAng[sd] += st; }
     if (Math.abs(faAng[sd]) < 1e-3) faAng[sd] = 0;
     up.quaternion.copy(q0); if (faAng[sd]) worldRotate(up, FA.q.setFromAxisAngle(ax, faAng[sd])); up.updateWorldMatrix(false, true);
   }
@@ -2617,7 +2636,7 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     // again from there; when the clip or the root carries a planted foot more than 9 cm or 20 degrees away from where it
     // stands, it takes a step there, one foot at a time)
     plantW += ((plantOn && root.visible && root.position.y > -10 ? 1 : 0) - plantW) * (1 - Math.exp(-dt * 6));
-    if (plantW < 0.01) { for (const f of pf) { f.lock = false; f.step = null; f.prev = null; f.off.set(0, 0, 0); f.offV.set(0, 0, 0); f.offYaw = 0; f.offYawV = 0; } plantLow = Infinity; }
+    if (plantW < 0.01) { for (const f of pf) { f.lock = false; f.step = null; f.prev = null; f.off.set(0, 0, 0); f.offV.set(0, 0, 0); f.offYaw = 0; f.offYawV = 0; f.heel = false; } plantLow = Infinity; plantToeLow = Infinity; }
     else {
       root.updateWorldMatrix(true, false);
       const baseY = root.getWorldPosition(tmp).y;
@@ -2629,6 +2648,7 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
       const turning = plantYawRate > 0.25;
       const As = (['L', 'R'] as const).map((s) => bs.get(`foot${s}`)!.getWorldPosition(new THREE.Vector3()));
       for (const A of As) plantLow = Math.min(plantLow, A.y - baseY);
+      for (const s of ['L', 'R'] as const) plantToeLow = Math.min(plantToeLow, bs.get(`toe${s}`)!.getWorldPosition(V2).y - baseY);
       (['L', 'R'] as const).forEach((s, i) => {
         const f = pf[i], A = As[i], ay = yawOf(s), h = A.y - baseY - plantLow;
         const v = f.prev ? Math.hypot(A.x - f.prev.x, A.z - f.prev.z) / Math.max(dt, 1 / 120) : 0; f.prev = A.clone();
@@ -2641,14 +2661,23 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
           const k = st.u * st.u * (3 - 2 * st.u);
           t = st.from.clone().lerp(A, k); t.y = Math.max(t.y, A.y) + Math.sin(Math.PI * st.u) * 0.05;
           dyaw = wrap(st.yaw0 - ay) * (1 - k);
-          if (st.u >= 1) { f.step = null; f.lock = true; const tt = bs.get(`toe${s}`)!.getWorldPosition(V3.set(0, 0, 0)); f.y0 = tt.y; f.toe0.copy(tt); f.p.copy(A); f.yaw = ay; }
+          if (st.u >= 1) { f.step = null; f.lock = true; f.heel = false; const tt = bs.get(`toe${s}`)!.getWorldPosition(V3.set(0, 0, 0)); f.y0 = tt.y; f.toe0.copy(tt); f.p.copy(A); f.yaw = ay; }
         } else if (f.lock) {
           // (the toes stay where they came down and the ankle rolls over them as the clip lifts the heel: held by the ankle,
           // the leg straightened to reach it and the knee snapped 16 degrees in a frame, probe q2; let go by the ankle at
           // heel-off, the foot slid 3 to 5 cm back to the clip's, q3. It lets go as the toes leave the floor)
           const At = bs.get(`toe${s}`)!.getWorldPosition(V3.set(0, 0, 0));
           f.y0 = Math.min(f.y0, At.y);
-          f.p.set(A.x + f.toe0.x - At.x, A.y, A.z + f.toe0.z - At.z);
+          // (the ankle from the planted toes along the clip's ankle-to-toe turned by the foot's own yaw hold, so heel and
+          // toes both stay where they came down whatever the root or the clip turns: taken as the clip has it, a turn of
+          // the root swung the heel round the planted toes and one foot dragged 12 to 17 cm over JUNO's deck, probe q7)
+          // (a foot that came down heel first is held by its heel until its toes are down: anchored at once by toes
+          // still in the air, they stopped dead 11 cm short of where they land and the knee popped, probe v5c)
+          { const dq = wrap(f.yaw - ay), c = Math.cos(dq), sn2 = Math.sin(dq), dx = A.x - At.x, dz = A.z - At.z;
+            if (f.heel) {
+              f.p.y = A.y;
+              if (At.y - baseY - plantToeLow < 0.012) { f.heel = false; f.toe0.set(f.p.x - dx * c - dz * sn2, At.y, f.p.z + dx * sn2 - dz * c); f.y0 = At.y; }
+            } else f.p.set(f.toe0.x + dx * c + dz * sn2, A.y, f.toe0.z - dx * sn2 + dz * c); }
           if (At.y - f.y0 > 0.02 || (!contact && h > 0.09)) { f.lock = false; f.since = 0; f.swung = false; f.off.copy(f.p).sub(A); f.offV.set(0, 0, 0); f.offYaw = wrap(f.yaw - ay); f.offYawV = 0; t = f.p.clone(); dyaw = f.offYaw; }
           else {
             const far = Math.hypot(f.p.x - A.x, f.p.z - A.z), turned = Math.abs(wrap(f.yaw - ay));
@@ -2663,7 +2692,7 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
           f.offYawV += (-w * w * f.offYaw - 2 * w * f.offYawV) * hh; f.offYaw += f.offYawV * hh;
           t = A.clone().add(f.off); dyaw = f.offYaw;
           f.since += dt; if (h > 0.045) f.swung = true;
-          if (contact && (f.swung || f.since > 0.6 || turning)) { const tt = bs.get(`toe${s}`)!.getWorldPosition(V3.set(0, 0, 0)); f.lock = true; f.y0 = tt.y; f.toe0.set(tt.x + t.x - A.x, tt.y, tt.z + t.z - A.z); f.p.copy(t); f.yaw = wrap(ay + dyaw); f.off.set(0, 0, 0); f.offV.set(0, 0, 0); f.offYaw = 0; f.offYawV = 0; }
+          if (contact && (f.swung || f.since > 0.6 || turning)) { const tt = bs.get(`toe${s}`)!.getWorldPosition(V3.set(0, 0, 0)); f.lock = true; f.heel = tt.y - baseY - plantToeLow > 0.02; f.y0 = tt.y; f.toe0.set(tt.x + t.x - A.x, tt.y, tt.z + t.z - A.z); f.p.copy(t); f.yaw = wrap(ay + dyaw); f.off.set(0, 0, 0); f.offV.set(0, 0, 0); f.offYaw = 0; f.offYawV = 0; }
         }
         t.lerp(A, 1 - plantW); dyaw *= plantW;
         legs.push({ h: bs.get(`upperleg${s}`)!, k: bs.get(`lowerleg${s}`)!, f: bs.get(`foot${s}`)!, t, dyaw });
@@ -2677,6 +2706,21 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
         l.f.parent!.getWorldQuaternion(Q).invert();
         l.f.quaternion.copy(Q.multiply(q));
       }
+    }
+    // a knee kept under a height (setKneeCap, planted or not: seated at a desk, the captured seat's left knee rose into its underside):
+    // the thigh swung down about the hip by what is over, the shin and foot (in the air) going with it
+    for (const s of ['L', 'R'] as const) {
+      const cap = kneeCap[s]; if (cap === null) continue;
+      const up = bs.get(`upperleg${s}`)!, kn = bs.get(`lowerleg${s}`)!;
+      up.updateWorldMatrix(true, true);
+      const h = up.getWorldPosition(new THREE.Vector3()), k = kn.getWorldPosition(new THREE.Vector3());
+      const ex = k.y - cap; if (ex <= 1e-4) continue;
+      const d = k.clone().sub(h), len = d.length(), ny = Math.max(-len * 0.99, d.y - ex), hz = Math.hypot(d.x, d.z);
+      if (hz < 1e-4) continue;
+      const hk = Math.sqrt(Math.max(0, len * len - ny * ny)) / hz;
+      const d2 = new THREE.Vector3(d.x * hk, ny, d.z * hk);
+      worldRotate(up, new THREE.Quaternion().setFromUnitVectors(d.normalize(), d2.normalize()));
+      up.updateWorldMatrix(false, true);
     }
 
     // ---- secondary motion: spring on the body's world velocity, in body space ----
@@ -2913,6 +2957,13 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     get selfHold() { return { part: selfPart, w: +selfW.toFixed(3), pen: +selfPen.toFixed(3), gap: +selfGap.toFixed(3), at: ['hand', 'finger', 'forearm.5', 'forearm.8'][selfPenAt] ?? null }; },
     /** In a performance: keep each foot planted where the clip puts it down, and step it when it must move (narrator). */
     setPlant(on: boolean) { plantOn = on; },
+    /** In a performance with planted feet: keep this knee no higher than `y` (world m; null: off), the thigh swung down
+     *  at the hip (narrator, seated at a desk). */
+    setKneeCap(side: 'L' | 'R', y: number | null) { kneeCap[side] = y; },
+    /** Level world boxes (a desk's top, a book on it) a held arm's elbow and forearm keep a sleeve's thickness over,
+     *  swung about the shoulder-to-wrist line as they are kept out of the torso; [] for none (narrator films). `sides`:
+     *  which arms ('L', 'R' or 'LR'). */
+    setSolids(boxes: THREE.Box3[], sides = 'LR') { solids = boxes.map((b) => b.clone()); solidSide.L = sides.includes('L'); solidSide.R = sides.includes('R'); },
     /** Per-hand finger control. side 'L', 'R' or 'both'; g null gives the hand back to the automatic shape (relaxed,
      *  or what the task or prop asks). Shapes: 'open', 'relaxed', 'grip' (radius: the held thing's radius in metres,
      *  0.002 a bow string or sling cord, 0.015 a spear shaft, 0.02 a yoke horn, 0.04 a club), 'pinch' (thumb to index:
