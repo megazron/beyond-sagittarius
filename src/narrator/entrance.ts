@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { audio } from '../core/audio';
 import { Renderer } from '../core/renderer';
-import type { Character } from '../characters/character';
+import type { Character, Dir } from '../characters/character';
 
 // The kit MegaZroN's films are made with (see ~/megazron/ENTRANCES_v2.md): shots on a clock, a page that is written as
 // the nib moves over it, his writing hand driven to the nib's point, and the film's own sounds. Each film is a plain
@@ -158,17 +158,19 @@ export class WritingHand {
   private at = new THREE.Vector3(); private fingers = V(0, -0.5, 1).normalize(); private palm = V(0.35, -0.9, 0.1).normalize();
   private off = new THREE.Vector3(0, 0.09, -0.07);
   private nibW = new THREE.Vector3(); private goal = new THREE.Vector3();
-  private on = false; private holdL: { at: THREE.Vector3; fingers: THREE.Vector3; palm: THREE.Vector3; radius?: number; grasp?: boolean; rigid?: boolean } | null = null;
+  private on = false; private holdL: { at: THREE.Vector3; fingers: THREE.Vector3; palm: THREE.Vector3; radius?: number; grasp?: boolean; rigid?: boolean; elbow?: Dir } | null = null;
+  /** Which way the writing arm's elbow goes (Character HoldSide.elbow: body space, x out on its side); none: the rig's own. */
+  elbowR: Dir | undefined = undefined;
   constructor(private host: Character, private quill: THREE.Object3D) {}
   /** Where the right hand should put the nib (null: hand off, the clip's own arm), and the left hand flat on a point. */
-  set(nib: THREE.Vector3 | null, left: { at: THREE.Vector3; fingers: THREE.Vector3; palm: THREE.Vector3; radius?: number; grasp?: boolean; rigid?: boolean } | null = null) {
+  set(nib: THREE.Vector3 | null, left: { at: THREE.Vector3; fingers: THREE.Vector3; palm: THREE.Vector3; radius?: number; grasp?: boolean; rigid?: boolean; elbow?: Dir } | null = null) {
     if (nib) this.goal.copy(nib);
     const was = this.on; this.on = !!nib;
     if (!nib && was) this.off.set(0, 0.09, -0.07);
     // the first frame of a reach: the target starts where the nib should be (not at the world's origin)
     if (nib && !was) this.at.copy(this.goal).add(this.off);
-    this.holdL = left ? { at: left.at, fingers: left.fingers, palm: left.palm, radius: left.radius ?? 0.0, grasp: left.grasp ?? false, rigid: left.rigid } : null;
-    this.host.setHold(this.on || this.holdL ? { R: this.on ? { at: this.at, fingers: this.fingers, palm: this.palm, radius: 0.004, grasp: true } : undefined, L: this.holdL ?? undefined } : null);
+    this.holdL = left ? { at: left.at, fingers: left.fingers, palm: left.palm, radius: left.radius ?? 0.0, grasp: left.grasp ?? false, rigid: left.rigid, elbow: left.elbow } : null;
+    this.host.setHold(this.on || this.holdL ? { R: this.on ? { at: this.at, fingers: this.fingers, palm: this.palm, radius: 0.004, grasp: true, elbow: this.elbowR } : undefined, L: this.holdL ?? undefined } : null);
   }
   /** After the body is posed: measure the nib, correct the target for next frame. */
   after() {
