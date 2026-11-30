@@ -1403,7 +1403,8 @@ async function boot() {
       warmHold = true; ui.fade('black', 1, 0.01);
       // (with what the stage holds hidden: its people and props shown later were built in view, 1.7 to 2.1 s at levels
       // 16, 19 and 21 under the black on the GPU, phone1 web1)
-      void prewarmHidden(sc, camera, 6000).catch(() => {}).then(() => { warmHold = false; ui.fade('black', 0, 0.5); });
+      // and one shadowed off-screen frame: the stage's shadow depth programs (6 built in view at level 16, walk_programs)
+      void prewarmHidden(sc, camera, 6000).catch(() => {}).then(() => { if (renderer.stageInfo().scene === sc) warmFrame(sc, camera); warmHold = false; ui.fade('black', 0, 0.5); });
     }
     // phones: what the planet, the films, the vault and the title's stage hold on the GPU goes while you are away (it is
     // uploaded again when next drawn); ?awayrelease=0 keeps it
