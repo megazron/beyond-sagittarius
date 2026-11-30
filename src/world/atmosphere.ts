@@ -85,3 +85,19 @@ export function patchSceneFog(root: THREE.Object3D) {
     if (Array.isArray(m)) m.forEach(patchFog); else patchFog(m);
   });
 }
+
+/**
+ * Patches a scene's materials as they are drawn, before their program is chosen (three calls onBeforeRender ahead of
+ * the program lookup): a body or prop put into the world after a warm-up was drawn once without the atmosphere, then
+ * built again with it at the next 2 s walk (patchSceneFog), on screen. Objects with their own onBeforeRender are left
+ * to the walk.
+ */
+let hooked = false;
+export function patchOnDraw(scene: THREE.Scene) {
+  scene.userData.atmo = true;
+  if (hooked) return;
+  hooked = true;
+  THREE.Object3D.prototype.onBeforeRender = function (_r, sc, _cam, _geo, mat) {
+    if ((sc as THREE.Scene).userData?.atmo && mat && !patched.has(mat as THREE.Material)) patchFog(mat as THREE.Material);
+  };
+}

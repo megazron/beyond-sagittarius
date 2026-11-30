@@ -26,7 +26,7 @@ import { ep3Ready } from './game/branch/episode3';
 import { UI } from './ui/ui';
 import { Cinematic } from './cinematic/cinematic';
 import { World } from './world/world';
-import { patchSceneFog } from './world/atmosphere';
+import { patchSceneFog, patchOnDraw } from './world/atmosphere';
 import { Player } from './game/player';
 import { Input } from './game/input';
 import { Game } from './game/game';
@@ -148,6 +148,7 @@ const vault = new Vault((k, sp) => ui.subtitle(k, sp), quality.name === 'mobile'
 film.small = quality.name === 'mobile';
 film.onWarmWorld = () => film.warmWorld((sc, cam) => { void renderer.prewarm(sc, cam, undefined, 15000).catch(() => {}); });
 const world = new World(quality);
+patchOnDraw(world.scene);
 // A warm-up of the world compiles its materials as the draw will see them: the world puts its atmosphere into new
 // materials ('|atmo' in the program key) only on its own update tick, which does not run in the film. The cast and the
 // play's bodies put into the world for the film's warm-up were compiled without it, and the world's first draw built
@@ -196,10 +197,31 @@ async function warmEvery(sc: THREE.Scene, cam: THREE.Camera, maxMs = 8000) {
  */
 function prewarmHidden(sc: THREE.Scene, cam: THREE.Camera, maxMs: number) {
   const shown: THREE.Object3D[] = [];
-  sc.traverse((o) => { if (!o.visible && !(o as THREE.Light).isLight) { o.visible = true; shown.push(o); } });
+  // (a hidden group with a light in it stays hidden: shown, its lamp would change the set)
+  const lit = (o: THREE.Object3D): boolean => (o as THREE.Light).isLight || o.children.some(lit);
+  sc.traverse((o) => { if (!o.visible && !lit(o)) { o.visible = true; shown.push(o); } });
   // (prewarm compiles before its first await: they are hidden again as soon as it returns)
   try { return renderer.prewarm(sc, cam, undefined, maxMs); } finally { for (const o of shown) o.visible = false; }
 }
+/**
+ * One small off-screen frame of a scene through the real post chain with the shadows redrawn, what it holds hidden shown
+ * (not a group with a lamp in it): the programs a draw builds that a compile does not (the shadow map's depth programs,
+ * the post chain's variants) are built now, under the black. The Vault's first shadowed shot built them on screen (2.3 s,
+ * GPU take phone1 pl1); prewarm compiles what the scene pass draws, not the shadow's.
+ */
+function warmFrame(sc: THREE.Scene, cam: THREE.PerspectiveCamera, ao = false) {
+  const shown: THREE.Object3D[] = [];
+  const lit = (o: THREE.Object3D): boolean => (o as THREE.Light).isLight || o.children.some(lit);
+  sc.traverse((o) => { if (!o.visible && !lit(o)) { o.visible = true; shown.push(o); } });
+  const sm = renderer.renderer.shadowMap;
+  renderer.warmBegin();
+  try { sm.needsUpdate = true; renderer.warm(sc, cam, ao); } catch { /* built on first draw */ } finally {
+    renderer.warmEnd(); renderer.setScene(sc, cam, ao);
+    for (const o of shown) o.visible = false;
+  }
+}
+/** A cheat jump into the opening is compiled as it lands: the film's clock waits meanwhile. */
+let cineWarm = false;
 /** What the last trip away let go of on the GPU (phones), in MB: memory reports. */
 const AWAY_RELEASED: { last: { texMB: number; geoMB: number } | null } = { last: null };
 let pendingStart: (() => void) | null = null;
@@ -434,7 +456,7 @@ function playVault(id: 'intro' | 'l3' | 'l7' | 'ch1' | 'ch2' | 'ep2', after: () 
     // his film builds its set as it starts (its own lamps change the room's light set): every program the film will draw
     // is compiled here, under the black, with its clock held (GPU take pods7 b: 1.9 s as the Vault came up, 2.6 s eleven
     // seconds in, his skin, hair, eyes and the room's brass built in a frame). Only main.ts: his files are not touched.
-    if (vault.playing) { vaultWarm = true; void warmEvery(vault.scene, vault.camera).then(() => { vaultWarm = false; lift(); }); } else lift();
+    if (vault.playing) { vaultWarm = true; void warmEvery(vault.scene, vault.camera).then(() => { if (vault.playing) warmFrame(vault.scene, vault.camera); vaultWarm = false; lift(); }); } else lift();
   }), 520);
 }
 
@@ -576,7 +598,9 @@ function playOpening(withCity: boolean, replay: boolean, from: 'vault' | 'city' 
     audio.preloadScore('theme', 'theme_sfx');
     // the deck's programs for the lights it is shown with, under the take-off's black: linked in the background by the
     // time the lounge's first shot comes (it built 24 of them in its first frame, 1.3 s frozen)
-    const deckWarm = Promise.all([cine.warmDeck((sc, cam) => renderer.prewarm(sc, cam, undefined, 20000).catch(() => {})), renderer.prewarmLens().catch(() => {})]);
+    // (a jump: with what each state holds hidden, the crew put on the set later: the lounge jump built 22 programs in view
+    // eight seconds in, 4.1 s frozen, GPU take phone1 pl1)
+    const deckWarm = Promise.all([cine.warmDeck((sc, cam) => (seekTo === undefined ? renderer.prewarm(sc, cam, undefined, 20000) : prewarmHidden(sc, cam, 20000)).catch(() => {})), renderer.prewarmLens().catch(() => {})]);
     const go = () => {
       cine.start(() => playFilm(replay));
       // the cheat menu's jumps into the opening (src/cheat): on the opening's own clock, as the tests seek it
@@ -584,7 +608,20 @@ function playOpening(withCity: boolean, replay: boolean, from: 'vault' | 'city' 
     };
     // a jump lands on its shot at once: it waits under the black for the deck's links (the take-off gives a player 14 s)
     if (seekTo === undefined) go();
-    else { warmHold = true; ui.fade('black', 1, 0); void deckWarm.then(() => { warmHold = false; go(); }); }
+    // (and then the shot it lands on as it stands, its crew on the set and its lamps on, compiled with the film's clock held:
+    // the lounge jump built 22 programs in its first frame on screen, 4.1 s frozen, GPU take phone1 pl1; 79 on software GL)
+    else {
+      warmHold = true; ui.fade('black', 1, 0);
+      void deckWarm.then(() => {
+        cineWarm = true; go(); ui.fade('black', 1, 0);
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          void prewarmHidden(cine.scene, cine.camera, 20000).catch(() => {}).then(() => {
+            if (state === 'cinematic') warmFrame(cine.scene, cine.camera);
+            cineWarm = false; warmHold = false; ui.fade('black', 0, 0.3);
+          });
+        }));
+      });
+    }
   };
   const city = () => (withCity ? playPrologue(() => titleCard(films, 'takeoff.card')) : films());
   // (MegaZroN's cold open is not played again on New Game once it played before the title on this device; the cheat
@@ -745,7 +782,14 @@ function enterWorld(fresh: boolean) {
       }
       fade();
     };
-    requestAnimationFrame(() => requestAnimationFrame(() => { game.story.npcs.prepare(); void prewarmHidden(world.scene, camera, 8000).catch(() => {}).then(go); }));
+    // (then one small off-screen frame with the shadows redrawn: their depth programs, for the hidden ones too)
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      game.story.npcs.prepare();
+      void prewarmHidden(world.scene, camera, 8000).catch(() => {}).then(() => {
+        if (state === 'game' && renderer.stageInfo().scene === world.scene) { warmFrame(world.scene, camera, true); renderer.aoHidden = world.aoHidden(); }
+        go();
+      });
+    }));
   }
 }
 
@@ -1164,7 +1208,7 @@ function tick(step: number) {
   if (state === 'title' || state === 'loading') {
     cine.idle(dt);
   } else if (state === 'cinematic' || state === 'flashback') {
-    cine.update(dt);
+    cine.update(cineWarm ? 0 : dt);
     if (glitch.on) glitch.frame(cine.scene, cine.camera, dt, { zeroG: cine.time > 130, film: cine.time });
   } else if (state === 'film') {
     film.update(dt);
