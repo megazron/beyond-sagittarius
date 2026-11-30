@@ -1154,7 +1154,8 @@ function tick(step: number) {
           const q = wpn.pts[wpn.i], d = Math.hypot(q[0] - body.pos.x, q[1] - body.pos.z);
           if (d < 1.2) { wpn.i++; wpn.best = 1e9; wpn.since = elapsed; wpn.route = null; continue; }
           // stuck: the body has not moved half a metre in 5 s (a detour round the road can take it away from the point)
-          if (Math.hypot(body.pos.x - (wpn.ref?.[0] ?? 1e9), body.pos.z - (wpn.ref?.[1] ?? 1e9)) > 0.5) { wpn.ref = [body.pos.x, body.pos.z]; wpn.since = elapsed; }
+          // (not while a job's moves play: he is held still on purpose, the paratha's 6 s counted the phone as passed over)
+          if (aw?.scripting || Math.hypot(body.pos.x - (wpn.ref?.[0] ?? 1e9), body.pos.z - (wpn.ref?.[1] ?? 1e9)) > 0.5) { wpn.ref = [body.pos.x, body.pos.z]; wpn.since = elapsed; }
           if (elapsed - wpn.since > 5) { wpn.stuck.push(wpn.i); wpn.i++; wpn.best = 1e9; wpn.since = elapsed; wpn.route = null; continue; }
           break;
         }
