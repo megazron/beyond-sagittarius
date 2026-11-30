@@ -51,9 +51,13 @@ export class FireDrill {
     // the board DRILL.out in front of his knees, his back bent over it: at 30 cm (the hands 20 to 45 cm over it) he
     // rubbed the spindle in his lap; at 55 cm, as before that, they stopped short (owner, L4 clip)
     const kneel = camp.clone().add(d.clone().setLength(0.95 + DRILL.out)); kneel.y = this.world.terrain.height(kneel.x, kneel.z);
-    const at = camp.clone().add(d); at.y = this.world.terrain.height(at.x, at.z) + 0.02;
+    const at = camp.clone().add(d);
+    // the hearth board lies across in front of him (its length along his side), the notch at `at` on its top: level, at
+    // the height of the highest ground under it so no end sinks into a slope
+    const side = new THREE.Vector3(d.z, 0, -d.x).normalize(), h = (s: number) => this.world.terrain.height(at.x + side.x * s, at.z + side.z * s);
+    at.y = Math.max(h(-0.2), h(0), h(0.2)) + 0.024;
     // facing the pit (Player.facing points away from where he looks)
-    return { kneel, at, facing: Math.atan2(d.x, d.z) };
+    return { kneel, at, facing: Math.atan2(d.x, d.z), side };
   }
 
   private settle(kneel: THREE.Vector3, facing: number) {
@@ -133,6 +137,23 @@ export class FireDrill {
     return this.hands;
   }
   private spindle: THREE.Mesh | null = null;
+  /** The hearth board under the spindle: a split slab, the notch at `at` on its top (null takes it away). (There was
+   *  none: the spindle stood on the bare ground in front of his knees, as if it grew there: owner, L4 play camera.) */
+  private hearth: THREE.Group | null = null;
+  private boardAt(b: { at: THREE.Vector3; side: THREE.Vector3 } | null) {
+    if (!b) { this.hearth?.removeFromParent(); return; }
+    if (!this.hearth) {
+      const g = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: 0x8a6a46, roughness: 0.9 });
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.024, 0.08), wood); slab.position.set(0.06, -0.012, 0); slab.castShadow = slab.receiveShadow = true;
+      // the burnt pit the spindle turns in, and the notch cut from it to the board's edge (where the dust falls)
+      const pit = new THREE.Mesh(new THREE.CircleGeometry(0.011, 10), new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: 1 })); pit.rotation.x = -Math.PI / 2; pit.position.y = 0.0005;
+      const notch = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.026, 0.03), new THREE.MeshStandardMaterial({ color: 0x3a2616, roughness: 1 })); notch.position.set(0, -0.012, 0.027);
+      g.add(slab, pit, notch); g.name = 'e1-hearth'; this.hearth = g;
+    }
+    // the slab's length along his side, the notch's open edge towards the pit
+    this.hearth.position.copy(b.at); this.hearth.rotation.set(0, Math.atan2(b.side.x, b.side.z) - Math.PI / 2, 0);
+    if (!this.hearth.parent) this.world.scene.add(this.hearth);
+  }
   /** The spindle upright in the notch at `at` (null takes it away). */
   private stick(at: THREE.Vector3 | null): THREE.Mesh {
     if (!this.spindle) {
@@ -149,7 +170,7 @@ export class FireDrill {
       this.spindle.castShadow = true; this.spindle.name = 'e1-spindle';
     }
     if (!at) { this.spindle.removeFromParent(); this.rubN++; return this.spindle; }
-    this.spindle.position.copy(at).add(new THREE.Vector3(0, 0.01, 0));
+    this.spindle.position.copy(at).add(new THREE.Vector3(0, 0.002, 0));
     if (!this.spindle.parent) this.world.scene.add(this.spindle);
     return this.spindle;
   }
@@ -217,7 +238,7 @@ export class FireDrill {
     const z = this.z, b = this.board();
     const first = !this.told; this.told = true;
     this.playScene([
-      { hold: 1.8, shot: () => cover.mid(z, 0.85, 2.2), run: () => { this.settle(b.kneel, b.facing); this.dusk(b); z.setLookTarget(b.at); audio.sample('wood', 0.3); } },
+      { hold: 1.8, shot: () => cover.mid(z, 0.85, 2.2), run: () => { this.settle(b.kneel, b.facing); this.boardAt(b); this.dusk(b); z.setLookTarget(b.at); audio.sample('wood', 0.3); } },
       { key: 'e1.fi.sci', who: 'scientist', if: { not: { flag: 'inv.fireDrill' } }, shot: () => this.drillShot(b, 1.05), run: () => { if (first) this.rub(b, 4, 0.6); }, after: 0.3 },
     ], () => this.attempt(b, lit));
   }
@@ -293,7 +314,7 @@ export class FireDrill {
       } },
       { choice: 'e1.fire', shot: () => this.choiceShot(b, fire) },
     ], () => {
-      this.stick(null);
+      this.stick(null); this.boardAt(null);
       this.dusk(null);
       this.s.flags['inv.fireDrill'] = true;
       this.ui.toast(t('e1.learn.fire'));

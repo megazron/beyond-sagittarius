@@ -1,4 +1,4 @@
-import { KNAP } from '../characters/work';
+import { KNAP, knapLift } from '../characters/work';
 import * as THREE from 'three';
 import { audio } from '../core/audio';
 import { t } from '../i18n';
@@ -148,7 +148,8 @@ export class Stones {
     const m = this.meshes.get(k)!, W = this.work(), { f, l } = this.axes();
     m.position.copy(W); m.rotation.set(0, z.root.rotation.y + 0.4, 0.25);
     this.holdL = { at: W.clone(), fingers: f.clone().addScaledVector(l, -0.45).add(new THREE.Vector3(0, 0.15, 0)).normalize(), palm: new THREE.Vector3(0, 1, 0).addScaledVector(l, -0.35).normalize(), radius: 0.05, grasp: true };
-    z.setHold({ L: this.holdL, R: this.holdR ?? undefined });
+    // (on the beat's cut: the hands are on the stones from its first frame, not flown there in the new shot)
+    z.setHold({ L: this.holdL, R: this.holdR ?? undefined }, true);
   }
   private holdL: { at: THREE.Vector3; fingers: THREE.Vector3; palm: THREE.Vector3; radius: number; grasp: boolean } | null = null;
   private holdR: { at: THREE.Vector3; fingers: THREE.Vector3; palm: THREE.Vector3; radius: number; grasp: boolean } | null = null;
@@ -162,10 +163,11 @@ export class Stones {
     const z = this.z, W = this.work(), { f, l } = this.axes();
     z.setProp('stone');
     const hit = W.clone().add(new THREE.Vector3(0, 0.095, 0)).addScaledVector(f, spot * 0.035).addScaledVector(l, -0.03);
-    const rest = hit.clone().add(new THREE.Vector3(0, 0.1, 0)).addScaledVector(l, -0.05).addScaledVector(f, 0.02);
-    const top = hit.clone().add(new THREE.Vector3(0, 0.17, 0)).addScaledVector(l, -0.07).addScaledVector(f, 0.04);
+    // rest part way up the lift, the top out to his right (src/characters/work.ts knapLift)
+    const lift = (u: number) => { const o = knapLift(u); return hit.clone().add(new THREE.Vector3(0, o.up, 0)).addScaledVector(l, -o.right).addScaledVector(f, o.out); };
+    const rest = lift(0.5), top = lift(1);
     this.holdR = { at: rest.clone(), fingers: f.clone().add(new THREE.Vector3(0, -0.5, 0)).normalize(), palm: new THREE.Vector3(0, -1, 0).addScaledVector(l, 0.3).normalize(), radius: 0.035, grasp: true };
-    z.setHold({ L: this.holdL ?? undefined, R: this.holdR });
+    z.setHold({ L: this.holdL ?? undefined, R: this.holdR }, true);
     const sound = () => {
       if (k === 'flint') { audio.sample('flint', 0.5); audio.tone(2350, 0.4, 'sine', 0.07); audio.tone(3520, 0.28, 'sine', 0.035, 0.01); }
       else if (k === 'granite') { audio.sample('stone', 0.6, { rate: 1.05 }); }

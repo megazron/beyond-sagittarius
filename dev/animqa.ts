@@ -15,7 +15,7 @@
 //   flags    the play capture's own pixel passes (dev/chars.ts poke): skin out through cloth, an inner garment out
 //            through an outer one, skin seen from behind; summed over the sampled views
 import { LAPQA } from '../src/characters/lapqa';
-import { DRILL, drillPasses, handDrill, KNAP, VINE, vinePull, E2_WORK, barkPeel, bowSaw, resinStir } from '../src/characters/work';
+import { DRILL, drillPasses, handDrill, KNAP, knapLift, QUERN, QUERN_GRIND, strokePlan, strokeAt, VINE, vinePull, E2_WORK, barkPeel, bowSaw, resinStir } from '../src/characters/work';
 import * as THREE from 'three';
 import { graspWrist } from '../src/characters/character';
 import type { Character, CrewPose, TaskKind, PropKind, Limbs } from '../src/characters/character';
@@ -30,6 +30,8 @@ interface Scenario {
   /** a hold that cannot be met on purpose (out of reach, inside the chest): holdErr is reported, not gated */
   holdFree?: boolean;
   setup?: (x: Ctx) => void; frame?: (x: Ctx) => void;
+  /** the hold is put on at once on its first frame, as a scene does under its cut (Character.setHold instant) */
+  snap?: boolean;
   /** only the six crew (the townsfolk run the short list) */
   crewOnly?: boolean;
 }
@@ -48,8 +50,10 @@ const spear = (x: Ctx, push: number, lift = 0) => {
   return { R: item(x, r.toArray() as [number, number, number], f, [0, -1, 0], 0.015), L: item(x, l.toArray() as [number, number, number], f, [0, -1, 0], 0.015) };
 };
 const DRILL_PASSES = drillPasses(0.448);
-/** Episode Two's work scenarios: seconds kneeling before the hands go to the work. */
-const KNELT = 0.5;
+const Q_GRIND = strokePlan(0.23, QUERN_GRIND);
+/** Episode Two's work is settled under a cut (episode2.ts settle: knelt at once) and the hands are on it from the
+ *  scene's first frame: the bark, the bow drill and the resin run that way. */
+const kneelNow = (x: Ctx) => x.c.setKneel(true, true, true);
 const ease = (a: number) => a * a * (3 - 2 * a);
 const tri = (s: number) => 1 - Math.abs(((s % 1) + 1) % 1 * 2 - 1);
 
@@ -84,8 +88,10 @@ const HOLDS: Scenario[] = [
   { name: 'spear_run', v: 3.4, sec: 2, hold: (x) => spear(x, 0, 0.03 * Math.sin(x.k * 0.6)), crewOnly: true },
   { name: 'stone_carry_walk', v: 1.3, sec: 3, setup: (x) => x.c.setProp('stone'), hold: (x) => ({ R: item(x, [-0.18, 1.1, 0.26], [0.3, 0, 1], [0, 1, 0], 0.035) }) },
   { name: 'stone_chest_2h', v: 1.0, sec: 3, hold: (x) => ({ R: item(x, [0, 1.08, 0.33], [0.2, 0.3, 1], [1, 0.2, 0], 0.06), L: item(x, [0, 1.08, 0.33], [-0.2, 0.3, 1], [-1, 0.2, 0], 0.06) }) },
-  { name: 'stone_knap', sec: 3.5, setup: (x) => { x.c.setKneel(true, true); x.c.setProp('stone'); },
-    hold: (x) => { if (x.k * x.dt < KNELT) return null; const top = ease(tri((x.k * x.dt - KNELT) * 1.6)); return { R: item(x, [-0.03, KNAP.y + 0.08 + 0.12 * top, KNAP.out + 0.02], [0.4, -0.6, 1], [0, -1, 0], 0.035), L: item(x, [0.035, KNAP.y, KNAP.out], [-0.2, 0, 1], [0, 1, 0], 0.04) }; } },
+  // (as level 3 plays it: knap.ts kneels him in its first beat and puts the cobble and the hammer in his hands on the next
+  // beat's cut; taken up half a second into a kneel that was still going down, the arms jerked 12 cm)
+  { name: 'stone_knap', sec: 3, snap: true, setup: (x) => { x.c.setKneel(true, true, true); x.c.setProp('stone'); },
+    hold: (x) => { const o = knapLift(0.5 + 0.5 * ease(tri(x.k * x.dt * 1.6))); return { R: item(x, [0.005 - o.right, KNAP.y + 0.095 + o.up, KNAP.out - 0.02 + o.out], [0, -0.5, 1], [0.3, -1, 0], 0.035), L: item(x, [0.035, KNAP.y, KNAP.out], [-0.2, 0, 1], [0, 1, 0], 0.04) }; } },
   // the hand drill as level 4 plays it (src/game/drill.ts: on his heels, the back bent, the board DRILL.out out)
   { name: 'drill', sec: 4, setup: (x) => { x.c.setKneel(true, true); x.c.setLimbs({ bend: 0.55 }); }, crewOnly: true,
     hold: (x) => { const H = handDrill(x.k * x.dt, x.c.root.localToWorld(new THREE.Vector3(0, 0.02, DRILL.out)), x.D(0, 0, 1), x.D(-1, 0, 0), DRILL_PASSES); return { R: H.R, L: H.L }; } },
@@ -93,21 +99,26 @@ const HOLDS: Scenario[] = [
   // combat.ts) and at a thing on the ground
   { name: 'work_vine', sec: 4.5, crewOnly: true, setup: (x) => { x.c.setKneel(true, true, true); x.c.setLimbs({ bend: 0.3 }); },
     hold: (x) => { const w = 0.14 + 0.13 * vinePull(x.k * x.dt); return { L: item(x, [w, VINE.y, VINE.out], [0, 0, 1], [-1, 0, 0], 0.012), R: item(x, [-w, VINE.y, VINE.out], [0, 0, 1], [1, 0, 0], 0.012) }; } },
+  // the saddle quern as level 17 plays it (src/game/episode3.ts beforeGrain): knelt, bent over the stone, both palms on
+  // the hand stone pushed down the hollow and drawn back
+  { name: 'work_quern', sec: 4, snap: true, setup: (x) => { x.c.setKneel(true, QUERN.heels, true); x.c.setLimbs({ bend: QUERN.bend }); }, crewOnly: true,
+    hold: (x) => { const w = QUERN.near + (QUERN.far - QUERN.near) * strokeAt(x.k * x.dt, Q_GRIND).out, z = QUERN.dist + w;
+      return { L: item(x, [QUERN.wide, QUERN.top, z], [0, 0, 1], [0, -1, 0], 0.03), R: item(x, [-QUERN.wide, QUERN.top, z], [0, 0, 1], [0, -1, 0], 0.03) }; } },
   { name: 'work_fix_free', sec: 3, crewOnly: true, setup: (x) => x.c.doTask('fix', { seconds: 2.6 }) },
   { name: 'work_fix_ground', sec: 3, crewOnly: true, setup: (x) => x.c.doTask('fix', { at: x.P(0, 0.02, 0.6), seconds: 2.6 }) },
   { name: 'work_use_free', sec: 2.5, crewOnly: true, setup: (x) => x.c.doTask('use', { seconds: 2.0 }) },
-  // (bark, bow drill, resin, and the knapping above: the hands go to the work once he has knelt, as settleWork kneels him under its cut before
-  // they do; taken up while the kneel was still going down, the hand crossed his body)
+  // (bark, bow drill, resin: knelt at once and the hands on the work from the first frame, as settleWork does under its
+  // cut; knelt over half a second with the hands held back, they were taken up while the kneel was still going down)
   // Episode Two's work holds (src/game/episode2.ts), sat back on the heels (settleWork), the same targets in body space
   // (his right is -x here): the vine that parts, the finished cord, bark split on the palm, the bow drill, coils of clay,
   // the lump of clay, resin stirred with a twig; standing, the hafted spear held and thrust
   { name: 'e2_vine', sec: 2.4, setup: (x) => x.c.setKneel(true, true), crewOnly: true, hold: (x) => { const a = Math.min(1, Math.max(0, x.k * x.dt - 1.4) / 0.4) * 0.15; return { L: item(x, [0.2 + a, 0.5, 0.34], [0, 0, 1], [-1, 0, 0], 0.008), R: item(x, [-0.2 - a, 0.5, 0.34], [0, 0, 1], [1, 0, 0], 0.008) }; } },
   { name: 'e2_cord', sec: 2, setup: (x) => x.c.setKneel(true, true), crewOnly: true, hold: (x) => ({ L: item(x, [0.25, 0.52, 0.34], [0, 0, 1], [-1, 0, 0], 0.01), R: item(x, [-0.25, 0.52, 0.34], [0, 0, 1], [1, 0, 0], 0.01) }) },
-  { name: 'e2_bark', sec: 3, setup: (x) => x.c.setKneel(true, true), crewOnly: true, hold: (x) => { const y = E2_WORK.barkY, o = E2_WORK.barkOut, L = item(x, [0.15, y, o], [-1, 0, 0], [0, 1, 0], 0.004); if (x.k * x.dt < KNELT) return { L }; const w = barkPeel(x.k * x.dt - KNELT); return { L, R: item(x, [-E2_WORK.barkR - w, y, o], [1, 0, 0], [0, -1, 0], 0.004) }; } },
-  { name: 'e2_bowdrill', sec: 3.5, setup: (x) => x.c.setKneel(true, true), crewOnly: true, hold: (x) => { const o = E2_WORK.groundOut, L = item(x, [0, 0.37, o], [0, 0, 1], [0, -1, 0], 0.03); if (x.k * x.dt < KNELT) return { L }; const t = x.k * x.dt - KNELT, w = bowSaw(t), up = 0.12 * (1 - ease(Math.min(1, t / 0.45))); return { L, R: item(x, [-(E2_WORK.bowMid + w), E2_WORK.bowHand + up, o - 0.02], [1, 0, 0], [0, 0, -1], 0.008) }; } },
+  { name: 'e2_bark', sec: 3, snap: true, setup: kneelNow, crewOnly: true, hold: (x) => { const y = E2_WORK.barkY, o = E2_WORK.barkOut, L = item(x, [0.15, y, o], [-1, 0, 0], [0, 1, 0], 0.004); const w = barkPeel(x.k * x.dt); return { L, R: item(x, [-E2_WORK.barkR - w, y, o], [1, 0, 0], [0, -1, 0], 0.004) }; } },
+  { name: 'e2_bowdrill', sec: 3.5, setup: kneelNow, crewOnly: true, hold: (x) => { const o = E2_WORK.groundOut, L = item(x, [0, 0.37, o], [0, 0, 1], [0, -1, 0], 0.03); const w = bowSaw(x.k * x.dt); return { L, R: item(x, [-(E2_WORK.bowMid + w), E2_WORK.bowHand - 0.02, o - 0.02], [1, 0, 0], [0, 0, -1], 0.008) }; } },
   { name: 'e2_coil', sec: 3, setup: (x) => x.c.setKneel(true, true), crewOnly: true, hold: (x) => { const t = x.k * x.dt, y = 0.04 + 0.2 * Math.min(1, 0.1 + t / 3); return { L: grip(x, [0.1, y, 0.52], [0, 0, 1], [-1, 0, 0], 0.01), R: grip(x, [-0.1, y, 0.52 + Math.sin(t * 6) * 0.02], [0, 0, 1], [1, 0, 0], 0.01) }; } },
   { name: 'e2_clay', sec: 2, setup: (x) => x.c.setKneel(true, true), crewOnly: true, hold: (x) => ({ L: grip(x, [0.05, 0.52, 0.34], [0, 0, 1], [0, 1, 0], 0.05), R: grip(x, [-0.05, 0.58, 0.34], [0, 0, 1], [0, -1, 0], 0.05) }) },
-  { name: 'e2_resin', sec: 3.5, setup: (x) => x.c.setKneel(true, true), crewOnly: true, hold: (x) => { if (x.k * x.dt < KNELT) return null; const st = resinStir(x.k * x.dt - KNELT); return { R: item(x, [-E2_WORK.resinSide - st.r, 0.305 + st.up, E2_WORK.groundOut - 0.05 + st.f], [0, -1, 0.2], [1, 0, 0], 0.004) }; } },
+  { name: 'e2_resin', sec: 3.5, setup: kneelNow, crewOnly: true, hold: (x) => { const st = resinStir(x.k * x.dt); return { R: item(x, [-E2_WORK.resinSide - st.r, 0.305 + st.up, E2_WORK.groundOut - 0.05 + st.f], [0, -1, 0.2], [1, 0, 0], 0.004) }; } },
   { name: 'e2_haft', sec: 3, crewOnly: true, hold: (x) => {
     // the butt by the right hip, level, then a short thrust down at a log 1.25 m out (episode2.ts haft)
     const t = x.k * x.dt, a = Math.min(1, t / 1.0), th = t < 1.5 ? 0 : Math.min(1, (t - 1.5) / 0.18);
@@ -253,7 +264,7 @@ export function* scenarioFrames(c: Character, name: string, h: QaHooks, every = 
     const hold = sc.hold ? sc.hold(x) : null;
     // the hold's targets are live points: the same objects are handed back each frame, moved (as the scenes do)
     if (hold) {
-      if (!lastHold || !!lastHold.L !== !!hold.L || !!lastHold.R !== !!hold.R) { lastHold = hold; c.setHold(hold); if (holdStart < 0) holdStart = k; }
+      if (!lastHold || !!lastHold.L !== !!hold.L || !!lastHold.R !== !!hold.R) { lastHold = hold; c.setHold(hold, !!sc.snap && holdStart < 0); if (holdStart < 0) holdStart = k; }
       else for (const s of ['L', 'R'] as const) if (hold[s] && lastHold[s]) { lastHold[s]!.at.copy(hold[s]!.at); lastHold[s]!.fingers.copy(hold[s]!.fingers); lastHold[s]!.palm.copy(hold[s]!.palm); }
     } else if (lastHold) { c.setHold(null); lastHold = null; }
     sc.frame?.(x);
