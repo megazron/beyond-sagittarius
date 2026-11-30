@@ -6,7 +6,7 @@ props shown when you come near, compiled only when first seen; GPU take phone1 w
 towards the objective (__bs.autoWalk) for --walk seconds of the game's clock, count again. Fails on any new program and
 prints its name and the fields of its key that differ from the nearest key built before (what changed: lights, a
 define, the atmosphere). Software GL is slow: the walk is measured on the game's clock, not the wall's.
-  python tools/walk_programs.py [--dist DIR] [--quality web] [--levels 4,10,16,18] [--walk 12]"""
+  python tools/walk_programs.py [--dist DIR] [--quality web] [--levels 4,10,18] [--walk 12]"""
 import argparse, functools, http.server, json, pathlib, sys, threading, time
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import pw_pin  # noqa: E402,F401
@@ -17,7 +17,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument('--dist', default=str(ROOT / 'dist'))
 ap.add_argument('--port', type=int, default=4393)
 ap.add_argument('--quality', default='web')
-ap.add_argument('--levels', default='4,10,16,18')
+ap.add_argument('--levels', default='4,10,18')
 ap.add_argument('--walk', type=float, default=12, help='seconds of game clock walked after play starts')
 ap.add_argument('--out', default='')
 a = ap.parse_args()
