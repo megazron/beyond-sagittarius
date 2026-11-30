@@ -65,7 +65,7 @@ export class FireDrill {
     p.pos.copy(kneel); p.vel.set(0, 0, 0); p.facing = facing;
     p.model.root.position.copy(kneel); p.model.root.rotation.y = facing + Math.PI; p.model.root.updateMatrixWorld(true);
     this.z.setKneel(true, true);
-    this.z.setLimbs({ bend: 0.55 });
+    this.z.setLimbs({ bend: DRILL.bend });
   }
 
   /** Towards the pit from where he kneels (from the board, not from the model's heading: that trap framed his back). */

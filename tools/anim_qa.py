@@ -116,6 +116,18 @@ for r in rows:
         if r.get(m, 0) >= 3:
             ev = next((e for e in r.get('lapEv', []) if e['kind'] == m[:3]), None)
             fails.append(f"{r['scenario']} {m} {r[m]} >= 3 ({r['body']}{', ' + ev['hand'] + ' hand at ' + str(ev['at']) if ev else ''})")
+# an out-of-reach hold is a failure, not a pass (a rule, not a budget): the budget's holdErr is zeroed past 0.97 of the
+# arm's length, so a hand hovering 20 cm off a quern stone or a bow that moves on its own passed. A work scenario (they run
+# the scenes' own paths, the props moved by the scene and not by the hand) fails when, on a frame its target is out of
+# the arm's reach, the hand is more than 3 cm off it (reachErrCm, dev/animqa.ts)
+for r in rows:
+    if r['holdFree'] or not r['scenario'].startswith(WORK): continue
+    if r.get('reachErrCm', 0) > 3:
+        fails.append(f"{r['scenario']} out of reach: hand {r['reachErrCm']} cm off its hold, reach {r['reach']} ({r['body']}, {r.get('reachAt')})")
+# the same out of the work scenarios: reported, not gated (a spear or a stone in the hand rides the hand, nothing is seen
+# apart)
+far = sorted({r['scenario'] for r in rows if not r['holdFree'] and not r['scenario'].startswith(WORK) and r.get('reachErrCm', 0) > 3})
+if far: print('out of reach, not gated:', ', '.join(far))
 print(f'{len(fails)} over budget' + (':' if fails else ''))
 for f in fails: print('  ', f)
 sys.exit(1 if fails else 0)

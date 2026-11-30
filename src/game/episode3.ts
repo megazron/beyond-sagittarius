@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { QUERN, QUERN_GRIND, strokeAt, strokePlan, thatchLay } from '../characters/work';
+import { COMB, COMB_WIPE, QUERN, QUERN_GRIND, strokeAt, strokePlan, thatchLay } from '../characters/work';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { audio } from '../core/audio';
 import { t } from '../i18n';
@@ -1783,10 +1783,11 @@ export class Episode3 extends Episode2 {
     const mat = c.clone().addScaledVector(d, 1.0).addScaledVector(tn, -1.4); mat.y = this.h(mat.x, mat.z);
     const out = tn.clone().negate();
     // (he lies on his back, his head in the shelter's shade and the bad foot out towards them: owner, "Wen-Ka lies down")
-    this.placeFolk('wenka', mat.clone().addScaledVector(out, 0.42), mat.clone().addScaledVector(out, 2), false, out.clone().negate());
+    this.placeFolk('wenka', mat.clone().addScaledVector(out, COMB.foot), mat.clone().addScaledVector(out, 2), false, out.clone().negate());
     const hm = mat.clone().addScaledVector(out, 0.75).addScaledVector(d, 0.45); this.placeFolk('hohma', hm, mat, true);
-    const me = this.settle(mat.clone().addScaledVector(out, 0.9).addScaledVector(d, -0.55), mat, true, true);
-    const foot = mat.clone().addScaledVector(out, 0.42).add(v3(0, 0.06, 0));
+    // (work.ts COMB, anim_qa work_comb: from 0.9 m out and 0.55 m along, 0.73 m from the foot, the wiping hand fell short of it)
+    const me = this.settle(mat.clone().addScaledVector(out, COMB.out).addScaledVector(d, COMB.d), mat, true, COMB.heels);
+    const foot = mat.clone().addScaledVector(out, COMB.foot).add(v3(0, 0.06, 0));
     const mud = this.mesh(new THREE.SphereGeometry(0.05, 8, 6), std(0x4a3a2a, { roughness: 1 }), foot.clone()); mud.scale.set(1.3, 0.6, 1.8);
     const f = this.fwd(), r = this.right(f);
     // the comb in a leaf, in Hoh-Ma's two hands
@@ -1797,7 +1798,7 @@ export class Episode3 extends Episode2 {
     const holdComb = () => F.hohma.setHold({ L: { at: held.clone().addScaledVector(r, -0.07).add(v3(0, -0.01, 0)), fingers: r.clone(), palm: UP.clone(), radius: 0.03 }, R: { at: held.clone().addScaledVector(r, 0.07).add(v3(0, -0.01, 0)), fingers: r.clone().negate(), palm: UP.clone(), radius: 0.03 } });
     const boy = (): THREE.Vector3 => F.wenka.head.getWorldPosition(new THREE.Vector3());
     // wiped across with his fingers and lifted on the way back, wipe by wipe (was a 4 cm rub side to side at 0.5 Hz)
-    const wipe = strokePlan(0.83, { t0: 0.4, push: [0.4, 0.55], back: [0.35, 0.45], gap: [0.15, 0.35] });
+    const wipe = COMB_WIPE;
     const clean = (k: number, at: THREE.Vector3) => { const w = strokeAt(k, wipe), u = -0.045 + 0.09 * w.out; z.setHold({ R: { at: at.clone().addScaledVector(r, u).add(v3(0, 0.03 + 0.03 * w.lift, 0)), fingers: f.clone(), palm: UP.clone().negate(), radius: 0.02 }, L: { at: at.clone().addScaledVector(r, -0.09).add(v3(0, 0.02, 0)), fingers: f.clone(), palm: UP.clone().negate(), radius: 0.03 } }); };
     const beats: Beat[] = [
       // (GPU take EP3B A: from the camp side a reed roof filled half the frame; now from the open side, over the three of them)
@@ -1817,10 +1818,11 @@ export class Episode3 extends Episode2 {
       { key: 'e3.ds.truth', who: 'scientist', if: CHOSE('e3.dose', 'self'), shot: () => cover.close(z, -0.4, 1.0, 0.24), run: () => { z.setLookTarget(boy()); z.setFace({ frown: 0.5 }); } },
       { key: 'e3.ds.half', who: 'scientist', if: CHOSE('e3.dose', 'half'), shot: () => cover.close(z, 0.4, 1.0, 0.24) },
       // he cleans the boy's foot first (or shows her how, when he keeps the honey), Hoh-Ma holding him
-      // the foot from above the boy's shins, looking out past it to the hands (the camera stood in a body in the GPU take)
-      { hold: 3.6, shot: () => ({ from: foot.clone().addScaledVector(out, -0.55).addScaledVector(d, -0.1).add(v3(0, 0.42, 0)), to: foot.clone().addScaledVector(out, 0.08).add(v3(0, 0.04, 0)), fov: 32, push: 0.01, aperture: 0.004, lightAt: foot.clone().add(v3(0, 0.2, 0)) }), run: () => {
+      // the foot from the boy's other side, over his shins, his hands coming in to it from beyond (the camera stood in a body
+      // in a GPU take; from the mat's side, with him knelt in close and bent over the foot, his back filled the frame)
+      { hold: 3.6, shot: () => ({ from: foot.clone().addScaledVector(out, -0.12).addScaledVector(d, 0.45).add(v3(0, 0.42, 0)), to: foot.clone().addScaledVector(d, -0.06).add(v3(0, 0.04, 0)), fov: 32, push: 0.01, aperture: 0.004, lightAt: foot.clone().add(v3(0, 0.2, 0)) }), run: () => {
         comb.removeFromParent(); leaf.removeFromParent(); F.hohma.setHold(null); F.hohma.setLookTarget(foot); F.wenka.setLookTarget(foot);
-        S.anim(3.6, (k) => clean(k, foot)); audio.human('breath', 0.3);
+        if (COMB.bend) z.setLimbs({ bend: COMB.bend }); S.anim(3.6, (k) => clean(k, foot)); audio.human('breath', 0.3);
         S.after(2.0, () => { (mud.material as THREE.MeshStandardMaterial).color.setHex(0xc89a40); });
       } },
     ];

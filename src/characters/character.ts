@@ -155,7 +155,7 @@ export type CrewPose = 'swim' | 'float' | 'stand' | 'idle' | 'walk' | 'sit' | 'i
 /** sipElbow, sipHead: an elbow way at the lips and a turn of the face away from the cup's hand (both off: they cleared the
  *  eyes on one body and not the next). hairGround 0 lets the tails into the ground (A/B). plantBend, plantReach, plantWin,
  *  plantHold: planting's back bend (rad), its IK reach (m), the touch window and the time held at the soil (task k). */
-export const RIG_OPTS = { reach: true, lipsLetGo: 1, throwTame: 0.5, faceUp: 1, sipTip: 1.65, hairTurn: 1, contactEase: 9, sipYaw: -0.5, sipElbow: null as Dir | null, sipHead: 0, cupAlongSip: 0.6, cupFootSip: 0.018, cupPalm: 0.08, cupMax: 1.5, pocketReach: 1, hairGround: 1, plantBend: 0.5, plantReach: 0.6, plantWin: 0.24, plantHold: 0.08 };
+export const RIG_OPTS = { reach: true, lipsLetGo: 1, throwTame: 0.5, faceUp: 1, sipTip: 1.65, hairTurn: 1, contactEase: 9, sipYaw: -0.5, sipElbow: null as Dir | null, sipHead: 0, cupAlongSip: 0.6, cupFootSip: 0.018, cupPalm: 0.08, cupMax: 1.5, pocketReach: 1, hairGround: 1, plantBend: 0.5, plantReach: 0.6, plantWin: 0.24, plantHold: 0.08, fixHit: 0.03, fixTop: 0.12, fixRest: 0.1, fixLift: 0.22, fixBack: 0 };
 /** How far a strand's tip falls towards the ground as the head turns from upright, per metre of strand and per unit of
  *  change in the ground's direction seen from the head (hair.ts uDrop; times the strand's sway squared, at most 1.6) */
 const HAIR_DROP = 0.15;
@@ -1314,7 +1314,7 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
   const fingerPush = { L: new THREE.Vector3(), R: new THREE.Vector3() };
   const taskPushW = { L: 0, R: 0 };
   // a clip task's IK goal, followed with a lag so the hand eases into the contact (RIG_OPTS.contactEase per second)
-  const taskTgt = { L: new THREE.Vector3(), R: new THREE.Vector3() }, taskTgtOn = { L: false, R: false };
+  const taskTgt = { L: new THREE.Vector3(), R: new THREE.Vector3() }, taskTgtOn = { L: false, R: false }, plantX = { L: NaN, R: NaN };
   // at most this far per test point: a target given inside the chest with the fingers across it (reach_inside) pushed
   // the goal 10 cm and more sideways, the arm folded through the body (22.7 cm) and the hand jumped 30 cm
   const FINGER_PUSH_MAX = 0.04;
@@ -1445,7 +1445,9 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
   function reachFor(bs: Map<string, THREE.Bone>, spine1: THREE.Bone, chestB: THREE.Bone, dt: number) {
     root.updateWorldMatrix(true, true);
     root.getWorldQuaternion(RA.r); RA.ri.copy(RA.r).invert();
-    const ek = 1 - Math.exp(-dt * 6);
+    // (a hold put on at once is under a cut: the lean is there at once too; eased in from upright, the first frames of
+    // the bow drill and the clay jerked the forearm 5 cm: anim_qa e2_bowdrill, e2_coil)
+    const ek = holdSnap ? 1 : 1 - Math.exp(-dt * 6);
     // the chest: the turn about its own joint that brings the shoulders nearer their goals
     const ch = chestB.getWorldPosition(RA.c), want = RA.want.identity();
     for (let it = 0; it < 2; it++) for (const sd of ['L', 'R'] as const) {
@@ -1668,11 +1670,13 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     const u = strokeAt(T, 0.35, 1.0);
     // held up in front of the chest (no thing given) the blows are shorter, from the elbow more than the shoulder (a full
     // lift there took the right elbow into the chest)
-    const lift = T.at ? 0.22 : 0.15, back = T.at ? 0.05 : 0;
-    const rest = V2.copy(W).addScaledVector(side, 0.1).add(V1.set(0, 0.12, 0));
+    // (the lift's top straight over the work: drawn 5 cm back towards him, the elbow came in to the ribs at the top and
+    // stopped dead on the torso's guard, the forearm jerking 6 to 7 cm in a frame: anim_qa task_fix)
+    const lift = T.at ? RIG_OPTS.fixLift : 0.15, back = T.at ? RIG_OPTS.fixBack : 0;
+    const rest = V2.copy(W).addScaledVector(side, RIG_OPTS.fixRest).add(V1.set(0, 0.12, 0));
     if (u < 0) return out.copy(W).addScaledVector(side, 0.035).add(V1.set(0, 0.025, 0)).lerp(rest, 1 - smooth01((k - (T.dur - 0.7)) / 0.3));
-    const top = V3.copy(W).addScaledVector(side, T.at ? 0.12 : 0.14).addScaledVector(fwd, -back).add(V1.set(0, lift, 0));
-    const hit = out.copy(W).addScaledVector(side, 0.03).add(V1.set(0, 0.02, 0));
+    const top = V3.copy(W).addScaledVector(side, RIG_OPTS.fixTop + (T.at ? 0 : 0.02)).addScaledVector(fwd, -back).add(V1.set(0, lift, 0));
+    const hit = out.copy(W).addScaledVector(side, RIG_OPTS.fixHit).add(V1.set(0, 0.02, 0));
     if (u === 0) return hit.copy(rest);
     // lifted from the shoulder (0.4 s), the blow (0.28 s), a beat on the piece, back to rest (0.25 s), each eased at both
     // ends (over 0.09 s the wrist jumped 20 cm in a frame; back to rest in 0.14 s the forearm still jerked 6 cm: anim_qa)
@@ -1769,6 +1773,7 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
   let axesR: ReturnType<typeof handAxes> | null = null;
   // the elbow out to the side, down and a little forward, as one lifts a cup or a bite (x is outwards here)
   const ELBOW_MOUTH: Dir = [0.6, -1, 0.3];
+  const FIX_ELBOW: Dir = [1, -0.9, -0.3];
   const rimLocal = new Map<PropKind, { c: THREE.Vector3; n: THREE.Vector3; r: number }>();
   const MA = { qh: new THREE.Quaternion(), qb: new THREE.Quaternion(), q: new THREE.Quaternion(), r: new THREE.Quaternion(), t: new THREE.Quaternion(), m: new THREE.Matrix4(), l: new THREE.Matrix4(),
     a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), d: new THREE.Vector3(), n: new THREE.Vector3(), x: new THREE.Vector3(), y: new THREE.Vector3(), z: new THREE.Vector3(), h: new THREE.Vector3(), o: new THREE.Object3D(), fresh: true };
@@ -1952,6 +1957,10 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
         // rad the hand reached the soil (finger root 0.5 to 5 cm) but the body folded with the head under the chest
         // (renders ~/bs-cap/holds/lk_p); at 0.5 the finger root is 17 / 20 / 21 cm over the soil (Zenvik, Draxum, Nuvexa),
         // arm in torso 0 / 1.2 / 0 cm. The rest needs a deeper kneel (the hips lower), not more back
+        // the soil under the hand, on its own side (beside his knee): the bend and the reach go down and out to it, not in
+        // to the point's middle (bent towards the middle, Bolzar's hand swung in to 11 cm off his midline in front of his
+        // hips and out again: three turns there, anim_qa task_plant, the work-motion check)
+        if (pk && near > 0) { const sx = V5.set(1, 0, 0).transformDirection(root.matrixWorld); goal.addScaledVector(sx, -sx.dot(V3.copy(goal).sub(hd.getWorldPosition(V2)))); }
         if (T.kind === 'plant' && near > 0 && RIG_OPTS.plantBend > 0) reachBend(bs, up, lo, hd, goal, near * near * w);
         const f3 = bs.get(`finger3_1${sd}`), cur = hd.getWorldPosition(V2).clone(), fp = fingerPush[sd];
         const fd = f3 ? f3.getWorldPosition(V3).sub(cur) : null, pl = fd ? fd.length() : 0;
@@ -1962,7 +1971,13 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
         // planting: the seed goes in under the hand where the clip brings it down, beside his knee; IK takes it down and
         // out to the soil, not across his body to the point's middle (pulled across as the clip's hand swung out at the
         // soil, Bolzar's hand turned three times in front of his hips: anim_qa task_plant, the work-motion check)
-        if (pk) { const sx = V5.set(1, 0, 0).transformDirection(root.matrixWorld); d.addScaledVector(sx, -d.dot(sx)); }
+        // and held at the side it came down on while it is at the soil: the clip's own hand drifted 8 cm in towards his middle
+        // there and out again, the third turn in front of the hips (Bolzar, Nuvexa)
+        if (pk) {
+          const sx = V5.set(1, 0, 0).transformDirection(root.matrixWorld), lx = cur.dot(sx) - root.getWorldPosition(new THREE.Vector3()).dot(sx);
+          if (near > 0 && Number.isNaN(plantX[sd])) plantX[sd] = lx; else if (near <= 0) plantX[sd] = NaN;
+          d.addScaledVector(sx, -d.dot(sx) + (Number.isNaN(plantX[sd]) ? 0 : plantX[sd] - lx));
+        }
         if (d.length() > dmax) d.setLength(dmax);
         // the guard's own weight eased in time (taken from the push each frame it switched the arm from the clip's elbow to
         // the solve's in a frame or two: picking up jerked 10.7 cm on Lyrra)
@@ -1978,7 +1993,8 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
         continue;
       }
       if (sd === 'R' && T.prop && (T.kind === 'eat' || (T.kind === 'drink' && T.prop === 'cup'))) { mouthArm(bs, T, k, w, dt, up, lo, hd); continue; }
-      armTo(bs, sd, up, lo, hd, goal, w, dt);
+      // a blow: the elbow's way out kept the same (out, down and back) through the stroke
+      armTo(bs, sd, up, lo, hd, goal, w, dt, undefined, 0, 1, T.kind === 'fix' ? FIX_ELBOW : undefined);
     }
     // eyes on the work
     if ((T.wk ?? T.at) && T.kind !== 'gesture') { headLook(bs, (T.wk ?? T.at)!, w * 0.8); }

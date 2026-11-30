@@ -1,6 +1,5 @@
-import { E2_WORK, barkPeel, bowSaw, resinStir, strokeAt, strokePlan } from '../characters/work';
+import { E2_POSE, E2_WORK, HAFT, OCHRE_AT, OCHRE_GRIND, barkPeel, bowSaw, haftThrust, resinStir, strokeAt } from '../characters/work';
 
-const OCHRE = strokePlan(0.13, { t0: 0.2, push: [0.4, 0.55], back: [0.3, 0.4], gap: [0.1, 0.25] });
 import * as THREE from 'three';
 import { audio } from '../core/audio';
 import { t } from '../i18n';
@@ -398,22 +397,24 @@ export class Episode2 {
     if (n.id === 'haft') {
       const at = this.settleWork(2.3), f = this.fwd(), r = this.right(f);
       z.setKneel(false);
-      const log = this.mesh(new THREE.CylinderGeometry(0.16, 0.18, 1.2, 9).rotateZ(Math.PI / 2), std(0x4d3a2a), at.clone().addScaledVector(f, 1.25).add(v3(0, 0.16, 0)));
+      const log = this.mesh(new THREE.CylinderGeometry(0.16, 0.18, 1.2, 9).rotateZ(Math.PI / 2), std(0x4d3a2a), at.clone().addScaledVector(f, HAFT.log).add(v3(0, 0.16, 0)));
       log.rotation.y = z.root.rotation.y + Math.PI / 2;
       // the new spear in both hands: a knapped flint point in black resin glue, bound with the bark cord
       const sp = this.haftedSpear();
-      const pose = (butt: THREE.Vector3, dir: THREE.Vector3) => {
+      const pose = (butt: THREE.Vector3, dir: THREE.Vector3, snap = false) => {
         sp.position.copy(butt); sp.quaternion.setFromUnitVectors(UP, dir);
         z.setHold({
-          R: { at: butt.clone().addScaledVector(dir, 0.3), fingers: r.clone().negate(), palm: dir.clone().cross(r).normalize(), radius: 0.02, grasp: true },
-          L: { at: butt.clone().addScaledVector(dir, 0.58), fingers: r.clone(), palm: dir.clone().cross(r).normalize().negate(), radius: 0.02, grasp: true },
-        });
+          R: { at: butt.clone().addScaledVector(dir, HAFT.near), fingers: r.clone().negate(), palm: dir.clone().cross(r).normalize(), radius: 0.02, grasp: true },
+          L: { at: butt.clone().addScaledVector(dir, HAFT.far), fingers: r.clone(), palm: dir.clone().cross(r).normalize().negate(), radius: 0.02, grasp: true },
+        }, snap);
       };
       // held level at the waist first, the point out in front of him; then the test: a thrust down into the log
-      const hip = at.clone().addScaledVector(r, 0.15).add(v3(0, 1.1, 0)); // the butt by his right hip; both hands within reach (tools/anim_qa.py e2_haft)
-      const level = f.clone().add(v3(0, -0.03, 0)).normalize();
-      const aim = log.position.clone().add(v3(0, 0.08, 0)).sub(hip).normalize();
-      pose(hip, level);
+      // (work.ts HAFT, the same in anim_qa e2_haft: both hands within reach of the shaft through the thrust)
+      const hands = at.clone().addScaledVector(r, -HAFT.mid[0]).addScaledVector(f, HAFT.mid[2]).add(v3(0, HAFT.mid[1], 0)), mid = (HAFT.near + HAFT.far) / 2;
+      const level = f.clone().multiplyScalar(Math.cos(HAFT.toward)).addScaledVector(r, -Math.sin(HAFT.toward)).add(v3(0, -0.03, 0)).normalize();
+      const aim = log.position.clone().add(v3(0, 0.08, 0)).sub(hands).normalize();
+      const hip = hands.clone().addScaledVector(level, -mid);
+      pose(hip, level, true); // (under the cut: the spear in his hands from the first frame)
       const tip = () => sp.position.clone().addScaledVector(level, 1.86);
       this.scene([
         // an insert on the new head, from the side (from in front, the log stood between the lens and the point)
@@ -421,9 +422,9 @@ export class Episode2 {
         { hold: 2.0, shot: () => this.wide(at, 3.4, 0.8, 0.5), run: () => {
           z.setLookTarget(log.position);
           this.anim(1.6, (k) => {
-            const a = Math.min(1, k / 0.6), th = k < 0.95 ? 0 : Math.min(1, (k - 0.95) / 0.18);
+            const { a, th } = haftThrust(k);
             const dir = level.clone().lerp(aim, a).normalize();
-            pose(hip.clone().addScaledVector(dir, -0.1 * a + 0.22 * th), dir);
+            pose(hands.clone().addScaledVector(dir, HAFT.push * th - mid), dir);
           });
           this.after(1.2, () => audio.sample('cb_crack', 0.35));
         } },
@@ -457,9 +458,11 @@ export class Episode2 {
   /** The work before the panel: bark into strands, resin on a warm stone, the bow drill set up, clay into coils. */
   private workScene(kind: 'bark' | 'resin' | 'bow' | 'clay', open: () => void) {
     const z = this.z, at = this.settleWork(2.5), f = this.fwd(), r = this.right(f);
+    // knelt and bent over each work as anim_qa e2_* measures it (work.ts E2_POSE)
+    const P = E2_POSE[kind]; if (!P.heels) z.setKneel(true, false, true); if (P.bend) z.setLimbs({ bend: P.bend });
     // the clay further out: hands low at 0.42 m put his forearms into his belly (anim_qa e2_coil: 3.6 cm into the torso)
     // the resin and the bow drill further out too: at 0.42 m the bow hand sawed and the twig stirred over his lap
-    const work = at.clone().addScaledVector(f, kind === 'clay' ? 0.52 : kind === 'bark' ? E2_WORK.barkOut : E2_WORK.groundOut); if (kind === 'resin') work.addScaledVector(r, E2_WORK.resinSide);
+    const work = at.clone().addScaledVector(f, kind === 'clay' ? E2_POSE.clay.out : kind === 'bark' ? E2_WORK.barkOut : E2_WORK.groundOut); if (kind === 'resin') work.addScaledVector(r, E2_WORK.resinSide);
     work.y = this.h(work.x, work.z);
     const made: THREE.Object3D[] = [];
     const keep = <T extends THREE.Object3D>(o: T) => { made.push(o); return o; };
@@ -481,13 +484,17 @@ export class Episode2 {
       const resin = keep(this.mesh(new THREE.SphereGeometry(0.045, 10, 7), std(0xd88a1c, { roughness: 0.15, emissive: 0x4a2000 }), stone.position.clone().add(v3(0, 0.03, 0))));
       resin.scale.set(1, 0.5, 1);
       const twig = keep(this.mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.24, 5), std(0x5a4334), resin.position.clone().add(v3(0, 0.12, 0))));
+      const stir = (k: number, snap = false) => {
+        const st = resinStir(k), tip = resin.position.clone().add(v3(0, 0.01 + st.up, 0)).addScaledVector(f, st.f).addScaledVector(r, st.r);
+        const top = tip.clone().add(v3(0, 0.22, 0)).addScaledVector(f, -0.05);
+        twig.position.copy(tip.clone().lerp(top, 0.5)); twig.quaternion.setFromUnitVectors(UP, top.clone().sub(tip).normalize());
+        z.setHold({ R: { at: top, fingers: tip.clone().sub(top).normalize(), palm: r.clone().negate(), radius: 0.004, grasp: true } }, snap);
+      };
+      stir(0, true); // (settled under the scene's cut: the twig in his hand from its first frame)
       beats.push({ hold: 3.2, shot: () => this.handShot(resin.position, 0.65), run: () => {
         z.setLookTarget(resin.position);
         this.anim(3.2, (k) => {
-          const st = resinStir(k), tip = resin.position.clone().add(v3(0, 0.01 + st.up, 0)).addScaledVector(f, st.f).addScaledVector(r, st.r);
-          const top = tip.clone().add(v3(0, 0.22, 0)).addScaledVector(f, -0.05);
-          twig.position.copy(tip.clone().lerp(top, 0.5)); twig.quaternion.setFromUnitVectors(UP, top.clone().sub(tip).normalize());
-          z.setHold({ R: { at: top, fingers: tip.clone().sub(top).normalize(), palm: r.clone().negate(), radius: 0.004, grasp: true } });
+          stir(k);
           resin.material instanceof THREE.MeshStandardMaterial && resin.material.color.setHex(k > 1.6 ? 0x2a2420 : 0xd88a1c);
           resin.scale.set(1 + k * 0.08, 0.5 - k * 0.05, 1 + k * 0.08);
         });
@@ -515,30 +522,42 @@ export class Episode2 {
         from.y = Math.max(from.y, this.h(from.x, from.z) + 0.3);
         return { from, to: hands.clone(), fov: 40, push: 0.015, aperture: 0.004, lightAt: hands.clone() };
       };
+      const bowAt = (k: number, snap = false) => {
+        const w = bowSaw(k), hand = notch.clone().add(v3(0, E2_WORK.bowHand - 0.02, 0)).addScaledVector(r, E2_WORK.bowMid + w).addScaledVector(f, -0.02);
+        bow.position.copy(hand.clone().addScaledVector(r, -0.15)); bow.rotation.set(0, z.root.rotation.y, Math.PI * 0.72);
+        cordM.position.copy(hand.clone().addScaledVector(r, -0.22)); cordM.rotation.y = z.root.rotation.y;
+        spindle.rotation.y = k * 20;
+        z.setHold({ L: { at: top.clone().add(v3(0, 0.05, 0)), fingers: f.clone(), palm: UP.clone().negate(), radius: 0.03, grasp: true }, R: { at: hand, fingers: r.clone().negate(), palm: f.clone().negate(), radius: 0.008, grasp: true } }, snap);
+      };
+      // (settled under the scene's cut: the hands on the socket stone and the bow from its first frame; carried there
+      // from the kneel's own hands, the fingers went 4 cm into Lyrra's chest on the way: anim_qa e2_bowdrill)
+      bowAt(0, true);
       beats.push({ hold: 3.8, shot: bowShot, run: () => {
         z.setLookTarget(notch);
         this.anim(3.8, (k) => {
-          const w = bowSaw(k), hand = notch.clone().add(v3(0, E2_WORK.bowHand - 0.02, 0)).addScaledVector(r, E2_WORK.bowMid + w).addScaledVector(f, -0.02);
-          bow.position.copy(hand.clone().addScaledVector(r, -0.15)); bow.rotation.set(0, z.root.rotation.y, Math.PI * 0.72);
-          cordM.position.copy(hand.clone().addScaledVector(r, -0.22)); cordM.rotation.y = z.root.rotation.y;
-          spindle.rotation.y = k * 20;
-          z.setHold({ L: { at: top.clone().add(v3(0, 0.05, 0)), fingers: f.clone(), palm: UP.clone().negate(), radius: 0.03, grasp: true }, R: { at: hand, fingers: r.clone().negate(), palm: f.clone().negate(), radius: 0.008, grasp: true } });
+          bowAt(k);
           if (Math.random() < 0.05) audio.sample('wood', 0.12, { rate: 1.6 });
         });
       } });
-      beats.push({ key: 'e2.bd.2', who: 'scientist', shot: () => cover.mid(z, 0.6, 2.0) });
+      // (his face up off the work for the line: bent over the drill, from in front his head hid his hands and face)
+      beats.push({ key: 'e2.bd.2', who: 'scientist', shot: () => cover.mid(z, 0.6, 2.0), run: () => z.setLookTarget(this.ahead()) });
     } else {
       // a lump of tempered clay on a flat stone; coils laid ring on ring, the wall rising between his hands
       const pts = [v3(0.0, 0), v3(0.075, 0), v3(0.09, 0.04), v3(0.095, 0.1), v3(0.085, 0.16), v3(0.07, 0.2), v3(0.075, 0.22)].map((p) => new THREE.Vector2(p.x, p.y));
-      const pot = keep(this.mesh(new THREE.LatheGeometry(pts, 18), std(0x8e5a3e, { side: THREE.DoubleSide, roughness: 0.7 }), work.clone().add(v3(0, 0.01, 0))));
+      // (on a flat stone E2_POSE.clay.rise high: from the ground his hands did not reach the first coils)
+      const rise = E2_POSE.clay.rise;
+      if (rise > 0) { const st = keep(this.mesh(new THREE.CylinderGeometry(0.17, 0.19, rise, 9), std(0x77706a, { roughness: 0.95 }), work.clone().add(v3(0, rise / 2, 0)))); st.castShadow = true; }
+      const pot = keep(this.mesh(new THREE.LatheGeometry(pts, 18), std(0x8e5a3e, { side: THREE.DoubleSide, roughness: 0.7 }), work.clone().add(v3(0, 0.01 + rise, 0))));
       pot.scale.set(1, 0.1, 1);
       beats.push({ hold: 4, shot: () => this.handShot(pot.position.clone().add(v3(0, 0.1, 0)), 0.7), run: () => {
         z.setLookTarget(pot.position);
-        this.anim(4, (k) => {
+        const coil = (k: number, snap = false) => {
           const hgt = Math.min(1, 0.1 + k / 3.6); pot.scale.set(1, hgt, 1);
           const y = 0.03 + 0.2 * hgt, c = pot.position.clone().add(v3(0, y, 0));
-          z.setHold({ L: { at: c.clone().addScaledVector(r, -0.1), fingers: f.clone(), palm: r.clone(), radius: 0.01 }, R: { at: c.clone().addScaledVector(r, 0.1).addScaledVector(f, Math.sin(k * 6) * 0.02), fingers: f.clone(), palm: r.clone().negate(), radius: 0.01 } });
-        });
+          z.setHold({ L: { at: c.clone().addScaledVector(r, -0.1), fingers: f.clone(), palm: r.clone(), radius: 0.01 }, R: { at: c.clone().addScaledVector(r, 0.1).addScaledVector(f, Math.sin(k * 6) * 0.02), fingers: f.clone(), palm: r.clone().negate(), radius: 0.01 } }, snap);
+        };
+        coil(0, true); // (settled under the cut: the hands on the clay from the first frame)
+        this.anim(4, (k) => coil(k));
       } });
     }
     this.scene(beats, () => { for (const o of made) o.removeFromParent(); this.clearHands(); open(); });
@@ -855,9 +874,9 @@ export class Episode2 {
       { hold: 4.6, shot: () => ({ from: five.clone().addScaledVector(back, -1.6).addScaledVector(side, -1.4).add(v3(0, -0.1, 0)), to: five.clone().addScaledVector(side, -0.6), push: 0.12, lightAt: five.clone().addScaledVector(side, -0.4) }), run: () => { z.setProp(null); z.setFace(null); z.setLookTarget(five); } },
       { hold: 2.4, shot: () => ({ from: five.clone().addScaledVector(back, -0.75), to: five, push: 0.03, aperture: 0.004, lightAt: five }) },
       // ochre: a soft red stone ground on a flat one with fat
-      { hold: 2.8, shot: () => this.handShot(me.clone().addScaledVector(this.fwd(), 0.4).add(v3(0, 0.05, 0)), 0.7), run: () => this.grind(me) },
+      { hold: 2.8, shot: () => this.handShot(me.clone().addScaledVector(this.fwd(), OCHRE_AT.out - 0.1).add(v3(0, 0.05, 0)), 0.7), run: () => this.grind(me) },
     ], () => {
-      this.clearHands(); this.ochre?.forEach((o) => o.removeFromParent());
+      this.clearHands(); this.ochre?.forEach((o) => o.removeFromParent()); this.ochreRock?.removeFromParent(); this.ochreRock = null;
       this.set('inv.ochre'); this.ui.toast(t('e2.learn.ochre'));
       // out on the brow above the lake: a cairn, and what he paints on it
       const c = this.buildCairn(false);
@@ -872,17 +891,21 @@ export class Episode2 {
       ], () => { this.clearHands(); this.set('e2.cairnDone'); void stand; if (guided) { const home = this.L.camp.clone().add(v3(9, 0, 7)); home.y = this.h(home.x, home.z); this.npcs.pin('local', null, 0, home); } });
     });
   }
-  private ochre: THREE.Mesh[] | null = null;
+  private ochre: THREE.Mesh[] | null = null; private ochreRock: THREE.Mesh | null = null;
   private grind(me: THREE.Vector3) {
     const f = this.fwd(), r = this.right(f), z = this.z;
-    const base = me.clone().addScaledVector(f, 0.5); base.y = this.h(base.x, base.z);
+    const base = me.clone().addScaledVector(f, OCHRE_AT.out); base.y = this.h(base.x, base.z);
+    // knelt and bent over a slab on a low flat rock (work.ts OCHRE_AT, anim_qa work_ochre: on the ground half a metre out,
+    // knelt up, his hands stopped 40 cm short of it)
+    z.setKneel(true, OCHRE_AT.heels, true); if (OCHRE_AT.bend) z.setLimbs({ bend: OCHRE_AT.bend });
+    if (OCHRE_AT.rise > 0) { const rock = this.mesh(new THREE.DodecahedronGeometry(0.2, 0), std(0x6b665e, { roughness: 0.95, flatShading: true }), base.clone().add(v3(0, OCHRE_AT.rise - 0.2 * 0.5, 0))); rock.scale.set(1.1, 0.5, 1.0); this.ochreRock = rock; base.y += OCHRE_AT.rise; }
     const slab = this.mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.05, 9), std(0x77706a), base.clone().add(v3(0, 0.025, 0)));
     const ochre = this.mesh(new THREE.DodecahedronGeometry(0.035, 0), std(0xa8381e, { roughness: 0.9 }), base.clone().add(v3(0, 0.08, 0)));
     const smear = this.mesh(new THREE.CircleGeometry(0.06, 12), new THREE.MeshBasicMaterial({ color: 0x9a2e18 }), base.clone().add(v3(0, 0.052, 0))); smear.rotation.x = -Math.PI / 2; smear.scale.setScalar(0.2);
     this.ochre = [slab, ochre, smear];
     this.anim(2.8, (k) => {
       // ground out on the slab in pushes away from him, each its own length, and drawn back (was a circle at 0.8 Hz)
-      const st = strokeAt(k, OCHRE), p = base.clone().add(v3(0, 0.08, 0)).addScaledVector(f, -0.04 + 0.08 * st.out).addScaledVector(r, 0.02 * Math.sin(Math.PI * st.out));
+      const st = strokeAt(k, OCHRE_GRIND), p = base.clone().add(v3(0, 0.08, 0)).addScaledVector(f, -0.04 + 0.08 * st.out).addScaledVector(r, 0.02 * Math.sin(Math.PI * st.out));
       ochre.position.copy(p); smear.scale.setScalar(0.2 + k * 0.28);
       z.setHold({ R: { at: p.clone().add(v3(0, 0.03, 0)), fingers: f.clone(), palm: UP.clone().negate(), radius: 0.03, grasp: true }, L: { at: base.clone().add(v3(0, 0.06, 0)).addScaledVector(r, -0.17), fingers: f.clone(), palm: UP.clone().negate(), radius: 0.02 } });
     });

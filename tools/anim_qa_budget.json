@@ -854,6 +854,33 @@
    "mouthCm": 1.0,
    "skinPx": 30,
    "clothPx": 150
+  },
+  "work_quern": {
+   "armPenCm": 1.0,
+   "handPenCm": 1.0,
+   "meshInCm": 1.0,
+   "jerkCm": 4.5,
+   "holdErrCm": 1.0,
+   "propGapCm": 1.0,
+   "mouthCm": 1.0
+  },
+  "work_comb": {
+   "armPenCm": 1.0,
+   "handPenCm": 1.0,
+   "meshInCm": 1.0,
+   "jerkCm": 4.1,
+   "holdErrCm": 1.0,
+   "propGapCm": 1.0,
+   "mouthCm": 1.0
+  },
+  "work_ochre": {
+   "armPenCm": 1.0,
+   "handPenCm": 1.0,
+   "meshInCm": 1.0,
+   "jerkCm": 1.8,
+   "holdErrCm": 1.0,
+   "propGapCm": 1.0,
+   "mouthCm": 1.0
   }
  },
  "known": {
