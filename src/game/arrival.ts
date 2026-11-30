@@ -132,6 +132,8 @@ export class Arrival {
   private r: THREE.Vector3; private f: THREE.Vector3; private u = new THREE.Vector3(0, 1, 0);
   private hipsH = 0.93;
   private temp: THREE.Object3D[] = [];
+  /** The scene fill (def.fill): kept in the stage, put out when the arrival ends. */
+  private fill: THREE.PointLight | null = null;
   private fallers: { o: THREE.Object3D; d: Faller }[] = [];
   private dust: { pts: THREE.Points; v: Float32Array; p: Float32Array; born: number } | null = null;
   private streak: THREE.Mesh | null = null;
@@ -168,7 +170,9 @@ export class Arrival {
       const mat = new THREE.MeshBasicMaterial({ color: this.def.streak.color, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
       this.streak = this.ctx.add(new THREE.Mesh(g, mat)) as THREE.Mesh; this.streak.visible = false;
     }
-    if (this.def.fill) { const L = new THREE.PointLight(this.def.fill.color, this.def.fill.i, 9, 1.4); L.position.copy(this.ctx.P(this.def.fill.at)); this.ctx.add(L); }
+    // (the fill stays in the stage, put out at the end: removed, the light set changed as play began and everything in view
+    // built its programs again, on screen, walk_programs at level 16)
+    if (this.def.fill) { const L = new THREE.PointLight(this.def.fill.color, this.def.fill.i, 9, 1.4); L.position.copy(this.ctx.P(this.def.fill.at)); this.ctx.add(L, true); this.fill = L; }
     b.root.visible = true;
     this.update(0);
   }
@@ -368,6 +372,7 @@ export class Arrival {
     { const e = new THREE.Euler().setFromQuaternion(b.root.quaternion, 'YXZ'); b.root.rotation.set(0, e.y, 0); }
     // the airless stages keep their own sound in play
     if (!this.def.air) audio.vacuum(false);
+    if (this.fill) { this.fill.intensity = 0; this.fill = null; }
     for (const o of this.temp) { o.parent?.remove(o); o.traverse((c) => { const m = c as THREE.Mesh; m.geometry?.dispose?.(); const mat = m.material as THREE.Material | THREE.Material[] | undefined; if (Array.isArray(mat)) mat.forEach((x) => x.dispose()); else mat?.dispose?.(); }); }
     this.temp = [];
     for (const { o, d } of this.fallers) if (d.stays) { o.visible = true; o.traverse((c) => { const m = (c as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m?.userData?.hot) m.emissiveIntensity = 0; }); }
