@@ -1696,9 +1696,8 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
         // back up to his side, not in front of his hips (coming back to the middle of the belt, the reach down, the
         // press and the return counted three turns in front of the pelvis: anim_qa task_plant, task_putdown)
         if (k > 0.55) { const r = smooth01((k - 0.55) / 0.35); reach.lerp(V2.copy(hip).setY(waistY + 0.1).addScaledVector(fwd, 0.18).addScaledVector(side, 0.27), r); }
-        // planting: one push into the soil, forwards (a 2 Hz wiggle there read as a rub; a press down and up was two
-        // more turns of the hand)
-        if (T.kind === 'plant' && k > 0.3 && k < 0.6) reach.addScaledVector(fwd, Math.sin(((k - 0.3) / 0.3) * Math.PI) * 0.03);
+        // planting: the clip's own press (a 2 Hz wiggle there read as a rub; a press of its own, down and up or in and
+        // out, was two more turns of the hand in front of his hips: anim_qa task_plant)
         return reach;
       }
       case 'drink': {
@@ -1959,7 +1958,7 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
         const pg = cur.clone(); if (fd && pl > 1e-4) holdOut(bs, pg, fd.normalize(), pl * 2);
         fp.lerp(pg.sub(cur), 1 - Math.exp(-dt * 18));
         const push = fp.length();
-        const d = near > 0 ? V3.copy(goal).sub(cur) : V3.set(0, 0, 0), dmax = T.kind === 'plant' ? RIG_OPTS.plantReach : 0.12;
+        const d = near > 0 ? V3.copy(goal).sub(cur) : V3.set(0, 0, 0), dmax = T.kind === 'plant' ? RIG_OPTS.plantReach : T.kind === 'putdown' ? 0.2 : 0.12;
         if (d.length() > dmax) d.setLength(dmax);
         // the guard's own weight eased in time (taken from the push each frame it switched the arm from the clip's elbow to
         // the solve's in a frame or two: picking up jerked 10.7 cm on Lyrra)
