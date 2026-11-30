@@ -24,6 +24,13 @@ Owner: most of Zenvik's task motions read as something else entirely (a rubbing 
   it lay across his lap with the flake stroked in front of his hips at 1.6 Hz); Episode Two resin at his right knee in
   draws (a circle in front of his lap); Episode Three quern (him and Hoh-Ma), crust scrape (was a saw tooth), comb wipe
   and thatch laid bundle by bundle (was a steady sweep; the beats' clocks now run on across the cuts).
+- STATE (2026-11-30 ~02:00, NOT landed): branch taskanim4 on main 1616a5ed (main has moved on since: pilot hands;
+  rebase before landing). Last local anim_qa (893fd83a, ~/bs-cap/taskanim3/exp_c1.log) had 5 over: stone_knap holdErr,
+  e2_bark jerk, e2_bowdrill meshIn/jerk (all at the hold's first frames; e2f7fdbf takes the work up as the scenes do,
+  NOT yet measured) and task_plant lapStroke 3 on Bolzar (the plant clip's own motion; NOT solved: the R hand stays in
+  the box the whole task, x -0.26..-0.11). Every other gate passed on 893fd83a. No budget raised.
+- GPU (A500): before/after clips of L3 knapping, L4 drill, L6 spear and vine, L17 quern and a studio reel sent to
+  Downloads/BS_Game_v1.1/task_anims with NOTES.md. L16 thatch, ditch and L19 sowing were not reached by cheat jumps.
 - PARALLEL WORK: pods16 (landed) edited drill.ts's catch sequence; I changed the board's distance, the rub and
   drillShot (merged, both kept). City (cityfix6) uses 'use' steps: workGoal keeps `at` within 0.42 to 0.62 m in front
   of the hips at its own height (under the belt at least 0.52 m out).
