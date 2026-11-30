@@ -247,6 +247,16 @@ body.touch .vitals { bottom: auto; top: calc(var(--safe-t) + 76px); inset-inline
 /* the toasts beside the vitals, under the goal: at 112 px (under the vitals) they sat inside the left stick's touch area on a
    phone held landscape (the stick takes the lower 70 % of the left half; GPU mobile L20) */
 body.touch .toasts { bottom: auto; top: calc(var(--safe-t) + 62px); inset-inline-start: calc(var(--safe-l) + 160px); max-width: min(420px, 100vw - 300px); }
+/* ...but not over the goal's own words: while the goal flares its description runs on under the title, and at 844 x 390
+   "The ground trembles" lay over it (GPU take phone9 pl9, level 10). Landscape: the goal kept to a narrower column and the
+   toasts beside it, short of the minimap and the buttons; portrait: the toasts under the goal's longest description */
+@media (orientation: landscape) {
+  body.touch .quest { max-width: min(340px, 40vw); }
+  body.touch .toasts { inset-inline-start: calc(var(--safe-l) + 30px + min(340px, 40vw)); max-width: max(160px, 100vw - var(--safe-l) - 30px - min(340px, 40vw) - var(--safe-r) - 190px); }
+}
+@media (orientation: portrait) {
+  body.touch .toasts { top: calc(var(--safe-t) + 156px); inset-inline-start: calc(var(--safe-l) + 16px); max-width: calc(100vw - 32px - 130px); }
+}
 body.touch .hint { bottom: calc(var(--safe-b) + 150px); font-size: 17px; }
 body.touch .prompt { pointer-events: none; }
 
@@ -581,6 +591,24 @@ body:has(#hud:not(.hidden) #tutorial:not(.hidden)) .subtitle { bottom: calc(var(
 @media (max-height: 520px) and (orientation: landscape) { body.touch:has(#hud:not(.hidden)) .subtitle { max-width: min(58vw, calc(100vw - 2 * (max(var(--safe-l), var(--safe-r)) + 178px))); } }
 @media (max-width: 760px) and (orientation: portrait) { body.touch:has(#hud:not(.hidden)) .subtitle { bottom: calc(var(--safe-b) + 58px + 2 * var(--joy-r, 56px) + 24px); } }
 body.touch:has(#hud:not(.hidden) #tutorial:not(.hidden)) .subtitle { bottom: calc(var(--safe-b) + 214px); }
+/* a phone held upright: the menu's tabs (Game, Map, ... The Ledger) sit at the bottom, over Close, where the thumb is;
+   the page scrolls on its own between the top and the tabs. At the top of an 844-high screen they were a stretch for one
+   hand. The Ledger's PATH / QUESTIONS switch stays at the bottom of its page too. (tools/phone_layout.py checks both.) */
+@media (max-width: 760px) and (orientation: portrait) {
+  .modal-card:has(> .menu-top .main-tabs) { overflow: hidden; padding-bottom: 0; }
+  .modal-card:has(> .menu-top .main-tabs) > .menu-page { order: 1; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: thin; padding-bottom: 8px; }
+  .modal-card:has(> .menu-top .main-tabs) > .menu-top { order: 2; margin: 0 -14px; padding: 6px 14px 0; border-bottom: 0; border-top: 1px solid var(--faint); background: rgba(8, 7, 5, 0.95); }
+  .modal-card:has(> .menu-top .main-tabs) > .menu-foot { order: 3; position: static; margin: 0 -14px; padding: 0 14px calc(var(--safe-b) + 4px); background: rgba(8, 7, 5, 0.95); }
+  .main-tabs { justify-content: center; }
+  .main-tabs .tab { min-height: 44px; border-bottom: 0; border-top: 2px solid transparent; }
+  .main-tabs .tab.active { border-top-color: var(--accent); }
+  .modal-card:has(> .menu-top .main-tabs) > .menu-page:has(.map) { height: auto; display: flex; flex-direction: column; }
+  .menu-page:has(.map) > .map { flex: 1 1 auto; height: auto; }
+  .menu-page:has(> .my-switch) { display: flex; flex-direction: column; }
+  .menu-page > .my-pathv, .menu-page > .my-board { order: 1; }
+  .menu-page > .my-switch { order: 2; position: sticky; bottom: 0; z-index: 2; flex: none; margin: 12px auto 0; background: rgba(8, 7, 5, 0.92); }
+  .menu-page > .my-switch button { min-height: 44px; }
+}
 @media (max-height: 520px) and (orientation: landscape) {
   body:has(#hud:not(.hidden) #tutorial:not(.hidden)) .subtitle, body.touch:has(#hud:not(.hidden) #tutorial:not(.hidden)) .subtitle { bottom: calc(var(--safe-b) + 128px); }
 }
