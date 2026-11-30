@@ -53,6 +53,9 @@ Downloads/BS_Game_v1.1/phone_perf/.
   after its arrival: a material drawn both plain and in an instanced batch (key bit 0 of the layer mask: ibatch.ts makes the
   batch later), materials whose texture arrived after the compile ('uv' at field 7), a body's depth program with its 11
   morphs. Each is small (no long frame on the GPU take), so 16 is not in the CI list.
+- main.ts draw(): the world is not drawn while "previously" (board.ts playRecap) covers the screen, until its still fades
+  ('out'). mystery_smoke's recap failed three times on CI with my warm-ups in (the skip's 1 s removal timer waited behind
+  multi-second software-GL frames under the still); it never failed locally, throttled or not.
 - Known flakes seen on my runs: levels_smoke "inventory did not open" and once "Tovik did not overpay" (passed on rerun).
 
 ## 2026-11-29 phone + performance pass, batch 1 (phone agent: worktree ~/bs-phone, branches phone1..phone5; ~/bs-cap/phone1)
