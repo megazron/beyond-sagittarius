@@ -7,13 +7,56 @@ and owns scenes, dialogue, choices, cutscenes and voices; I do not edit its file
 Read first: `MECHANICS_NOTES.md` (why the rules are what they are), then `src/combat/index.ts` (the API).
 
 ## Parallel work (2026-11-29)
-- PHONE + PERFORMANCE pass (phone agent: worktree ~/bs-phone, branches phone1.., captures ~/bs-cap/phone1). I own: the
+- PHONE + PERFORMANCE pass (phone agent: worktree ~/bs-phone, branches phone1..phone10, captures ~/bs-cap/phone1, phone9). I own: the
   quality presets and their choice (src/core/quality.ts, the Low preset), the frame cap and the hidden/paused draw
   throttle (main.ts frame()), renderer perf settings, the touch controls' layout (src/ui/touch.ts, body.touch CSS for the
   subtitle), loading/warm-up timing where it is not a scene's own code, perf_gate budgets (never raised) and the phone
   checks in CI (perf_gate_low, phone_layout). The prompt and toasts off the left stick are the glitch agent's (e8fc97d0),
   not mine. I stay out of city/districts/shops, cockpit IK, levels/cutscenes/crew holds, i18n beyond the three Settings
   strings I added (settings.qualityLow, settings.fpsCap, settings.fpsAuto, en/hi/ur/hl) and src/narrator.
+
+## 2026-11-30 phone + performance pass, batch 2 (phone agent: worktree ~/bs-phone, branch phone10 (phone9 = the work before the squash onto main); kit ~/bs-cap/phone9)
+NOT signed off. The gates are green on the landed sha; that is all it says. Clips and NOTES_phone_perf_2.md:
+Downloads/BS_Game_v1.1/phone_perf/.
+- WEB WALKING STALLS, the cause: world/water.ts reflect() hid the camp (and with it the fire's two point lights) for the
+  mirror pass, so every lit material had a second program for a light set two point lights short, built inside
+  world.update (the "tick" of the hitch) the first time a body or prop came into the reflection. The mirror now hides
+  everything but the lights (leaveOut). The atmo in the keys was a red herring. A program key holds the light counts:
+  never hide or add a light for a side pass, and keep a scene's lamps in it with intensity 0 rather than removing them
+  (arrival.ts's fill light does that now).
+- Warm-ups (main.ts): prewarmHidden(sc, cam, ms) compiles with what a scene holds hidden shown for the compile only (not a
+  hidden group with a light in it); warmFrame(sc, cam, ao) is one 96x54 off-screen frame through the post chain with the
+  shadow map redrawn, hidden things shown, culling off and the people's meshes casting (a body casts only near you; its
+  shadow's depth program has its own morph count): shadow depth programs, buffers and texture uploads. Used on
+  Continue (with npcs.prepare() first), the Vault, the opening jumps (the lounge: warmed once cine.staged, clock held by
+  cineWarm) and a small stage's arrival (deferred a microtask so an arrival's own things exist; the city keeps main's
+  background warm). The atmosphere is patched into what is shown every frame before world.update (patchShownFog,
+  traverseVisible); NOT via Object3D.prototype.onBeforeRender: core/merge.ts and ibatch.ts treat a mesh whose hook is not
+  the prototype's as unmergeable (the Low city went to 1399 draws in perf_gate_low).
+- CI walk_programs (tools/walk_programs.py): levels 4, 10 and 18 at Web, play with no black, a walk
+  on the game's clock; fails on any program built in a seen frame (__bs.builtInView, kept by hitchFrame). __bs.lightSet()
+  lists the drawn scene's lights.
+- GPU results (A500, 1280x720 Web, the landed code less the last two small commits): no long frame in view at levels 2, 4,
+  7, 10, 15, 16, 18, 20, 21; 0 programs built while walking; walking worst 19 to 50 ms. Lounge jump worst 18 ms (0.95 s
+  of work under the black), Vault worst 133 ms. Arrivals at 16 and 21 are 1.3 and 2.0 s under black (a little longer
+  than before: more is compiled there).
+- Portrait phones: the menu's tabs and the Ledger's PATH / QUESTIONS switch at the bottom (style.css, the block after the
+  touch subtitle rules); toasts beside the goal (landscape, goal column min(340px, 40vw)) or under it (portrait).
+  tools/phone_layout.py checks the thumb zone, a toast over the flared goal, the Map page and Close.
+- Scenes: level 20's sprout insert from the field's outer edge; level 15's cracked pot half out of the flood with a wider
+  insert. lensFrame (main.ts) counts a scene camera inside the story's solid props (Box and Cylinder meshes under the
+  camp and the episodes' props, 4 cm margin); cheat_smoke fails on it like a rock.
+- Still wrong (details in the notes): Close on the portrait Map page did not take in the GPU take (works in the layout
+  check); the portrait menu and codex buttons are top right; level 20's play camera went into the rock shelter's
+  overhang for a third of a second; level 21's arrival has two very close shots on her coat; furrows read as planks.
+- NOT FIXED: level 16's stage (walk_programs --levels 16, ~/bs-cap/phone9/l16probe.py) still builds 7 programs in play
+  after its arrival: a material drawn both plain and in an instanced batch (key bit 0 of the layer mask: ibatch.ts makes the
+  batch later), materials whose texture arrived after the compile ('uv' at field 7), a body's depth program with its 11
+  morphs. Each is small (no long frame on the GPU take), so 16 is not in the CI list.
+- main.ts draw(): the world is not drawn while "previously" (board.ts playRecap) covers the screen, until its still fades
+  ('out'). mystery_smoke's recap failed three times on CI with my warm-ups in (the skip's 1 s removal timer waited behind
+  multi-second software-GL frames under the still); it never failed locally, throttled or not.
+- Known flakes seen on my runs: levels_smoke "inventory did not open" and once "Tovik did not overpay" (passed on rerun).
 
 ## 2026-11-29 phone + performance pass, batch 1 (phone agent: worktree ~/bs-phone, branches phone1..phone5; ~/bs-cap/phone1)
 NOT signed off. The gates are green on the landed sha; that is all it says.
@@ -36,7 +79,7 @@ NOT signed off. The gates are green on the landed sha; that is all it says.
   under 17.5 ms, but the A500 is far stronger than a phone. Mobile draws: L11 510, L5 309, L17 294 (portrait L17 458,
   L14 398, L20 368: portrait's wider view draws more), L18 265, L7 259; city 61-217. Stops on arrival under black: L19
   2.1 s, L21 1.8 s, L16 1.7 s. VISIBLE: open.lounge jump 4.1 s (22 programs) and the Vault 2.3 s (narrator) at cover 0.
-- WEB WALKING STALLS (the worst thing found; NOT fixed): plan_web, 1280x720 Web preset, 10 s autoWalk after each jump:
+- WEB WALKING STALLS (the worst thing found; fixed in batch 2 above: the mirror's light set, not the atmo): plan_web, 1280x720 Web preset, 10 s autoWalk after each jump:
   VISIBLE (cover 0) stalls of 1.2 to 2.7 s a few seconds into play at L2, L4, L7, L10, L15, L16, L18, L20, L21, each 4 to
   11 new programs whose keys end in '|atmo' (crew-skin1u|atmo, sway-hair|atmo, nearfade|atmo...). Mobile does not show
   them (no atmo on phones). Suspect: world.ts patchSceneFog's 2 s tick patches materials that came into the scene after
@@ -45,7 +88,7 @@ NOT signed off. The gates are green on the landed sha; that is all it says.
 - MEMORY: headless, fresh page, Mobile: L1 358 MB heap (318 after gc), L4 337 (317). GPU long session at L14 walking 9
   min: heap 318-341 MB, GPU geometries flat at 737. (The GPU take's first scenes read 1 GB: the previous page not yet
   collected; not a leak.) The city half of the soak did not run (the capture ended early).
-- STILL WRONG: the Ledger's tabs at the top of a portrait phone are a stretch for one hand; level 20's harvest scene has a
+- STILL WRONG (both fixed in batch 2): the Ledger's tabs at the top of a portrait phone are a stretch for one hand; level 20's harvest scene has a
   shot from inside the planks (scene code); clips and notes: Downloads/BS_Game_v1.1/phone_perf/.
 ## 2026-11-30 task motions, second pass (taskanim5: worktree ~/bs-taskanim5, branch taskanim5; probes, variants and clips ~/bs-cap/taskanim5)
 Owner: "Most of the tasks Zenvik is doing look more like he is masturbating rather than the tasks" and "Properly look for
