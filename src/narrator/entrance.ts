@@ -178,7 +178,9 @@ export class WritingHand {
     this.quill.updateWorldMatrix(true, false);
     this.quill.localToWorld(this.nibW.set(0, -0.022, 0));
     const err = this.goal.clone().sub(this.nibW);
-    if (err.length() < 0.5) this.off.addScaledVector(err, 0.35);
+    // (v6: at most 6 mm a frame: corrected by 35% of a 20 to 40 cm error while
+    // the arm was still on its way, the target jumped 10 cm a frame and the hand with it, JUNO and ST probe v5f)
+    if (err.length() < 0.5) this.off.add(err.multiplyScalar(0.35).clampLength(0, 0.006));
     this.off.clampLength(0, 0.22);
     this.at.copy(this.goal).add(this.off);
   }
