@@ -533,6 +533,13 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
   const pf: PFoot[] = [0, 1].map(() => ({ lock: false, heel: false, y0: 0, toe0: new THREE.Vector3(), since: 0, swung: false, p: new THREE.Vector3(), yaw: 0, off: new THREE.Vector3(), offV: new THREE.Vector3(), offYaw: 0, offYawV: 0, step: null, prev: null }));
   let plantOn = false, plantW = 0, plantLow = Infinity, plantToeLow = Infinity, plantYaw = 0, plantYawRate = 0;
   const kneeCap: { L: number | null; R: number | null } = { L: null, R: null };
+  // (narrator) the hips raised over the clip's (world m), the planted feet kept where they stand: the knees straighten
+  let hipsLift = 0;
+  // (narrator) a foot's ball kept on a level ring (a stool's footring): its centre at the ring's top, radius, and how far
+  // the toe joint sits over what it stands on; the point on the ring is picked once, where the foot first comes to it
+  type FootRest = { c: THREE.Vector3; r: number; sole: number };
+  const footRest: { L: FootRest | null; R: FootRest | null } = { L: null, R: null }, frW = { L: 0, R: 0 };
+  const frAt: { L: THREE.Vector3 | null; R: THREE.Vector3 | null } = { L: null, R: null };
   const trackPos = new THREE.Vector3();
   let tracked = false, trackYaw = 0, groundSpeed = 0, yawRate = 0, gaitOn = false, eyeY = 0;
   const lastPos = new THREE.Vector3(), swing = new THREE.Vector3(), swingV = new THREE.Vector3(), tmp = new THREE.Vector3();
@@ -1125,7 +1132,10 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     }
   }
   /** Hands and forearms never sink into the torso: the upper arm swings out just enough to clear it. */
-  function keepArmsOut(bs: Map<string, THREE.Bone>) {
+  // (filmed performances: the swing out is eased, two first-order stages, per arm: taken whole each frame, a walking
+  // narrator's swinging hand was knocked out at the hip and let go twice a stride, 5 to 7 cm a frame, JUNO probe v5f)
+  const kaA = { L: new THREE.Quaternion(), R: new THREE.Quaternion() }, kaB = { L: new THREE.Quaternion(), R: new THREE.Quaternion() };
+  function keepArmsOut(bs: Map<string, THREE.Bone>, dt = 1 / 30) {
     if (!torsoR && !torsoBody.length) return;
     root.updateWorldMatrix(true, true);
     // world matrices are fresh from the update above: read positions straight off them, no walk up the parents
@@ -1164,7 +1174,7 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     const own = limbs?.ownArms ?? armOwner;
     for (const s of ['L', 'R']) {
       if (own === 'both' || own === s) continue; // an external pose owner has these arms (claimArms, Limbs.ownArms)
-      const upper = bs.get(`upperarm${s}`)!, sh = wp(upper);
+      const upper = bs.get(`upperarm${s}`)!, sh = wp(upper), q0 = upper.quaternion.clone();
       let turned = 0;
       for (let it = 0; it < 7 && turned < .7; it++) {
         let worst = 0, at: THREE.Vector3 | null = null, axisPt: THREE.Vector3 | null = null;
@@ -1189,6 +1199,11 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
         const ang = Math.min(.5, .7 - turned, worst / Math.max(.2, arm.length()) * 1.3); turned += ang;
         worldRotate(upper, new THREE.Quaternion().setFromAxisAngle(axis.normalize(), ang));
         upper.updateWorldMatrix(false, true);
+      }
+      if (filmed) {
+        const sd = s as 'L' | 'R', want = upper.quaternion.clone().multiply(q0.clone().invert()), k = 1 - Math.exp(-Math.max(dt, 1e-3) * 24);
+        kaA[sd].slerp(want, k); kaB[sd].slerp(kaA[sd], k);
+        upper.quaternion.copy(kaB[sd]).multiply(q0); upper.updateWorldMatrix(false, true);
       }
     }
   }
@@ -1377,7 +1392,9 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     let pole = p1.normalize().multiplyScalar(pw).addScaledVector(p2.normalize(), 1 - pw);
     // a caller that knows the arm's job gives its own way out (a cup at the lips, the hand across the face seated: the arm
     // pointed across the body, the pole switched to "out and up" and the elbow swung 20 cm up in two frames)
-    if (hint) { const h = across(new THREE.Vector3(hint[0] * sx, hint[1], hint[2])); if (h.lengthSq() > 0.04) pole = h.normalize(); }
+    // (v6: blended in by how much of the hint lies across the arm, not switched at 0.2: as the narrator's hand came over the
+    // desk to the page, the arm swung through that point and the elbow flicked between the two ways 30 degrees a frame)
+    if (hint) { const h = across(new THREE.Vector3(hint[0] * sx, hint[1], hint[2])), hl = h.length(), hw = clamp((hl - 0.12) / 0.16, 0, 1); if (hw > 0) { const pl = pole.length(); pole = (pl > 1e-6 ? pole.multiplyScalar(1 / pl) : h.clone().normalize()).multiplyScalar(1 - hw).addScaledVector(h.normalize(), hw); if (pole.lengthSq() < 1e-6) pole = h; } }
     if (pole.lengthSq() < 1e-6) return;
     // eased in body space; a fresh solve (not run last frame) starts on the pole
     const want = pole.normalize().clone().applyQuaternion(rq.clone().invert()), st = elbowDir[sd];
@@ -2152,13 +2169,17 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     let pw = 0;
     if (perf) for (const p of perf) pw += Math.max(0, p.w);
     const pk = Math.min(1, pw), pn = pw > 1 ? 1 / pw : 1;
-    if (perf) for (const tr of perf) {
-      if (perfActs.has(tr.name)) continue;
+    // (one clip may come twice at two times, its second and later uses keyed name#k: the narrator's long walk fades across
+    // each wrap of its cycle from the clip's continuation into the wrapped frames)
+    const perfKey = (i: number) => { let k = 0; for (let j = 0; j < i; j++) if (perf![j].name === perf![i].name) k++; return k ? `${perf![i].name}#${k}` : perf![i].name; };
+    if (perf) for (let i = 0; i < perf.length; i++) {
+      const tr = perf[i], key = perfKey(i);
+      if (perfActs.has(key)) continue;
       const c = extraClips.get(tr.name) ?? clips!.get(tr.name); if (!c) continue;
-      const a = mixer!.clipAction(c.clone()); a.timeScale = 0; a.play(); perfActs.set(tr.name, a);
+      const a = mixer!.clipAction(c.clone()); a.timeScale = 0; a.play(); perfActs.set(key, a);
     }
     for (const [n, a] of perfActs) {
-      const tr = perf?.find((p) => p.name === n);
+      const tr = perf ? perf.find((_, i) => perfKey(i) === n) : undefined;
       a.enabled = !!tr && tr.w > 0; a.setEffectiveWeight(tr ? Math.max(0, tr.w) * pn : 0);
       if (tr) { const d = a.getClip().duration; a.time = tr.loop ? ((tr.time % d) + d) % d : clamp(tr.time, 0, d - 1e-3); }
     }
@@ -2191,6 +2212,8 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     const standing = !FULL_BODY.has(kind);
     // a lean of the whole upper body (towards the lens, to a side), shared down the spine
     if (leanX || leanY) { const q = Q.setFromEuler(E.set(leanX / 3, leanY / 3, 0)); bs.get('spine')!.quaternion.multiply(q); spine1.quaternion.multiply(q); chestB.quaternion.multiply(q); }
+    // (narrator, setHipsLift) before the hands are put on what they hold, so they hold it from the raised body
+    if (hipsLift && plantOn) hipsB.position.y += hipsLift / fig.scale.y;
     // the narrator is filmed close and still: his breath has to be seen (chest up and back on the in-breath, the
     // shoulders with it, the head held where it was), in every pose, captured or not
     if (filmed) {
@@ -2244,7 +2267,7 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     if (kneel > 0) kneelLegs(bs, hipsB);
     // a hand in the torso is a pixel or two further off; the check walks the whole body's matrices (a crowd's worth was
     // a few per cent of the frame)
-    if (!CHAR_BUDGET.throttle || camD < (crowd ? 8 : 16)) keepArmsOut(bs);
+    if (!CHAR_BUDGET.throttle || camD < (crowd ? 8 : 16)) keepArmsOut(bs, dt);
     if (!CHAR_BUDGET.throttle || camD < (crowd ? 8 : 16)) thighsOut(bs, dt);
     // Nuvexa's own phone goes into her pocket while her right hand holds something else (a stone to throw, a cup)
     const busyR = (p: PropKind | null | undefined) => !!p && p !== 'phone' && p !== 'paper' && p !== 'box';
@@ -2638,6 +2661,9 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     plantW += ((plantOn && root.visible && root.position.y > -10 ? 1 : 0) - plantW) * (1 - Math.exp(-dt * 6));
     if (plantW < 0.01) { for (const f of pf) { f.lock = false; f.step = null; f.prev = null; f.off.set(0, 0, 0); f.offV.set(0, 0, 0); f.offYaw = 0; f.offYawV = 0; f.heel = false; } plantLow = Infinity; plantToeLow = Infinity; }
     else {
+      // (the clip's feet, not the raised ones, decide what is down and where; the lift comes back for the leg solve)
+      const liftB = hipsLift ? bs.get('hips')! : null;
+      if (liftB) { liftB.position.y -= hipsLift / fig.scale.y; liftB.updateWorldMatrix(true, true); }
       root.updateWorldMatrix(true, false);
       const baseY = root.getWorldPosition(tmp).y;
       const yawOf = (s: 'L' | 'R') => { const a = bs.get(`foot${s}`)!.getWorldPosition(V1), b = bs.get(`toe${s}`)!.getWorldPosition(V2); return Math.atan2(b.x - a.x, b.z - a.z); };
@@ -2651,7 +2677,8 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
       for (const s of ['L', 'R'] as const) plantToeLow = Math.min(plantToeLow, bs.get(`toe${s}`)!.getWorldPosition(V2).y - baseY);
       (['L', 'R'] as const).forEach((s, i) => {
         const f = pf[i], A = As[i], ay = yawOf(s), h = A.y - baseY - plantLow;
-        const v = f.prev ? Math.hypot(A.x - f.prev.x, A.z - f.prev.z) / Math.max(dt, 1 / 120) : 0; f.prev = A.clone();
+        const vA = f.prev ? V5.set(A.x - f.prev.x, 0, A.z - f.prev.z).divideScalar(Math.max(dt, 1 / 120)).clone() : new THREE.Vector3();
+        const v = vA.length(); f.prev = A.clone();
         // (down: low and nearly still in the clip; locked at 0.6 m/s the foot stopped dead mid-roll and the knee jerked)
         const contact = h < 0.03 && (v < (f.lock ? 0.6 : 0.25) || turning);
         const other = pf[1 - i];
@@ -2678,7 +2705,8 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
               f.p.y = A.y;
               if (At.y - baseY - plantToeLow < 0.012) { f.heel = false; f.toe0.set(f.p.x - dx * c - dz * sn2, At.y, f.p.z + dx * sn2 - dz * c); f.y0 = At.y; }
             } else f.p.set(f.toe0.x + dx * c + dz * sn2, A.y, f.toe0.z - dx * sn2 + dz * c); }
-          if (At.y - f.y0 > 0.02 || (!contact && h > 0.09)) { f.lock = false; f.since = 0; f.swung = false; f.off.copy(f.p).sub(A); f.offV.set(0, 0, 0); f.offYaw = wrap(f.yaw - ay); f.offYawV = 0; t = f.p.clone(); dyaw = f.offYaw; }
+          if (At.y - f.y0 > 0.02 || (!contact && h > 0.09)) { f.lock = false; f.since = 0; f.swung = false; f.off.copy(f.p).sub(A); f.offV.copy(vA).multiplyScalar(-1); // (v6: the foot leaves from rest: the spring from rest gave it the clip foot's whole speed in one frame at toe-off, the knee kicked, JUNO probe v5f)
+             f.offYaw = wrap(f.yaw - ay); f.offYawV = 0; t = f.p.clone(); dyaw = f.offYaw; }
           else {
             const far = Math.hypot(f.p.x - A.x, f.p.z - A.z), turned = Math.abs(wrap(f.yaw - ay));
             if ((far > 0.09 || turned > 0.35) && !other.step) { f.step = { from: f.p.clone(), yaw0: f.yaw, u: 0, dur: 0.42 }; f.lock = false; }
@@ -2697,6 +2725,7 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
         t.lerp(A, 1 - plantW); dyaw *= plantW;
         legs.push({ h: bs.get(`upperleg${s}`)!, k: bs.get(`lowerleg${s}`)!, f: bs.get(`foot${s}`)!, t, dyaw });
       });
+      if (liftB) { liftB.position.y += hipsLift / fig.scale.y; liftB.updateWorldMatrix(true, true); }
       for (const l of legs) {
         const q = l.f.getWorldQuaternion(new THREE.Quaternion());
         l.h.updateWorldMatrix(true, true);
@@ -2721,6 +2750,22 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
       const d2 = new THREE.Vector3(d.x * hk, ny, d.z * hk);
       worldRotate(up, new THREE.Quaternion().setFromUnitVectors(d.normalize(), d2.normalize()));
       up.updateWorldMatrix(false, true);
+    }
+    // a foot on a rest (setFootRest, narrator: seated on a high stool the captured seat tucks his left foot up as on a rung,
+    // and it hung in the air): the ball of the foot moved onto the ring and held at one point there, the leg solved to it,
+    // the clip's own turn of the foot kept; eased on and off
+    for (const s of ['L', 'R'] as const) {
+      const fr = footRest[s]; frW[s] += ((fr ? 1 : 0) - frW[s]) * (1 - Math.exp(-dt * 5));
+      if (frW[s] < 0.004 && !fr) { frW[s] = 0; frAt[s] = null; continue; }
+      const up = bs.get(`upperleg${s}`)!, kn = bs.get(`lowerleg${s}`)!, fb = bs.get(`foot${s}`)!, tb = bs.get(`toe${s}`)!;
+      up.updateWorldMatrix(true, true);
+      const t0 = tb.getWorldPosition(new THREE.Vector3()), a = fb.getWorldPosition(new THREE.Vector3());
+      if (fr && !frAt[s]) { const d = V1.set(t0.x - fr.c.x, 0, t0.z - fr.c.z); if (d.lengthSq() < 1e-6) d.set(0, 0, 1); d.normalize(); frAt[s] = new THREE.Vector3(fr.c.x + d.x * fr.r, fr.c.y + fr.sole, fr.c.z + d.z * fr.r); }
+      if (!frAt[s]) continue;
+      const goal = a.add(V2.copy(frAt[s]!).sub(t0).multiplyScalar(frW[s]));
+      const q = fb.getWorldQuaternion(new THREE.Quaternion());
+      solveLeg(up, kn, fb, goal); up.updateWorldMatrix(true, true);
+      fb.parent!.getWorldQuaternion(Q).invert(); fb.quaternion.copy(Q.multiply(q));
     }
 
     // ---- secondary motion: spring on the body's world velocity, in body space ----
@@ -2960,6 +3005,13 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     /** In a performance with planted feet: keep this knee no higher than `y` (world m; null: off), the thigh swung down
      *  at the hip (narrator, seated at a desk). */
     setKneeCap(side: 'L' | 'R', y: number | null) { kneeCap[side] = y; },
+    /** In a performance with planted feet: the hips this much (world m) over the clip's, the feet kept where they are
+     *  planted, so the knees straighten (narrator, standing in a pose taken from a sit). 0: off. */
+    setHipsLift(dy: number) { hipsLift = dy; },
+    /** In a performance: keep the ball of this foot on a level ring (c: the ring's centre at its top, world; r: its
+     *  radius; sole: the toe joint's height over what it stands on), eased on; null: off, eased back to the clip
+     *  (narrator, a foot on a stool's footring). */
+    setFootRest(side: 'L' | 'R', rest: { c: THREE.Vector3; r: number; sole: number } | null) { footRest[side] = rest ? { c: rest.c.clone(), r: rest.r, sole: rest.sole } : null; },
     /** Level world boxes (a desk's top, a book on it) a held arm's elbow and forearm keep a sleeve's thickness over,
      *  swung about the shoulder-to-wrist line as they are kept out of the torso; [] for none (narrator films). `sides`:
      *  which arms ('L', 'R' or 'LR'). */
