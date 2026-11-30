@@ -257,6 +257,15 @@ body.touch .toasts { bottom: auto; top: calc(var(--safe-t) + 62px); inset-inline
 @media (orientation: portrait) {
   body.touch .toasts { top: calc(var(--safe-t) + 156px); inset-inline-start: calc(var(--safe-l) + 16px); max-width: calc(100vw - 32px - 130px); }
 }
+/* a phone held upright, one hand: the menu and codex buttons in the thumb's arc over the act and items buttons (top right
+   they were out of reach; GPU take phone9 pp9), in every language (the stick stays left, so they stay right); the minimap
+   takes the corner they left */
+@media (max-width: 760px) and (orientation: portrait) {
+  body #tb-pause, [dir] body #tb-pause { top: auto; left: auto; right: calc(var(--safe-r) + 46px); bottom: calc(var(--safe-b) + 130px); }
+  body #tb-codex, [dir] body #tb-codex { top: auto; left: auto; right: calc(var(--safe-r) + 126px); bottom: calc(var(--safe-b) + 90px); }
+  html body.touch .minimap { top: calc(var(--safe-t) + 14px); }
+  body.touch .hint { bottom: calc(var(--safe-b) + 190px); }
+}
 body.touch .hint { bottom: calc(var(--safe-b) + 150px); font-size: 17px; }
 body.touch .prompt { pointer-events: none; }
 

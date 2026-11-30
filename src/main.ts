@@ -55,7 +55,7 @@ import type { AwayStage } from './game/away/stage';
 import type { MenuTab } from './ui/ui';
 import { setPortraitCast, setPortraitRenderer, portraitFrame } from './ui/portraits';
 import { preloadCrew } from './characters/character';
-import { setKtx2Renderer, setTextureWarmer, warmPending } from './core/assets';
+import { setKtx2Renderer, setTextureWarmer, texturesSettled, warmPending } from './core/assets';
 import { defaultLook, PlayerLook, CrewSkins } from './characters/custom';
 import { voice } from './core/voice';
 import { frameReport } from './cinematic/cutscene';
@@ -1439,7 +1439,9 @@ async function boot() {
       const small = (game.away as unknown as { location?: string } | null)?.location !== 'city';
       // (after the code that entered the stage has run: an arrival builds its falling things, its dust and its fill light
       // after the stage is put on; warmed before them, level 16's arrival built 7 programs on screen, walk_programs)
-      void Promise.resolve().then(() => (small ? prewarmHidden(sc, camera, 6000) : renderer.prewarm(sc, camera, undefined, 6000))).catch(() => {}).then(() => {
+      // (a small stage's ground and rock maps first: put on after the compile they made programs of their own in view,
+      // texturesSettled)
+      void Promise.resolve().then(() => (small ? texturesSettled(2000) : undefined)).then(() => (small ? prewarmHidden(sc, camera, 6000) : renderer.prewarm(sc, camera, undefined, 6000))).catch(() => {}).then(() => {
         if (renderer.stageInfo().scene === sc) { if (small) warmFrame(sc, camera); else void renderer.prewarm(sc, camera, undefined, 60000, true).catch(() => {}); }
         warmHold = false; ui.fade('black', 0, 0.5);
       }); // (its programs made while still black; linked after)
@@ -1590,6 +1592,7 @@ window.addEventListener('resize', () => {
    *  change of it builds them all again (probes: what changed when programs were built in view). */
   lightSet() { const out: string[] = []; (renderer.stageInfo().scene as THREE.Scene | undefined)?.traverseVisible((o) => { const l = o as THREE.Light; if (l.isLight) out.push(`${l.type}${l.castShadow ? '*' : ''}`); }); return out.sort().join(','); },
   /** The lens watch (lensFrame): `worst` seconds in a row inside something, where and in what. */
+  get camPos() { const p = camera.getWorldPosition(new THREE.Vector3()); return [+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)]; },
   get lens() { return { worst: +lens.worst.toFixed(2), at: lens.at, mode: lens.mode, inside: lens.inside, frames: lens.frames }; },
   lensReset() { lens.reset(); },
   /** Walks the player towards the next task or objective (glitch_check.py): steers and holds W. */

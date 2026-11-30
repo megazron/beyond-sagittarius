@@ -99,7 +99,9 @@ export function bs3Film(v: Vault, lang = 'en'): Film {
   let eye0: THREE.Vector3 | null = null; const eyeHeld = () => eye0 ?? v.eyesAt();
   let shots: Shot[] = [];
   const walk0 = T.turn0 - 0.4; // (where the medium on him starts: v5, just before he turns the page standing)
-  const cut2 = T.sit0 + 1.5;     // (the cut to the full figure as he comes down onto the stool)
+  // (the cut to the full figure as he starts down onto the stool, his turn done: held on the long lens 1.5 s into the
+  // sit, his head bowed and his hair hung over his face in that close frame, GPU take phone9 web vault)
+  const cut2 = T.sit0 + 0.3;
   const lay = () => {
     const A = v.acting; if (!A || laid) return; laid = true;
     th = -A.seatYaw; const k = host.legScale;

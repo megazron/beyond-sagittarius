@@ -8,7 +8,8 @@ buttons. Fails when:
   - a touch button is smaller than 44 x 44 or off the screen, or something else is drawn over its centre;
   - a menu button cannot be reached: off the screen after scrolling it into view, or covered at its centre;
   - the page scrolls;
-  - portrait: the menu's tabs or the Ledger's PATH / QUESTIONS switch outside the lower half of the screen (one hand).
+  - portrait: a touch button (act, items, menu, codex), the menu's tabs or the Ledger's PATH / QUESTIONS switch outside
+    the lower half of the screen (one hand).
 Software GL draws slowly, so only the layout is checked here, never frame times (tools/gpu_capture.py on the GPU for those).
   python tools/phone_layout.py [--dist DIR] [--points L1.start,L17.start] [--shots DIR]"""
 import argparse, functools, http.server, pathlib, sys, threading, time
@@ -36,6 +37,8 @@ PLAY = """() => {
     if (id === 'minimap') continue;
     if (b[2] - b[0] < 44 || b[3] - b[1] < 44) out.push(`${id} is ${Math.round(b[2] - b[0])} x ${Math.round(b[3] - b[1])}, under 44 x 44`);
     if (b[0] < 0 || b[1] < 0 || b[2] > W || b[3] > H) out.push(`${id} off the screen ${b.map(Math.round)}`);
+    // held upright, one hand: every touch button in the thumb's reach, the lower half (the menu and codex buttons sat top right)
+    if (H > W && b[1] < H * 0.5) out.push(`${id} not in the thumb's reach (top ${Math.round(b[1])} of ${H})`);
     const hit = document.elementFromPoint((b[0] + b[2]) / 2, (b[1] + b[3]) / 2);
     if (hit && hit !== e && !e.contains(hit)) out.push(`${id} covered at its centre by ${hit.id || hit.className}`);
   }

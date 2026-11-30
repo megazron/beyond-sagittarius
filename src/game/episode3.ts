@@ -554,6 +554,24 @@ export class Episode3 extends Episode2 {
     return this.houseSpot;
   }
   houseAt() { return this.house().at.clone(); }
+  /** A close shot on him with the house kept out from behind his head: the first of `sides` whose line past his head
+   *  (1 to 9 m on) misses the house up to its roof. At level 20 the hut's roof edge ran right behind his head (GPU take
+   *  phone9 web9). With no house up, or none clear, the first side. */
+  private closeClear(sides: number[], dist = 1.0, drop = 0.24): Shot {
+    const shots = sides.map((sd) => cover.close(this.z, sd, dist, drop));
+    if (!this.houseG) return shots[0];
+    const H = this.house(), q = v3(0, 0, 0);
+    const hits = (sh: Shot) => {
+      const d = sh.to.clone().sub(sh.from).normalize();
+      for (let s = 1; s <= 9; s += 0.25) {
+        q.copy(sh.to).addScaledVector(d, s);
+        const dx = q.x - H.at.x, dz = q.z - H.at.z, u = dx * H.a.x + dz * H.a.z, w = dx * H.b.x + dz * H.b.z;
+        if (Math.abs(u) < 2.6 && Math.abs(w) < 2.4 && q.y < H.at.y + 3.4) return true;
+      }
+      return false;
+    };
+    return shots.find((sh) => !hits(sh)) ?? shots[0];
+  }
   /** The wall the door is in: away from the lake wind, towards the band, or towards the lake. */
   private doorSide(): 'a+' | 'a-' | 'b+' | 'b-' | '' {
     if (this.f('e3.door.lee')) return 'a-';
@@ -1352,27 +1370,71 @@ export class Episode3 extends Episode2 {
     if (st <= 0) return;
     const H = this.house(), at = this.fieldAt(), g = new THREE.Group();
     const n = this.f('e3.field.all') ? 9 : 5, len = 3.6;
-    const soil = std(0x4a3626, { roughness: 1 }), ridge = std(0x5e4630, { roughness: 1 });
+    // Turned soil, not boards (every field shot read as a raft of planks, GPU take phone9: flat, even boxes on grass with
+    // grass between them): one bed of dark earth draped over the ground under all the rows, each row a trough between
+    // lumpy ridges of earth, clods along the ridges. Plain lit materials (no map, no vertex colours): no new programs.
+    const soil = std(0x2f2219, { roughness: 1 }), ridge = std(0x4e3a28, { roughness: 1 }), bedM = std(0x3a2b1f, { roughness: 1 }), clodM = std(0x56412d, { roughness: 1 });
+    let seed = 1913;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    // (a lump on every vertex, sideways and up, never along the row so the three pieces of a row still meet; the
+    // geometry's type stays a Box or a Cylinder, so the scene camera's check on the story's solid props still sees it)
+    const lumpy = <G extends THREE.BufferGeometry>(geo: G, amp: number, up: number): G => {
+      const pa = geo.getAttribute('position') as THREE.BufferAttribute;
+      const key = (x: number, y: number, z: number) => `${x.toFixed(3)},${y.toFixed(3)},${z.toFixed(3)}`, off = new Map<string, [number, number]>();
+      for (let i = 0; i < pa.count; i++) {
+        const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i), k = key(x, y, z);
+        if (!off.has(k)) off.set(k, [(rnd() - 0.5) * amp, y > 0 ? (rnd() - 0.3) * up : 0]);
+        const [dx, dy] = off.get(k)!; pa.setX(i, x + dx); pa.setY(i, y + dy);
+      }
+      pa.needsUpdate = true; geo.computeVertexNormals(); return geo;
+    };
+    const yaw = Math.atan2(H.a.x, H.a.z), seg = len / 3;
+    // the bed: the field's whole patch of earth, draped on the ground, its rim ragged
+    {
+      const W = (n - 1) * 0.55 + 0.9, Lb = len + 0.5, nu = 18, nw = Math.max(8, n * 2);
+      const pos: number[] = [], idx: number[] = [];
+      for (let j = 0; j <= nw; j++) for (let i = 0; i <= nu; i++) {
+        const rim = i === 0 || j === 0 || i === nu || j === nw;
+        const u = (i / nu - 0.5) * Lb + (rim ? (rnd() - 0.5) * 0.22 : 0), w = (j / nw - 0.5) * W + (rim ? (rnd() - 0.5) * 0.22 : 0);
+        const q = at.clone().addScaledVector(H.a, u).addScaledVector(H.b, w);
+        pos.push(q.x, this.h(q.x, q.z) + (rim ? 0.004 : 0.016 + rnd() * 0.008), q.z);
+      }
+      for (let j = 0; j < nw; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + 1, c = a + nu + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+      const bed = new THREE.Mesh(geo, bedM); bed.name = 'field-bed'; g.add(bed);
+      // (keep the bed's normals up: a winding the other way would light it from below)
+      if ((geo.getAttribute('normal') as THREE.BufferAttribute).getY(0) < 0) { geo.setIndex(idx.map((_, k) => idx[k - (k % 3) + [0, 2, 1][k % 3]])); geo.computeVertexNormals(); }
+    }
+    const clods: THREE.BufferGeometry[] = [];
     for (let i = 0; i < n; i++) {
       const off = (i - (n - 1) / 2) * 0.55, p = at.clone().addScaledVector(H.b, off);
       // each row in three pieces, each tilted to the ground under its two ends: one flat 3.6 m piece set at its middle's
       // height stood up to half a metre out of a slope at its ends (the dark slabs across level 21's close harvest
       // shots, GPU take pods9 b1)
-      const yaw = Math.atan2(H.a.x, H.a.z), seg = len / 3;
       const lay = (m: THREE.Mesh, c: THREE.Vector3, lift: number) => {
         const e0 = c.clone().addScaledVector(H.a, -seg / 2), e1 = c.clone().addScaledVector(H.a, seg / 2), h0 = this.h(e0.x, e0.z), h1 = this.h(e1.x, e1.z);
         m.position.set(c.x, (h0 + h1) / 2 + lift, c.z); m.rotation.set(-Math.atan2(h1 - h0, seg), yaw, 0, 'YXZ'); g.add(m);
       };
       for (let k = -1; k <= 1; k++) {
         const c = p.clone().addScaledVector(H.a, k * seg);
-        const fur = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.03, seg + 0.02), soil); lay(fur, c, 0.01);
+        // the furrow: a dark trough of loose earth (low, uneven), not a board
+        const fur = new THREE.Mesh(lumpy(new THREE.BoxGeometry(0.2, 0.02, seg + 0.02, 2, 1, 8), 0.03, 0.012), soil); lay(fur, c, 0.012);
         if (st >= 2 && k === 0) this.fieldRows.push(fur); // (the row's middle piece: the crop is spread along the row from it)
-        // the ridge of turned earth beside each furrow: a low flat hump (a round 20 cm cylinder lay across the close
-        // harvest shots of level 21 like a log, GPU takes pods8 a to c)
-        const rd = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, seg + 0.02, 8, 1).rotateX(Math.PI / 2).scale(1.3, 0.3, 1), ridge);
-        lay(rd, c.clone().addScaledVector(H.b, 0.27), 0.005);
+        // the ridge of turned earth beside each furrow: a low rounded hump, lumpy along its length (a round 20 cm cylinder
+        // lay across the close harvest shots of level 21 like a log, GPU takes pods8 a to c; a smooth one read as a plank)
+        for (const sd of [-0.16, 0.16]) {
+          const rd = new THREE.Mesh(lumpy(new THREE.CylinderGeometry(0.1, 0.1, seg + 0.02, 7, 6).rotateX(Math.PI / 2).scale(0.9, 0.42, 1), 0.035, 0.025), ridge);
+          lay(rd, c.clone().addScaledVector(H.b, sd), 0.004);
+        }
+        // clods on the ridges and in the trough
+        for (let q = 0; q < 7; q++) {
+          const at2 = c.clone().addScaledVector(H.a, (rnd() - 0.5) * seg).addScaledVector(H.b, (rnd() - 0.5) * 0.42), r = 0.018 + rnd() * 0.028;
+          const cg = new THREE.DodecahedronGeometry(r, 0); cg.scale(1, 0.6, 1).rotateY(rnd() * 3).translate(at2.x, this.h(at2.x, at2.z) + 0.03 + r * 0.3, at2.z);
+          clods.push(cg);
+        }
       }
     }
+    if (clods.length) { const m = mergeGeometries(clods, false); if (m) { m.computeVertexNormals(); const cm = new THREE.Mesh(m, clodM); cm.name = 'field-clods'; cm.castShadow = false; g.add(cm); } }
     // a peg and a cord along the first row (he sowed to a line)
     const peg = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.012, 0.4, 5), std(0x6a5440)); const pp = at.clone().addScaledVector(H.a, len / 2 + 0.2).addScaledVector(H.b, -((n - 1) / 2) * 0.55); peg.position.set(pp.x, this.h(pp.x, pp.z) + 0.2, pp.z); g.add(peg);
     g.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).receiveShadow = true; });
@@ -2281,8 +2343,8 @@ export class Episode3 extends Episode2 {
         // lens sat on that row's furrow (inside the planks on a slope; GPU take phone1 pl1 L20), under the scene camera's
         // 35 cm clearance, and the set-up was pushed about from there
         { hold: 2.4, shot: () => { const p = this.fieldRows[0]?.position.clone() ?? at.clone(), f = p.clone().addScaledVector(H.b, -0.6).addScaledVector(H.a, 0.35); f.y = Math.max(this.h(f.x, f.z), p.y) + 0.42; return { from: f, to: p.clone().add(v3(0, 0.06, 0)), fov: 30, push: 0.006, aperture: 0.004, lightAt: p.clone() }; } },
-        { key: 'e3.ir.1', who: 'scientist', shot: () => cover.close(z, 0.45, 1.0, 0.24), run: () => z.setLookTarget(this.ahead()) },
-        { key: 'e3.ir.rise', who: 'scientist', if: { flag: 'e3.site.rise' }, shot: () => cover.close(z, -0.4, 1.0, 0.24) },
+        { key: 'e3.ir.1', who: 'scientist', shot: () => this.closeClear([0.45, -0.45, 0.85, -0.85, 0.15]), run: () => z.setLookTarget(this.ahead()) },
+        { key: 'e3.ir.rise', who: 'scientist', if: { flag: 'e3.site.rise' }, shot: () => this.closeClear([-0.4, 0.4, -0.85, 0.85, 0.15]) },
       ];
       this.scene(beats, () => { S.end(); this.clearHands(); void me; this.ui.toast(t('e3.obj.level')); });
     });

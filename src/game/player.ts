@@ -93,6 +93,8 @@ export class Player {
   private crowdS = 0;
   /** How far the camera is held down under a roof (awning, shelter): in fast, out slowly. */
   private ceilS = 0;
+  /** How far along the line from the head the lens may stand clear of solid rock (1 = all the way): in at once, out eased. */
+  private solidS = 1;
   /** keepOff's push, eased (p29): a body showing beside the lens moved the camera 1.2 m and turned the view 37 deg in one frame. */
   private keepX = 0; private keepZ = 0;
   private backS = 0;
@@ -110,7 +112,7 @@ export class Player {
   /** The body is posed by someone else this frame (an arrival): the player only moves the camera. */
   skipAnimate = false;
 
-  constructor(private terrain: Pick<Terrain, 'height'>, private forest: Pick<Forest, 'collide' | 'blocks' | 'clearance'> & Partial<Pick<Forest, 'inFoliage' | 'foliageBase'>> & { ceiling?: (fx: number, fz: number, fy: number, cx: number, cz: number) => number; keepOff?: (p: THREE.Vector3) => void }, public camera: THREE.PerspectiveCamera, detail = 1, id: CrewId = 'scientist', skin?: string) {
+  constructor(private terrain: Pick<Terrain, 'height'>, private forest: Pick<Forest, 'collide' | 'blocks' | 'clearance'> & Partial<Pick<Forest, 'inFoliage' | 'foliageBase' | 'inSolid'>> & { ceiling?: (fx: number, fz: number, fy: number, cx: number, cz: number) => number; keepOff?: (p: THREE.Vector3) => void }, public camera: THREE.PerspectiveCamera, detail = 1, id: CrewId = 'scientist', skin?: string) {
     this.model = createCharacter(id, detail, undefined, skin);
     this.baseFov = camera.fov;
     this.model.setGround((x, z) => this.terrain.height(x, z));
@@ -365,7 +367,7 @@ export class Player {
 
   snapCamera() {
     this.focus.copy(this.pos);
-    this.yawS = this.yaw; this.pitchS = this.pitch; this.distS = this.camDist; this.ceilS = 0; this.keepX = 0; this.keepZ = 0;
+    this.yawS = this.yaw; this.pitchS = this.pitch; this.distS = this.camDist; this.ceilS = 0; this.solidS = 1; this.keepX = 0; this.keepZ = 0;
     this.fovKick = 0; this.bobK = 0; this.lean = 0; this.dip = 0; this.dipV = 0; this.backS = 0; this.turnS = 0; this.zoomS = 0; this.swingS = 0; this.swingW = 0; this.liftS = 0;
     if (this.camera.fov !== this.baseFov) { this.camera.fov = this.baseFov; this.camera.updateProjectionMatrix(); }
     this.overS = this.combat?.over ?? 0; this.capS = Math.min(this.camDist, this.combat?.dist ?? this.camDist);
@@ -460,6 +462,19 @@ export class Player {
       this.ceilS += (want - this.ceilS) * e(want > this.ceilS ? 18 : 3);
       this.ceilS = Math.max(this.ceilS, want - 0.2); // never into the roof itself (the top keeps 0.3 m under it)
       this.camPos.y -= this.ceilS;
+    }
+    // never inside a solid mass (a rock shelter's overhang, its cliff): the orbit's line test leaves the first fifth from
+    // the head alone and the rise over the head can lift the lens into an overhang above him (level 20 after its scene:
+    // a third of a second of brown rock, GPU take phone9 web9; the lens report: play, in rock). Pulled in along the line
+    // from his head to the last point clear of it at once, let out again slowly
+    if (this.forest.inSolid) {
+      const hx = this.focus.x, hy = this.focus.y + 1.65, hz = this.focus.z, F = this.forest;
+      const at = (m: number) => F.inSolid!(hx + (this.camPos.x - hx) * m, hy + (this.camPos.y - hy) * m, hz + (this.camPos.z - hz) * m);
+      let f = 1;
+      if (!at(0) && at(1)) { let lo = 0, hi = 1; for (let s = 0; s < 8; s++) { const m = (lo + hi) / 2; if (at(m)) hi = m; else lo = m; } f = Math.max(0.12, lo * 0.92); }
+      this.solidS = f < this.solidS ? f : this.solidS + (f - this.solidS) * e(2.5);
+      if (this.solidS < 0.999 && at(this.solidS)) this.solidS = f; // (easing out must not carry it back into the rock)
+      if (this.solidS < 0.999) { this.camPos.x = hx + (this.camPos.x - hx) * this.solidS; this.camPos.y = hy + (this.camPos.y - hy) * this.solidS; this.camPos.z = hz + (this.camPos.z - hz) * this.solidS; }
     }
 
     // stride: vertical twice per cycle, sideways once, growing with speed
