@@ -26,7 +26,7 @@ import { ep3Ready } from './game/branch/episode3';
 import { UI } from './ui/ui';
 import { Cinematic } from './cinematic/cinematic';
 import { World } from './world/world';
-import { patchSceneFog, patchOnDraw } from './world/atmosphere';
+import { patchSceneFog, patchShownFog } from './world/atmosphere';
 import { Player } from './game/player';
 import { Input } from './game/input';
 import { Game } from './game/game';
@@ -148,7 +148,6 @@ const vault = new Vault((k, sp) => ui.subtitle(k, sp), quality.name === 'mobile'
 film.small = quality.name === 'mobile';
 film.onWarmWorld = () => film.warmWorld((sc, cam) => { void renderer.prewarm(sc, cam, undefined, 15000).catch(() => {}); });
 const world = new World(quality);
-patchOnDraw(world.scene);
 // A warm-up of the world compiles its materials as the draw will see them: the world puts its atmosphere into new
 // materials ('|atmo' in the program key) only on its own update tick, which does not run in the film. The cast and the
 // play's bodies put into the world for the film's warm-up were compiled without it, and the world's first draw built
@@ -1212,7 +1211,7 @@ function tick(step: number) {
     if (glitch.on) glitch.frame(cine.scene, cine.camera, dt, { zeroG: cine.time > 130, film: cine.time });
   } else if (state === 'film') {
     film.update(dt);
-    if (film.inWorld) { world.update(dt, elapsed, film.hours, film.focus, film.wcam, renderer.renderer); renderer.renderer.toneMappingExposure *= film.boost; world.fog.density *= film.fog; }
+    if (film.inWorld) { patchShownFog(world.scene); world.update(dt, elapsed, film.hours, film.focus, film.wcam, renderer.renderer); renderer.renderer.toneMappingExposure *= film.boost; world.fog.density *= film.fog; }
   } else if (state === 'narrator') {
     if (!vaultWarm) vault.update(dt);
   } else if (state === 'game') {
@@ -1226,6 +1225,8 @@ function tick(step: number) {
       camera.position.copy(photo.from); camera.lookAt(photo.to);
       if (photo.fov && camera.fov !== photo.fov) { camera.fov = photo.fov; camera.updateProjectionMatrix(); }
     }
+    // (what came into the world since the last frame gets its atmosphere before the mirror or the frame draws it)
+    if (renderer.stageInfo().scene === world.scene) patchShownFog(world.scene);
     world.update(paused ? 0 : dt, elapsed, game.save.timeOfDay, focus, camera, renderer.renderer, renderer.stageInfo().scene === world.scene);
     if (autoWalk && !paused) {
       // steer the body played towards the next task (away) or the objective (the planet), forward held

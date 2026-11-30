@@ -87,17 +87,16 @@ export function patchSceneFog(root: THREE.Object3D) {
 }
 
 /**
- * Patches a scene's materials as they are drawn, before their program is chosen (three calls onBeforeRender ahead of
- * the program lookup): a body or prop put into the world after a warm-up was drawn once without the atmosphere, then
- * built again with it at the next 2 s walk (patchSceneFog), on screen. Objects with their own onBeforeRender are left
- * to the walk.
+ * The shown part of a scene patched, every frame it is drawn (main.ts draw): a body or prop put into the world after a
+ * warm-up was drawn once without the atmosphere, then built again with it at the next 2 s walk (patchSceneFog), on
+ * screen (Web walking, levels 10 and 18). Shown objects only, and a seen material is one WeakSet look-up: a hidden one is
+ * patched the frame it is shown, before that frame's draw. (Not an onBeforeRender hook: core/merge.ts and ibatch.ts
+ * read a mesh with its own hook as one not to merge.)
  */
-let hooked = false;
-export function patchOnDraw(scene: THREE.Scene) {
-  scene.userData.atmo = true;
-  if (hooked) return;
-  hooked = true;
-  THREE.Object3D.prototype.onBeforeRender = function (_r, sc, _cam, _geo, mat) {
-    if ((sc as THREE.Scene).userData?.atmo && mat && !patched.has(mat as THREE.Material)) patchFog(mat as THREE.Material);
-  };
+export function patchShownFog(root: THREE.Object3D) {
+  root.traverseVisible((o) => {
+    const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+    if (!m) return;
+    if (Array.isArray(m)) { for (const x of m) if (!patched.has(x)) patchFog(x); } else if (!patched.has(m)) patchFog(m);
+  });
 }
