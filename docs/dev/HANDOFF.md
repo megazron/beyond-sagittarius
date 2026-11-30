@@ -13,7 +13,40 @@ Read first: `MECHANICS_NOTES.md` (why the rules are what they are), then `src/co
   subtitle), loading/warm-up timing where it is not a scene's own code, perf_gate budgets (never raised) and the phone
   checks in CI (perf_gate_low, phone_layout). The prompt and toasts off the left stick are the glitch agent's (e8fc97d0),
   not mine. I stay out of city/districts/shops, cockpit IK, levels/cutscenes/crew holds, i18n beyond the three Settings
-  strings I added (settings.qualityLow, settings.fpsCap, settings.fpsAuto) and src/narrator.
+  strings I added (settings.qualityLow, settings.fpsCap, settings.fpsAuto, en/hi/ur/hl) and src/narrator.
+
+## 2026-11-29 phone + performance pass, batch 1 (phone agent: worktree ~/bs-phone, branches phone1..phone5; ~/bs-cap/phone1)
+NOT signed off. The gates are green on the landed sha; that is all it says.
+- BATCH 1 (the two commits before this handoff): Low preset (quality.ts LOW: name 'mobile', lite true, pr 1, shadow 512/30 m every 4th frame, fewer
+  trees/plants/grass, fog 0.0042, view 240, no bloom (renderer bloom.enabled false) or grain, fpsCap 30), chosen by
+  lowEndPhone() (deviceMemory <= 4 or an Adreno <= 639 / Mali-G<=7x / PowerVR name; core counts NOT used: CI runners
+  have 4 and phones 8); QualityChoice 'low' in ?quality=, Settings (phones only) and the memory guard (mobile -> low).
+  Frame cap in main.ts frame(): quality.fpsCap (mobile 60, low 30) or Settings fpsCap (0 auto, 30, 60), 15 behind the
+  pause menu on phones; renderer.holdAdapt keeps dynamic resolution from reading a capped frame as slow; nothing drawn
+  while document.hidden (read every frame: app_smoke fires the Android 'pause' without 'resume', so the app hook only
+  re-arms). Automated browsers are uncapped unless ?fpscap. Hitches carry `cover` (the fade's opacity).
+  Touch: the subtitle in play sits between the stick and the buttons (landscape) or above them (portrait), style.css.
+  CI: perf_gate_low (Low under Mobile's budgets; city counts are the same as Mobile: the city draws its own phone way)
+  and phone_layout (tools/phone_layout.py, ~10 min: L1 and L17 at 844x390 and 390x844 with notch insets).
+- TOOLS: tools/gpu_capture.py two-finger touch (all fingers in every event), re-touch after a page cancel. Plans:
+  ~/bs-cap/phone1/mkplan.py (plan_pl landscape Mobile + Low, plan_pp portrait, plan_web 1280x720 measures; each scene:
+  a 16 s touch take, rAF frame times, a layout dump, then 8 s autoWalk frame times, hitches); run.sh NAME PLAN DIST;
+  analyze.py DIR prints the table. The join finds no sync marks at phone size: delete rec_* by hand after it.
+- GPU RESULTS (A500, dist-ph1 = main 77ea0938 + batch 1): Mobile 844x390 and 390x844: ~60 fps walking everywhere, p95
+  under 17.5 ms, but the A500 is far stronger than a phone. Mobile draws: L11 510, L5 309, L17 294 (portrait L17 458,
+  L14 398, L20 368: portrait's wider view draws more), L18 265, L7 259; city 61-217. Stops on arrival under black: L19
+  2.1 s, L21 1.8 s, L16 1.7 s. VISIBLE: open.lounge jump 4.1 s (22 programs) and the Vault 2.3 s (narrator) at cover 0.
+- WEB WALKING STALLS (the worst thing found; NOT fixed): plan_web, 1280x720 Web preset, 10 s autoWalk after each jump:
+  VISIBLE (cover 0) stalls of 1.2 to 2.7 s a few seconds into play at L2, L4, L7, L10, L15, L16, L18, L20, L21, each 4 to
+  11 new programs whose keys end in '|atmo' (crew-skin1u|atmo, sway-hair|atmo, nearfade|atmo...). Mobile does not show
+  them (no atmo on phones). Suspect: world.ts patchSceneFog's 2 s tick patches materials that came into the scene after
+  the Continue warm-up (crew bodies, hair) and each is compiled again in view. Next: keyprobe the first 10 s after
+  Continue on Web and warm the patched keys under the black. Data: ~/bs-cap/phone1/web1/h_L*.json (names per hitch).
+- MEMORY: headless, fresh page, Mobile: L1 358 MB heap (318 after gc), L4 337 (317). GPU long session at L14 walking 9
+  min: heap 318-341 MB, GPU geometries flat at 737. (The GPU take's first scenes read 1 GB: the previous page not yet
+  collected; not a leak.) The city half of the soak did not run (the capture ended early).
+- STILL WRONG: the Ledger's tabs at the top of a portrait phone are a stretch for one hand; level 20's harvest scene has a
+  shot from inside the planks (scene code); clips and notes: Downloads/BS_Game_v1.1/phone_perf/.
 
 ## 2026-11-29: glitch sweep, twelfth pass (pods agent 13: worktree ~/bs-pods13, branch pods16 on pods15b; probes ~/bs-cap/pods15)
 NOT signed off. Code changed, NOT yet seen on the GPU (no take of this build yet). The tests are the only check so far.
