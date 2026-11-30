@@ -259,7 +259,7 @@ export class Episode3 extends Episode2 {
       const pot = this.crackedPot(c.clone().addScaledVector(toLake, 3.0).addScaledVector(this.side(toLake), 0.6));
       this.scene([
         { hold: 3.4, shot: () => this.wide(at, 7.5, 0.55, 0.7), run: () => { z.setLookTarget(c.clone().addScaledVector(toLake, 9)); audio.sample('amb_rain', 0.25, { dur: 4 }); } },
-        { hold: 2.0, shot: () => ({ from: pot.position.clone().add(v3(0.45, 0.3, 0.35)), to: pot.position.clone().add(v3(0, 0.08, 0)), push: 0.01, aperture: 0.005, fov: 30, lightAt: pot.position.clone() }) },
+        { hold: 2.0, shot: () => ({ from: pot.position.clone().add(v3(0.6, 0.45, 0.45)), to: pot.position.clone().add(v3(0, 0.04, 0)), push: 0.01, aperture: 0.004, fov: 34, lightAt: pot.position.clone() }) },
         { key: 'e3.fl.1', who: 'scientist', shot: () => cover.close(z, 0.45, 1.0, 0.24), run: () => { z.setFace({ frown: 0.3 }); z.setLookTarget(this.ahead()); } },
         { key: 'e3.fl.2', who: 'scientist', shot: () => cover.mid(z, -0.55, 2.2), run: () => z.setFace(null) },
         { hold: 6.0, shot: () => cover.mid(z, 0.7, 2.6), run: () => { z.setLookTarget(c.clone().addScaledVector(toLake, 6).add(v3(0, -0.2, 0))); this.ui.memory('e3.fl.bolzar', 7); } },
@@ -286,7 +286,9 @@ export class Episode3 extends Episode2 {
   }
   private crackedPot(at: THREE.Vector3) {
     const pts = [v3(0.0, 0), v3(0.075, 0), v3(0.09, 0.04), v3(0.095, 0.1), v3(0.085, 0.16), v3(0.07, 0.2), v3(0.075, 0.22)].map((p) => new THREE.Vector2(p.x, p.y));
-    const m = this.mesh(new THREE.LatheGeometry(pts, 16, 0, Math.PI * 1.55), std(0xa0623c, { side: THREE.DoubleSide, roughness: 0.7 }), at.clone().setY(this.h(at.x, at.z) + 0.02));
+    // (lying on its side half out of the flood: at 2 cm up it lay under the brown water but for a sliver of rim, and level
+    // 15's insert on it was two seconds of brown, GPU take phone9 web9)
+    const m = this.mesh(new THREE.LatheGeometry(pts, 16, 0, Math.PI * 1.55), std(0xa0623c, { side: THREE.DoubleSide, roughness: 0.7 }), at.clone().setY(this.h(at.x, at.z) + 0.08));
     m.rotation.set(0.9, 0.4, 0.2);
     return m;
   }
@@ -2240,7 +2242,10 @@ export class Episode3 extends Episode2 {
         // (from across the rows, him beyond them: from behind him the lens came in along its line to clear a crown and the shot
         // was his coat, GPU take pods8 b)
         { hold: 3.2, shot: () => ({ from: at.clone().addScaledVector(H.a, 5.5).addScaledVector(H.b, 2.6).add(v3(0, 2.2, 0)), to: at.clone().addScaledVector(H.a, -0.8).add(v3(0, 0.5, 0)), fov: 50, push: 0.03 }), run: () => z.setLookTarget(at) },
-        { hold: 2.4, shot: () => { const p = this.fieldRows[0]?.position.clone() ?? at.clone(); return { from: p.clone().addScaledVector(H.b, 0.5).add(v3(0, 0.25, 0)), to: p.clone().add(v3(0, 0.06, 0)), fov: 28, push: 0.006, aperture: 0.004, lightAt: p.clone() }; } },
+        // the insert on the yellowing sprouts, from the field's outer edge: from 0.5 m towards the next row and 25 cm up the
+        // lens sat on that row's furrow (inside the planks on a slope; GPU take phone1 pl1 L20), under the scene camera's
+        // 35 cm clearance, and the set-up was pushed about from there
+        { hold: 2.4, shot: () => { const p = this.fieldRows[0]?.position.clone() ?? at.clone(), f = p.clone().addScaledVector(H.b, -0.6).addScaledVector(H.a, 0.35); f.y = Math.max(this.h(f.x, f.z), p.y) + 0.42; return { from: f, to: p.clone().add(v3(0, 0.06, 0)), fov: 30, push: 0.006, aperture: 0.004, lightAt: p.clone() }; } },
         { key: 'e3.ir.1', who: 'scientist', shot: () => cover.close(z, 0.45, 1.0, 0.24), run: () => z.setLookTarget(this.ahead()) },
         { key: 'e3.ir.rise', who: 'scientist', if: { flag: 'e3.site.rise' }, shot: () => cover.close(z, -0.4, 1.0, 0.24) },
       ];

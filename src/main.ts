@@ -1,6 +1,6 @@
 import { Combat, defaultCombatSettings } from './combat/combat';
 import './style.css';
-import { attachBoard, dotTab, playRecap } from './ui/board';
+import { attachBoard, dotTab, playRecap, recapShowing } from './ui/board';
 import { board, recapDue } from './game/mystery';
 import './game/branch/mystery';
 import * as THREE from 'three';
@@ -26,7 +26,7 @@ import { ep3Ready } from './game/branch/episode3';
 import { UI } from './ui/ui';
 import { Cinematic } from './cinematic/cinematic';
 import { World } from './world/world';
-import { patchSceneFog } from './world/atmosphere';
+import { patchSceneFog, patchShownFog } from './world/atmosphere';
 import { Player } from './game/player';
 import { Input } from './game/input';
 import { Game } from './game/game';
@@ -186,6 +186,58 @@ async function warmEvery(sc: THREE.Scene, cam: THREE.Camera, maxMs = 8000) {
     warmHold = false;
   }
 }
+/**
+ * renderer.prewarm with what the scene holds hidden shown for the compile only (put back before anything is drawn or
+ * ticked; the links still finish in the background): the people out of range (npcs.ts shows them within 140 m), finds and
+ * props shown when you come near. Compiled on first sight they froze Web play 1.2 to 2.7 s a few seconds after a Continue
+ * at levels 2 to 21 (GPU take phone1 web1: 4 to 11 programs each, crew skin, hair, eyes, nearfade, all with the world's
+ * '|atmo'; the world patches its atmosphere into hidden ones too, so the key is the one they are drawn with). Lights keep
+ * their state (the light set is part of every program's key).
+ */
+function prewarmHidden(sc: THREE.Scene, cam: THREE.Camera, maxMs: number) {
+  const shown: THREE.Object3D[] = [];
+  // (a hidden group with a light in it stays hidden: shown, its lamp would change the set)
+  const lit = (o: THREE.Object3D): boolean => (o as THREE.Light).isLight || o.children.some(lit);
+  sc.traverse((o) => { if (!o.visible && !lit(o)) { o.visible = true; shown.push(o); } });
+  // (prewarm compiles before its first await: they are hidden again as soon as it returns)
+  try { return renderer.prewarm(sc, cam, undefined, maxMs); } finally { for (const o of shown) o.visible = false; }
+}
+/**
+ * One small off-screen frame of a scene through the real post chain with the shadows redrawn, what it holds hidden shown
+ * (not a group with a lamp in it) and nothing culled: the programs a draw builds that a compile does not (the shadow map's depth programs,
+ * the post chain's variants) are built now, under the black. The Vault's first shadowed shot built them on screen (2.3 s,
+ * GPU take phone1 pl1); prewarm compiles what the scene pass draws, not the shadow's.
+ */
+function warmFrame(sc: THREE.Scene, cam: THREE.PerspectiveCamera, ao = false) {
+  const shown: THREE.Object3D[] = [];
+  const lit = (o: THREE.Object3D): boolean => (o as THREE.Light).isLight || o.children.some(lit);
+  sc.traverse((o) => { if (!o.visible && !lit(o)) { o.visible = true; shown.push(o); } });
+  // culling off: what is out of view now goes to the GPU too, its buffers and textures (level 7's walk uploaded 15
+  // geometries and 9 textures in one frame on screen, 0.3 s, GPU take phone9 web9)
+  const culled: THREE.Object3D[] = [];
+  sc.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
+  // and the people's parts cast shadows for it: a body casts only near you (character.ts), so its shadow's depth program
+  // (its own morph count, its hair's cut-out) was built the first time someone walked up (level 4, walk_programs)
+  const cast: THREE.Object3D[] = [];
+  for (const r of characterRoots(sc)) r.traverse((o) => { if (!o.castShadow && (o as THREE.Mesh).isMesh) { o.castShadow = true; cast.push(o); } });
+  const sm = renderer.renderer.shadowMap;
+  renderer.warmBegin();
+  try { sm.needsUpdate = true; renderer.warm(sc, cam, ao); } catch { /* built on first draw */ } finally {
+    renderer.warmEnd(); renderer.setScene(sc, cam, ao);
+    for (const o of shown) o.visible = false;
+    for (const o of culled) o.frustumCulled = true;
+    for (const o of cast) o.castShadow = false;
+  }
+}
+/** The roots of the people in a scene (userData.isCharacter). */
+function characterRoots(sc: THREE.Object3D) {
+  const out: THREE.Object3D[] = [];
+  const walk = (o: THREE.Object3D) => { if (o.userData.isCharacter) { out.push(o); return; } for (const c of o.children) walk(c); };
+  walk(sc);
+  return out;
+}
+/** A cheat jump into the opening is compiled as it lands: the film's clock waits meanwhile. */
+let cineWarm = false;
 /** What the last trip away let go of on the GPU (phones), in MB: memory reports. */
 const AWAY_RELEASED: { last: { texMB: number; geoMB: number } | null } = { last: null };
 let pendingStart: (() => void) | null = null;
@@ -420,7 +472,7 @@ function playVault(id: 'intro' | 'l3' | 'l7' | 'ch1' | 'ch2' | 'ep2', after: () 
     // his film builds its set as it starts (its own lamps change the room's light set): every program the film will draw
     // is compiled here, under the black, with its clock held (GPU take pods7 b: 1.9 s as the Vault came up, 2.6 s eleven
     // seconds in, his skin, hair, eyes and the room's brass built in a frame). Only main.ts: his files are not touched.
-    if (vault.playing) { vaultWarm = true; void warmEvery(vault.scene, vault.camera).then(() => { vaultWarm = false; lift(); }); } else lift();
+    if (vault.playing) { vaultWarm = true; void warmEvery(vault.scene, vault.camera).then(() => { if (vault.playing) warmFrame(vault.scene, vault.camera); vaultWarm = false; lift(); }); } else lift();
   }), 520);
 }
 
@@ -562,7 +614,9 @@ function playOpening(withCity: boolean, replay: boolean, from: 'vault' | 'city' 
     audio.preloadScore('theme', 'theme_sfx');
     // the deck's programs for the lights it is shown with, under the take-off's black: linked in the background by the
     // time the lounge's first shot comes (it built 24 of them in its first frame, 1.3 s frozen)
-    const deckWarm = Promise.all([cine.warmDeck((sc, cam) => renderer.prewarm(sc, cam, undefined, 20000).catch(() => {})), renderer.prewarmLens().catch(() => {})]);
+    // (a jump: with what each state holds hidden, the crew put on the set later: the lounge jump built 22 programs in view
+    // eight seconds in, 4.1 s frozen, GPU take phone1 pl1)
+    const deckWarm = Promise.all([cine.warmDeck((sc, cam) => (seekTo === undefined ? renderer.prewarm(sc, cam, undefined, 20000) : prewarmHidden(sc, cam, 20000)).catch(() => {})), renderer.prewarmLens().catch(() => {})]);
     const go = () => {
       cine.start(() => playFilm(replay));
       // the cheat menu's jumps into the opening (src/cheat): on the opening's own clock, as the tests seek it
@@ -570,7 +624,27 @@ function playOpening(withCity: boolean, replay: boolean, from: 'vault' | 'city' 
     };
     // a jump lands on its shot at once: it waits under the black for the deck's links (the take-off gives a player 14 s)
     if (seekTo === undefined) go();
-    else { warmHold = true; ui.fade('black', 1, 0); void deckWarm.then(() => { warmHold = false; go(); }); }
+    // (and then the shot it lands on as it stands, its crew on the set and its lamps on, compiled with the film's clock held:
+    // the lounge jump built 22 programs in its first frame on screen, 4.1 s frozen, GPU take phone1 pl1; 79 on software GL)
+    else {
+      warmHold = true; ui.fade('black', 1, 0);
+      void deckWarm.then(() => {
+        go(); ui.fade('black', 1, 0);
+        // the film runs on under the black until the scene the jump lands in is up (the lounge's stage starts at 14.2, the
+        // jump lands at 13.9 on the take-off's Earth: compiled there, the GPU take phone9 web9 showed the Earth, then froze
+        // 1.2 s in the lounge), then it is held and compiled as it stands
+        const t0 = performance.now();
+        const ready = () => {
+          if (state === 'cinematic' && !cine.staged && performance.now() - t0 < 3000) { requestAnimationFrame(ready); return; }
+          cineWarm = true;
+          void prewarmHidden(cine.scene, cine.camera, 20000).catch(() => {}).then(() => {
+            if (state === 'cinematic') warmFrame(cine.scene, cine.camera);
+            cineWarm = false; warmHold = false; ui.fade('black', 0, 0.3);
+          });
+        };
+        requestAnimationFrame(() => requestAnimationFrame(ready));
+      });
+    }
   };
   const city = () => (withCity ? playPrologue(() => titleCard(films, 'takeoff.card')) : films());
   // (MegaZroN's cold open is not played again on New Game once it played before the title on this device; the cheat
@@ -731,7 +805,14 @@ function enterWorld(fresh: boolean) {
       }
       fade();
     };
-    requestAnimationFrame(() => requestAnimationFrame(() => { void renderer.prewarm(world.scene, camera, undefined, 8000).catch(() => {}).then(go); }));
+    // (then one small off-screen frame with the shadows redrawn: their depth programs, for the hidden ones too)
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      game.story.npcs.prepare();
+      void prewarmHidden(world.scene, camera, 8000).catch(() => {}).then(() => {
+        if (state === 'game' && renderer.stageInfo().scene === world.scene) { warmFrame(world.scene, camera, true); renderer.aoHidden = world.aoHidden(); }
+        go();
+      });
+    }));
   }
 }
 
@@ -1054,6 +1135,7 @@ function memoryGuard(now: number) {
 if (new URLSearchParams(location.search).has('geocensus')) startCensus();
 const hitches: { t: number; ms: number; tick: number; draw: number; programs: number; geometries: number; textures: number; where: string; cover?: number; names?: Record<string, number> }[] = [];
 const hitchLast = { programs: -1, geometries: 0, textures: 0 };
+const builtInView: { t: number; where: string; key: string }[] = [];
 function hitchFrame(t0: number, t1: number) {
   const r = renderer.renderer, prog = (r.info.programs?.length ?? 0), mem = r.info.memory, now = performance.now(), ms = now - t0;
   if (hitchLast.programs < 0) { hitchLast.programs = prog; hitchLast.geometries = mem.geometries; hitchLast.textures = mem.textures; return; }
@@ -1062,6 +1144,10 @@ function hitchFrame(t0: number, t1: number) {
   // body's or an onBeforeCompile material's name is "": then the two ends of its cacheKey, which say what it was built from)
   const names = dp > 0 && ms > 90 ? (r.info.programs as unknown as { name: string; cacheKey?: string; usedTimes: number }[]).slice(-dp).map((p) => p.name || `key ${(p.cacheKey ?? '').slice(0, 80)} .. ${(p.cacheKey ?? '').slice(-80)}`).reduce((m, n) => { m[n] = (m[n] ?? 0) + 1; return m; }, {} as Record<string, number>) : undefined;
   hitchLast.programs = prog; hitchLast.geometries = mem.geometries; hitchLast.textures = mem.textures;
+  // programs built in a frame the player saw (in the game, no black over it): tools/walk_programs.py fails on any
+  if (dp > 0 && state === 'game' && !warmHold && fadeCover() < 0.05 && builtInView.length < 200) {
+    for (const p of (r.info.programs as unknown as { name: string; cacheKey?: string }[]).slice(-dp)) builtInView.push({ t: +(now / 1000).toFixed(2), where: `${game?.mode} L${game?.save?.level}`, key: `${p.name}|${p.cacheKey ?? ''}` });
+  }
   if (ms > 90 && hitches.length < 400) hitches.push({ cover: +fadeCover().toFixed(2), t: +(now / 1000).toFixed(2), ms: Math.round(ms), tick: Math.round(t1 - t0), draw: Math.round(now - t1), programs: dp, geometries: dg, textures: dt, where: `${state}${state === 'game' ? ` ${game?.mode} L${game?.save?.level}${combat?.encounter ? ` fight ${combat.encounter.id}` : ''}` : ''}${state === 'cinematic' ? ` ${cine.time.toFixed(1)} ${cine.shotLabel}` : ''}${state === 'film' ? ` b${film.beat.toFixed(1)}${film.inWorld ? ' world' : ''}` : ''}${state === 'game' && game?.mode === 'wake' ? ` w${game.wakeClock.toFixed(1)}` : ''}`, ...(names ? { names } : {}) });
 }
 
@@ -1093,15 +1179,38 @@ function frame() {
  *  The longest time it stayed inside, where and in what (tools/cheat_smoke.py fails on more than half a second). Level 13's
  *  jump opened with the follow camera in the shelter's rock for seconds; level 21's house scene put a camera in it. */
 const lens = { t: 0, worst: 0, at: [0, 0, 0] as number[], mode: '', inside: 0, frames: 0, reset() { this.t = 0; this.worst = 0; this.inside = 0; this.frames = 0; this.mode = ''; } };
-const LP = new THREE.Vector3();
+const LP = new THREE.Vector3(), LQ = new THREE.Vector3(), LM = new THREE.Matrix4(), LB = new THREE.Box3();
+/** In a scene: the lens inside one of the story's solid props (a box or a post: a field's furrows, a rack's poles, the
+ *  house's planks) or within 4 cm of it. Level 20's insert on the sprouts sat in the next row's furrow. */
+function inProp(p: THREE.Vector3): string {
+  if (!game || game.mode !== 'scene') return '';
+  let hit = '';
+  const roots = [world.camp.root, game.ep2?.props, game.ep3?.props].filter((r, i, all) => r && all.indexOf(r) === i) as THREE.Object3D[];
+  const look = (o: THREE.Object3D) => {
+    if (hit || !o.visible || o.userData.isCharacter) return;
+    const m = o as THREE.Mesh;
+    if (m.isMesh && !(m as THREE.InstancedMesh).isInstancedMesh && !(m as THREE.SkinnedMesh).isSkinnedMesh) {
+      const t = m.geometry.type, mat = m.material as THREE.Material;
+      if ((t === 'BoxGeometry' || t === 'CylinderGeometry') && !(Array.isArray(mat) ? mat.some((x) => x.transparent) : mat.transparent)) {
+        if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+        LQ.copy(p).applyMatrix4(LM.copy(m.matrixWorld).invert());
+        if (LB.copy(m.geometry.boundingBox!).expandByScalar(0.04).containsPoint(LQ)) { hit = `${m.name || t} of the story's props`; return; }
+      }
+    }
+    for (const c of o.children) look(c);
+  };
+  for (const r of roots) look(r);
+  return hit;
+}
 function lensFrame(dt: number) {
   camera.getWorldPosition(LP);
   const f = world.forest, gy = world.terrain.height(LP.x, LP.z);
-  const inside = LP.y < gy + 0.05 || f.blocks(LP.x, LP.z, 0.08, LP.y - gy) || f.inFoliage(LP.x, LP.y, LP.z);
+  const prop = inProp(LP);
+  const inside = LP.y < gy + 0.05 || f.blocks(LP.x, LP.z, 0.08, LP.y - gy) || f.inFoliage(LP.x, LP.y, LP.z) || !!prop;
   lens.frames++;
   if (!inside) { lens.t = 0; return; }
   lens.inside++; lens.t += dt;
-  if (lens.t > lens.worst) { lens.worst = lens.t; lens.at = [+LP.x.toFixed(2), +LP.y.toFixed(2), +LP.z.toFixed(2)]; lens.mode = `${game.mode}${f.inSolid(LP.x, LP.y, LP.z) ? ', in rock' : LP.y < gy + 0.05 ? ', under the ground' : f.blocks(LP.x, LP.z, 0.08, LP.y - gy) ? ', in a trunk or obstacle' : ', in boughs'}`; }
+  if (lens.t > lens.worst) { lens.worst = lens.t; lens.at = [+LP.x.toFixed(2), +LP.y.toFixed(2), +LP.z.toFixed(2)]; lens.mode = `${game.mode}${prop ? `, in a ${prop}` : f.inSolid(LP.x, LP.y, LP.z) ? ', in rock' : LP.y < gy + 0.05 ? ', under the ground' : f.blocks(LP.x, LP.z, 0.08, LP.y - gy) ? ', in a trunk or obstacle' : ', in boughs'}`; }
 }
 
 function tick(step: number) {
@@ -1122,11 +1231,11 @@ function tick(step: number) {
   if (state === 'title' || state === 'loading') {
     cine.idle(dt);
   } else if (state === 'cinematic' || state === 'flashback') {
-    cine.update(dt);
+    cine.update(cineWarm ? 0 : dt);
     if (glitch.on) glitch.frame(cine.scene, cine.camera, dt, { zeroG: cine.time > 130, film: cine.time });
   } else if (state === 'film') {
     film.update(dt);
-    if (film.inWorld) { world.update(dt, elapsed, film.hours, film.focus, film.wcam, renderer.renderer); renderer.renderer.toneMappingExposure *= film.boost; world.fog.density *= film.fog; }
+    if (film.inWorld) { patchShownFog(world.scene); world.update(dt, elapsed, film.hours, film.focus, film.wcam, renderer.renderer); renderer.renderer.toneMappingExposure *= film.boost; world.fog.density *= film.fog; }
   } else if (state === 'narrator') {
     if (!vaultWarm) vault.update(dt);
   } else if (state === 'game') {
@@ -1140,6 +1249,8 @@ function tick(step: number) {
       camera.position.copy(photo.from); camera.lookAt(photo.to);
       if (photo.fov && camera.fov !== photo.fov) { camera.fov = photo.fov; camera.updateProjectionMatrix(); }
     }
+    // (what came into the world since the last frame gets its atmosphere before the mirror or the frame draws it)
+    if (renderer.stageInfo().scene === world.scene) patchShownFog(world.scene);
     world.update(paused ? 0 : dt, elapsed, game.save.timeOfDay, focus, camera, renderer.renderer, renderer.stageInfo().scene === world.scene);
     if (autoWalk && !paused) {
       // steer the body played towards the next task (away) or the objective (the planet), forward held
@@ -1209,6 +1320,9 @@ function tick(step: number) {
 const earFwd = new THREE.Vector3();
 
 function draw(dt: number) {
+  // "previously" covers the screen with its own still: the world under it is not drawn until the still starts to fade
+  // (on software GL a frame under it took seconds and the skip's fade waited for them: mystery_smoke's recap on CI)
+  if (recapShowing() && !document.getElementById('my-recap')?.classList.contains('out')) return;
   // portrait screens: widen the vertical FOV so the horizontal view stays usable
   const activeCam = stage.active ? stage.camera : state === 'game' ? camera : state === 'narrator' ? vault.camera : state === 'film' && film.inWorld ? film.wcam : cine.camera;
   // the photo camera frames cutscenes, films and the narrator's room too (games set it in tick, before the world update)
@@ -1318,7 +1432,16 @@ async function boot() {
       // then everything it holds that is hidden now (the city's far stretches of street, its rooms, the take-off's liner and
       // gantry), linked by the browser in the background while you play: compiled on first sight they froze the picture
       // 5.4 and 4.4 s walking the city's jobs and 7.2 s as the take-off began (the glitch agent's New Game on the A500)
-      void renderer.prewarm(sc, camera, undefined, 6000).catch(() => {}).then(() => { if (renderer.stageInfo().scene === sc) void renderer.prewarm(sc, camera, undefined, 60000, true).catch(() => {}); warmHold = false; ui.fade('black', 0, 0.5); }); // (its programs made while still black; linked after)
+      // A crew member's world is small: there what it holds hidden is compiled under the black with the rest, and one
+      // shadowed off-screen frame builds its shadow depth programs (level 16's stage built 6 in view, then froze 1.1 s,
+      // walk_programs and GPU take phone9 web9)
+      const small = (game.away as unknown as { location?: string } | null)?.location !== 'city';
+      // (after the code that entered the stage has run: an arrival builds its falling things, its dust and its fill light
+      // after the stage is put on; warmed before them, level 16's arrival built 7 programs on screen, walk_programs)
+      void Promise.resolve().then(() => (small ? prewarmHidden(sc, camera, 6000) : renderer.prewarm(sc, camera, undefined, 6000))).catch(() => {}).then(() => {
+        if (renderer.stageInfo().scene === sc) { if (small) warmFrame(sc, camera); else void renderer.prewarm(sc, camera, undefined, 60000, true).catch(() => {}); }
+        warmHold = false; ui.fade('black', 0, 0.5);
+      }); // (its programs made while still black; linked after)
     }
     // phones: what the planet, the films, the vault and the title's stage hold on the GPU goes while you are away (it is
     // uploaded again when next drawn); ?awayrelease=0 keeps it
@@ -1457,6 +1580,12 @@ window.addEventListener('resize', () => {
   geoCensus() { const st = renderer.stageInfo() as { scene?: THREE.Scene }; return { sweep: { ...sweepStats }, heap: (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0, ...census([world.scene, cine.scene, ...(st.scene && st.scene !== world.scene ? [st.scene] : [])]), gpu: renderer.renderer.info.memory.geometries }; },
   /** Long frames and what they did (hitchFrame). */
   get hitches() { return hitches; },
+  /** Programs built in a frame seen in play (no black over it); `builtInViewReset()` empties the list. */
+  get builtInView() { return builtInView; },
+  builtInViewReset() { builtInView.length = 0; },
+  /** The lights of the scene being drawn (shown ones; * casts a shadow): the set is part of every lit program's key, so a
+   *  change of it builds them all again (probes: what changed when programs were built in view). */
+  lightSet() { const out: string[] = []; (renderer.stageInfo().scene as THREE.Scene | undefined)?.traverseVisible((o) => { const l = o as THREE.Light; if (l.isLight) out.push(`${l.type}${l.castShadow ? '*' : ''}`); }); return out.sort().join(','); },
   /** The lens watch (lensFrame): `worst` seconds in a row inside something, where and in what. */
   get lens() { return { worst: +lens.worst.toFixed(2), at: lens.at, mode: lens.mode, inside: lens.inside, frames: lens.frames }; },
   lensReset() { lens.reset(); },

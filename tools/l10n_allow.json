@@ -423,7 +423,9 @@
   "src/game/away/city.ts:chai stall table (glass)": "a test hook's name for a job's prop (tools/city_layout.py), never shown to the player",
   "src/game/away/city.ts:tram door": "a test hook's name for a job's prop (tools/city_layout.py), never shown to the player",
   "src/game/away/city.ts:fountain rim": "a test hook's name for a job's prop (tools/city_layout.py), never shown to the player",
-  "src/game/away/city.ts:fountain spout": "a test hook's name for a job's prop (tools/city_layout.py), never shown to the player"
+  "src/game/away/city.ts:fountain spout": "a test hook's name for a job's prop (tools/city_layout.py), never shown to the player",
+  "src/main.ts:of the story's props": "the lens watch's report (a test probe, named for the test log)",
+  "src/main.ts:: f.inSolid(LP.x, LP.y, LP.z) ? ', in rock'": "the lens watch's report (a test probe, named for the test log)"
  },
  "pending": {},
  "neutral": {
