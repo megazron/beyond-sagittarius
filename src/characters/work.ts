@@ -70,7 +70,7 @@ export function handDrill(s: number, base: THREE.Vector3, f: THREE.Vector3, r: T
  *  each piece is worked (m). Moved out to 0.48 and 0.55 m, the hands no longer reached the bow and the twig, and
  *  anim_qa's budgets for those scenes failed; kept where they were, with strokes that are not a metronome (bowSaw,
  *  barkPeel). NOT yet seen on the GPU. */
-export const E2_WORK = { barkY: 0.5, barkOut: 0.42, groundOut: 0.42, bowHand: 0.16, resinSide: 0.26, bowMid: 0.23, barkR: 0.14 };
+export const E2_WORK = { barkY: 0.5, barkOut: 0.42, groundOut: 0.42, bowHand: 0.16, resinSide: 0.26, bowMid: 0.21, barkR: 0.17 };
 
 /** The resin worked with the twig (Episode Two): the stone at his right knee (E2_WORK.resinSide out to his right: in
  *  front of him the twig hand went round and round in front of his lap), the charcoal folded in a draw at a time, the
@@ -88,7 +88,10 @@ export function resinStir(k: number) {
 export function bowSaw(k: number) {
   // the pause: the stroke's clock slowed to a stop and eased back up (a held clock stopped the bow dead in a frame)
   const D = 0.9, x = Math.min(Math.max(k - 1.75, 0), D), held = (x - Math.sin((2 * Math.PI * x) / D) * D / (2 * Math.PI)) / 2, kk = k - held;
-  const ph = 5.2 * kk + 0.9 * (1 - Math.cos(kk * 1.3));
+  // a settling beat first, the bow held drawn back (the stroke under way as he knelt brought the hand across him), then
+  // under way, its speed eased up
+  const go = kk < 0.45 ? 0 : kk < 0.85 ? (kk - 0.45) ** 2 / 0.8 : kk - 0.65;
+  const ph = 5.2 * go + 0.9 * (1 - Math.cos(go * 1.3));
   // from the outer end, still (the bow drawn back at the start: from the middle, the hand crossed his body as he knelt)
   return Math.cos(ph) * 0.15;
 }
@@ -98,8 +101,8 @@ export function bowSaw(k: number) {
 export function barkPeel(k: number) {
   for (const [a, len] of [[0.25, 0.9], [1.45, 0.8]]) {
     const u = (k - a) / len;
-    if (u >= 0 && u <= 1) return 0.08 * u * u * (3 - 2 * u);
-    if (u > 1 && u < 1.35) return 0.08 * (1 - ease((u - 1) / 0.35));
+    if (u >= 0 && u <= 1) return 0.07 * u * u * (3 - 2 * u);
+    if (u > 1 && u < 1.35) return 0.07 * (1 - ease((u - 1) / 0.35));
   }
   return 0;
 }

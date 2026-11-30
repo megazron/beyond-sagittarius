@@ -48,6 +48,8 @@ const spear = (x: Ctx, push: number, lift = 0) => {
   return { R: item(x, r.toArray() as [number, number, number], f, [0, -1, 0], 0.015), L: item(x, l.toArray() as [number, number, number], f, [0, -1, 0], 0.015) };
 };
 const DRILL_PASSES = drillPasses(0.448);
+/** Episode Two's work scenarios: seconds kneeling before the hands go to the work. */
+const KNELT = 0.5;
 const ease = (a: number) => a * a * (3 - 2 * a);
 const tri = (s: number) => 1 - Math.abs(((s % 1) + 1) % 1 * 2 - 1);
 
@@ -83,7 +85,7 @@ const HOLDS: Scenario[] = [
   { name: 'stone_carry_walk', v: 1.3, sec: 3, setup: (x) => x.c.setProp('stone'), hold: (x) => ({ R: item(x, [-0.18, 1.1, 0.26], [0.3, 0, 1], [0, 1, 0], 0.035) }) },
   { name: 'stone_chest_2h', v: 1.0, sec: 3, hold: (x) => ({ R: item(x, [0, 1.08, 0.33], [0.2, 0.3, 1], [1, 0.2, 0], 0.06), L: item(x, [0, 1.08, 0.33], [-0.2, 0.3, 1], [-1, 0.2, 0], 0.06) }) },
   { name: 'stone_knap', sec: 3, setup: (x) => { x.c.setKneel(true, true); x.c.setProp('stone'); },
-    hold: (x) => { const top = ease(tri(x.k * x.dt * 1.6)); return { R: item(x, [-0.03, KNAP.y + 0.08 + 0.14 * top, KNAP.out + 0.02], [0.4, -0.6, 1], [0, -1, 0], 0.035), L: item(x, [0.035, KNAP.y, KNAP.out], [-0.2, 0, 1], [0, 1, 0], 0.04) }; } },
+    hold: (x) => { const top = ease(tri(x.k * x.dt * 1.6)); return { R: item(x, [-0.03, KNAP.y + 0.08 + 0.12 * top, KNAP.out + 0.02], [0.4, -0.6, 1], [0, -1, 0], 0.035), L: item(x, [0.035, KNAP.y, KNAP.out], [-0.2, 0, 1], [0, 1, 0], 0.04) }; } },
   // the hand drill as level 4 plays it (src/game/drill.ts: on his heels, the back bent, the board DRILL.out out)
   { name: 'drill', sec: 4, setup: (x) => { x.c.setKneel(true, true); x.c.setLimbs({ bend: 0.55 }); }, crewOnly: true,
     hold: (x) => { const H = handDrill(x.k * x.dt, x.c.root.localToWorld(new THREE.Vector3(0, 0.02, DRILL.out)), x.D(0, 0, 1), x.D(-1, 0, 0), DRILL_PASSES); return { R: H.R, L: H.L }; } },
@@ -94,16 +96,18 @@ const HOLDS: Scenario[] = [
   { name: 'work_fix_free', sec: 3, crewOnly: true, setup: (x) => x.c.doTask('fix', { seconds: 2.6 }) },
   { name: 'work_fix_ground', sec: 3, crewOnly: true, setup: (x) => x.c.doTask('fix', { at: x.P(0, 0.02, 0.6), seconds: 2.6 }) },
   { name: 'work_use_free', sec: 2.5, crewOnly: true, setup: (x) => x.c.doTask('use', { seconds: 2.0 }) },
+  // (bark, bow drill, resin: the hands go to the work once he has knelt, as settleWork kneels him under its cut before
+  // they do; taken up while the kneel was still going down, the hand crossed his body)
   // Episode Two's work holds (src/game/episode2.ts), sat back on the heels (settleWork), the same targets in body space
   // (his right is -x here): the vine that parts, the finished cord, bark split on the palm, the bow drill, coils of clay,
   // the lump of clay, resin stirred with a twig; standing, the hafted spear held and thrust
   { name: 'e2_vine', sec: 2.4, setup: (x) => x.c.setKneel(true, true), crewOnly: true, hold: (x) => { const a = Math.min(1, Math.max(0, x.k * x.dt - 1.4) / 0.4) * 0.15; return { L: item(x, [0.2 + a, 0.5, 0.34], [0, 0, 1], [-1, 0, 0], 0.008), R: item(x, [-0.2 - a, 0.5, 0.34], [0, 0, 1], [1, 0, 0], 0.008) }; } },
   { name: 'e2_cord', sec: 2, setup: (x) => x.c.setKneel(true, true), crewOnly: true, hold: (x) => ({ L: item(x, [0.25, 0.52, 0.34], [0, 0, 1], [-1, 0, 0], 0.01), R: item(x, [-0.25, 0.52, 0.34], [0, 0, 1], [1, 0, 0], 0.01) }) },
-  { name: 'e2_bark', sec: 2.5, setup: (x) => x.c.setKneel(true, true), crewOnly: true, hold: (x) => { const w = barkPeel(x.k * x.dt), y = E2_WORK.barkY, o = E2_WORK.barkOut; return { L: item(x, [0.15, y, o], [-1, 0, 0], [0, 1, 0], 0.004), R: item(x, [-E2_WORK.barkR - w, y, o], [1, 0, 0], [0, -1, 0], 0.004) }; } },
-  { name: 'e2_bowdrill', sec: 3, setup: (x) => x.c.setKneel(true, true), crewOnly: true, hold: (x) => { const w = bowSaw(x.k * x.dt), o = E2_WORK.groundOut; return { L: item(x, [0, 0.37, o], [0, 0, 1], [0, -1, 0], 0.03), R: item(x, [-(E2_WORK.bowMid + w), E2_WORK.bowHand, o - 0.02], [1, 0, 0], [0, 0, -1], 0.008) }; } },
+  { name: 'e2_bark', sec: 3, setup: (x) => x.c.setKneel(true, true), crewOnly: true, hold: (x) => { if (x.k * x.dt < KNELT) return null; const w = barkPeel(x.k * x.dt - KNELT), y = E2_WORK.barkY, o = E2_WORK.barkOut; return { L: item(x, [0.15, y, o], [-1, 0, 0], [0, 1, 0], 0.004), R: item(x, [-E2_WORK.barkR - w, y, o], [1, 0, 0], [0, -1, 0], 0.004) }; } },
+  { name: 'e2_bowdrill', sec: 3.5, setup: (x) => x.c.setKneel(true, true), crewOnly: true, hold: (x) => { if (x.k * x.dt < KNELT) return null; const w = bowSaw(x.k * x.dt - KNELT), o = E2_WORK.groundOut; return { L: item(x, [0, 0.37, o], [0, 0, 1], [0, -1, 0], 0.03), R: item(x, [-(E2_WORK.bowMid + w), E2_WORK.bowHand, o - 0.02], [1, 0, 0], [0, 0, -1], 0.008) }; } },
   { name: 'e2_coil', sec: 3, setup: (x) => x.c.setKneel(true, true), crewOnly: true, hold: (x) => { const t = x.k * x.dt, y = 0.04 + 0.2 * Math.min(1, 0.1 + t / 3); return { L: grip(x, [0.1, y, 0.52], [0, 0, 1], [-1, 0, 0], 0.01), R: grip(x, [-0.1, y, 0.52 + Math.sin(t * 6) * 0.02], [0, 0, 1], [1, 0, 0], 0.01) }; } },
   { name: 'e2_clay', sec: 2, setup: (x) => x.c.setKneel(true, true), crewOnly: true, hold: (x) => ({ L: grip(x, [0.05, 0.52, 0.34], [0, 0, 1], [0, 1, 0], 0.05), R: grip(x, [-0.05, 0.58, 0.34], [0, 0, 1], [0, -1, 0], 0.05) }) },
-  { name: 'e2_resin', sec: 3, setup: (x) => x.c.setKneel(true, true), crewOnly: true, hold: (x) => { const st = resinStir(x.k * x.dt); return { R: item(x, [-E2_WORK.resinSide - st.r, 0.305 + st.up, E2_WORK.groundOut - 0.05 + st.f], [0, -1, 0.2], [1, 0, 0], 0.004) }; } },
+  { name: 'e2_resin', sec: 3.5, setup: (x) => x.c.setKneel(true, true), crewOnly: true, hold: (x) => { if (x.k * x.dt < KNELT) return null; const st = resinStir(x.k * x.dt - KNELT); return { R: item(x, [-E2_WORK.resinSide - st.r, 0.305 + st.up, E2_WORK.groundOut - 0.05 + st.f], [0, -1, 0.2], [1, 0, 0], 0.004) }; } },
   { name: 'e2_haft', sec: 3, crewOnly: true, hold: (x) => {
     // the butt by the right hip, level, then a short thrust down at a log 1.25 m out (episode2.ts haft)
     const t = x.k * x.dt, a = Math.min(1, t / 1.0), th = t < 1.5 ? 0 : Math.min(1, (t - 1.5) / 0.18);
