@@ -216,13 +216,25 @@ function warmFrame(sc: THREE.Scene, cam: THREE.PerspectiveCamera, ao = false) {
   // geometries and 9 textures in one frame on screen, 0.3 s, GPU take phone9 web9)
   const culled: THREE.Object3D[] = [];
   sc.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
+  // and the people's parts cast shadows for it: a body casts only near you (character.ts), so its shadow's depth program
+  // (its own morph count, its hair's cut-out) was built the first time someone walked up (level 4, walk_programs)
+  const cast: THREE.Object3D[] = [];
+  for (const r of characterRoots(sc)) r.traverse((o) => { if (!o.castShadow && (o as THREE.Mesh).isMesh) { o.castShadow = true; cast.push(o); } });
   const sm = renderer.renderer.shadowMap;
   renderer.warmBegin();
   try { sm.needsUpdate = true; renderer.warm(sc, cam, ao); } catch { /* built on first draw */ } finally {
     renderer.warmEnd(); renderer.setScene(sc, cam, ao);
     for (const o of shown) o.visible = false;
     for (const o of culled) o.frustumCulled = true;
+    for (const o of cast) o.castShadow = false;
   }
+}
+/** The roots of the people in a scene (userData.isCharacter). */
+function characterRoots(sc: THREE.Object3D) {
+  const out: THREE.Object3D[] = [];
+  const walk = (o: THREE.Object3D) => { if (o.userData.isCharacter) { out.push(o); return; } for (const c of o.children) walk(c); };
+  walk(sc);
+  return out;
 }
 /** A cheat jump into the opening is compiled as it lands: the film's clock waits meanwhile. */
 let cineWarm = false;
