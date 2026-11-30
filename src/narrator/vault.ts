@@ -496,7 +496,10 @@ export class Vault {
     this.host.root.position.set(0, 0, 0); this.host.root.rotation.y = Math.PI;
     this.leaf.rotation.z = 0;
     this.inkLang(); // (the Ledger's page in the player's language, before the film reads its lines)
-    this.film = lines.length && lines.every((l) => l.at !== undefined) ? this.makeFilm() : null;
+    // a film still running is stopped first: left running, what it set on him (a foot on its stool's footring, the hips
+    // lift, a knee cap) carried into the next film, and his left leg reached for a ring that was not there
+    this.film?.stop?.();
+    this.film =lines.length && lines.every((l) => l.at !== undefined) ? this.makeFilm() : null;
     this.filmT = 0; this.subEnd = 0;
     if (this.film) { this.room.visible = true; this.film.start(); }
     else { audio.startDrone(); this.hand.set(null); this.page.draw(99); }
