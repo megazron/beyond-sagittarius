@@ -1421,7 +1421,9 @@ async function boot() {
       // shadowed off-screen frame builds its shadow depth programs (level 16's stage built 6 in view, then froze 1.1 s,
       // walk_programs and GPU take phone9 web9)
       const small = (game.away as unknown as { location?: string } | null)?.location !== 'city';
-      void (small ? prewarmHidden(sc, camera, 6000) : renderer.prewarm(sc, camera, undefined, 6000)).catch(() => {}).then(() => {
+      // (after the code that entered the stage has run: an arrival builds its falling things, its dust and its fill light
+      // after the stage is put on; warmed before them, level 16's arrival built 7 programs on screen, walk_programs)
+      void Promise.resolve().then(() => (small ? prewarmHidden(sc, camera, 6000) : renderer.prewarm(sc, camera, undefined, 6000))).catch(() => {}).then(() => {
         if (renderer.stageInfo().scene === sc) { if (small) warmFrame(sc, camera); else void renderer.prewarm(sc, camera, undefined, 60000, true).catch(() => {}); }
         warmHold = false; ui.fade('black', 0, 0.5);
       }); // (its programs made while still black; linked after)
