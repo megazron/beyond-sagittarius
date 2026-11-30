@@ -30,6 +30,12 @@ const KNEE_CAP = 0.12;
 /** Which way his left elbow goes with the hand flat on the page (body space, x out on its side): a little out, down and
  *  back, by his side off the desk's near edge (the rig's own out-and-down laid the forearm along the desk top, q7). */
 const PAGE_ELBOW: Dir = [0.35, -0.55, -0.75];
+/** (v6) Standing in the sit's pose his knees were bent about 40 degrees (owner list): his hips this much higher (m) while
+ *  he stands, his planted feet where they are, so his left leg is nearly straight and the right soft (165 / 154 deg). */
+const STAND_LIFT = 0.048;
+/** (v6) Seated, the captured seat tucks his left foot up behind him as on a rung, and it hung in the air: a footring on
+ *  the stool's column under it (world height of its top, radius, m) and the ball of his foot kept on it. */
+const RING_TOP = 0.43, RING_R = 0.25, TOE_SOLE = 0.07;
 
 /** How long each line's take runs (s, measured from public/audio/vo/<lang>/mz.v3.N.ogg): the film's clock is laid out
  *  from them, so every language gets the same held beats (owner: "slow and dramatic, no need to rush"). */
@@ -83,7 +89,9 @@ export function bs3Film(v: Vault, lang = 'en'): Film {
   { const top = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.045, 24), wood); top.position.y = -0.022; stool.add(top);
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 1, 12), brass); leg.name = 'leg'; leg.position.set(0, -0.5, 0); stool.add(leg);
     const base = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.025, 24), brass); base.name = 'base'; stool.add(base);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.007, 6, 24).rotateX(Math.PI / 2), brass); ring.name = 'ring'; stool.add(ring); }
+    // (v6) the footring: a brass hoop round the column at a seated foot's height, on three spokes (none under his foot)
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(RING_R, 0.009, 8, 48).rotateX(Math.PI / 2), brass); ring.name = 'ring'; stool.add(ring);
+    for (const a of [-2.2, 0.0, 2.2]) { const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, RING_R, 6).rotateZ(Math.PI / 2).translate(RING_R / 2, 0, 0), brass); sp.rotation.y = a; sp.name = 'spoke'; stool.add(sp); } }
   // a soft key from beside the lens and a cool fill, so his face is read against the window (v2's close-ups were back-lit)
   const key = new THREE.SpotLight(0xffe2bc, 0, 14, 0.5, 0.8, 1.2); key.position.set(-1.6, 3.0, 6.2); key.target.position.copy(S).setY(1.5); set.add(key, key.target);
   const fill = new THREE.PointLight(0x9ab0ff, 0, 8, 2); fill.position.set(2.2, 1.6, 4.6); set.add(fill);
@@ -107,7 +115,7 @@ export function bs3Film(v: Vault, lang = 'en'): Film {
     seatY = A.seat[1] * k - 0.125;
     // (its top 2.5 cm lower: his coat lay 2.2 cm into it as he sat, probe q3; and 3 cm more, v4: still 2 cm in, q4)
     const sy = seatY - 0.055; stool.position.set(S.x, sy, S.z);
-    stool.traverse((c) => { if (c.name === 'leg') { c.scale.y = sy; c.position.y = -sy / 2; } if (c.name === 'ring') c.position.y = -sy * 0.55; if (c.name === 'base') c.position.y = -sy + 0.0125; });
+    stool.traverse((c) => { if (c.name === 'leg') { c.scale.y = sy; c.position.y = -sy / 2; } if (c.name === 'ring' || c.name === 'spoke') c.position.y = RING_TOP - 0.009 - sy; if (c.name === 'base') c.position.y = -sy + 0.0125; });
     // the desk's top (1.08 up on the lectern, tipped 0.24) at a seated writer's elbows
     // (v5: back up the 6 cm v4 took off it: the contact probe's "forearm 3.5 cm in the top" was the coat over his left
     // knee, which the captured seat lifts into the top's underside (the vertex is skinned to the thigh; his forearm
@@ -235,6 +243,9 @@ export function bs3Film(v: Vault, lang = 'en'): Film {
       host.setPlant(true);
       // (v5) seated, his left knee kept under the desk's underside (the captured seat lifts it 6 cm into it every 11 s, probe v5b)
       host.setKneeCap('L', ft > T.sit0 + 0.5 ? seatY + KNEE_CAP : null);
+      // (v6) standing, his knees nearly straight (the lift eases out as the sit starts down); seated, his left foot on the footring
+      host.setHipsLift(STAND_LIFT * (1 - sm(T.sit0, T.sit0 + 0.7, ft)));
+      host.setFootRest('L', ft > T.seated - 0.5 ? { c: V(S.x, RING_TOP, S.z), r: RING_R, sole: TOE_SOLE } : null);
       host.perform(perf.length ? perf : null);
       if (ft < T.stop) eye0 = null; else if (!eye0) eye0 = v.eyesAt().clone();
       { const hp = v.eyesAt(); trk = trk && trk.distanceTo(hp) < 1.2 ? trk.lerp(hp, 0.12) : hp.clone(); } // (snaps when he first comes into the room)
@@ -251,7 +262,9 @@ export function bs3Film(v: Vault, lang = 'en'): Film {
       P.leaf.rotation.z = lift + Math.min(LID, theta);
       P.leaf.updateWorldMatrix(true, false);
       // the turned page: carried by his fingers over the spine to about 110 degrees, then it falls the rest by itself
-      const CARRY = 1.75, tc = T.turn0 + 1.2;
+      // (v6: carried to 80 degrees, not 100, and held nearer the spine as it rises: lifted by its outer edge to 100 degrees
+      // the page's edge came to his own shoulder, the arm folded flat and the elbow flipped 16 cm in a frame, probe v5f)
+      const CARRY = 1.4, tc = T.turn0 + 1.2;
       const tpA = ft < tc ? CARRY * sm(T.turn0, tc, ft) : CARRY + (Math.PI - CARRY) * Math.pow(Math.min(1, (ft - tc) / (T.turn1 - tc)), 1.7);
       tp.visible = ft > T.turn0 - 0.05 && ft < T.turn1; tp.rotation.z = Math.min(Math.PI, tpA); tp.updateWorldMatrix(true, true);
       if (!shut && ft >= T.shut) { shut = true; snd.thump(0.7, 80); audio.sample('leather', 0.8, { at: { x: S.x, y: 1.2, z: S.z + 0.6 }, near: 2, tag: 'mz' }); }
@@ -307,7 +320,8 @@ export function bs3Film(v: Vault, lang = 'en'): Film {
       const onTP = (x: number, y: number, z: number) => tp.localToWorld(V(x, y, z));
       const tq = tp.getWorldQuaternion(new THREE.Quaternion());
       const tpDir = (x: number, y: number, z: number) => V(x, y, z).normalize().applyQuaternion(tq);
-      const edgeHold = (): Hold => ({ at: onTP(BW2 + 0.03, 0.07, -0.53 / 2 + 0.09), // (v5: over and past the page's edge: at the edge itself his hand went 3 cm into the Ledger's block, probe v5b)
+      const edgeIn = 1 - 0.42 * sm(T.turn0, tc, ft); // (the hand slides in along the page towards the spine as it lifts)
+      const edgeHold = (): Hold => ({ at: onTP((BW2 + 0.03) * edgeIn, 0.07, -0.53 / 2 + 0.09), // (v5: over and past the page's edge: at the edge itself his hand went 3 cm into the Ledger's block, probe v5b)
          fingers: tpDir(-1, 0.05, 0.3), palm: tpDir(0.15, -1, 0), rigid: true }); // (v5c: higher and the fingers level: the little finger's end still lay 3 cm in the page block as he took the page)
       if (ft > T.turn0 - 0.8 && ft < T.lean1) { // (v5: his hand stays on the page as he sits: let go, the clip's own arm swung it 3.5 cm through the desk's edge, probe v5b)
         if (!lFrom) { const hl = host.root.getObjectByName('handL'); lFrom = hl ? hl.getWorldPosition(V(0, 0, 0)) : edgeHold().at; }
@@ -404,7 +418,7 @@ export function bs3Film(v: Vault, lang = 'en'): Film {
       if (!fade && ft >= T.hand) { fade = true; snd.fade(low, 0, 3.4); audio.bedLevel('amb_room', 0, 3); }
     },
     stop: () => {
-      v.scene.remove(set); P.book.remove(tp); P.lampG.visible = true; P.pullK = 0; host.perform(null); host.setPlant(false); host.setKneeCap('L', null); host.setLean(0); host.setFace(null); host.setAct(null); host.setGrip('L', null); v.hand.set(null); v.hand.pose(V(0, -0.5, 1), V(0.35, -0.9, 0.1));
+      v.scene.remove(set); P.book.remove(tp); P.lampG.visible = true; P.pullK = 0; host.perform(null); host.setPlant(false); host.setKneeCap('L', null); host.setHipsLift(0); host.setFootRest('L', null); host.setLean(0); host.setFace(null); host.setAct(null); host.setGrip('L', null); v.hand.set(null); v.hand.pose(V(0, -0.5, 1), V(0.35, -0.9, 0.1));
       desk.position.copy(keep.desk[0]); desk.rotation.y = keep.desk[1];
       P.book.position.copy(keep.book); host.setSolids([]);
       (desk.children[0] as THREE.Mesh).rotation.x = 0.24; P.book.rotation.x = 0.24;
