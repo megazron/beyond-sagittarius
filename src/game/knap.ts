@@ -163,7 +163,7 @@ export class Stones {
     z.setProp('stone');
     const hit = W.clone().add(new THREE.Vector3(0, 0.095, 0)).addScaledVector(f, spot * 0.035).addScaledVector(l, -0.03);
     const rest = hit.clone().add(new THREE.Vector3(0, 0.1, 0)).addScaledVector(l, -0.05).addScaledVector(f, 0.02);
-    const top = hit.clone().add(new THREE.Vector3(0, 0.2, 0)).addScaledVector(l, -0.07).addScaledVector(f, 0.04);
+    const top = hit.clone().add(new THREE.Vector3(0, 0.17, 0)).addScaledVector(l, -0.07).addScaledVector(f, 0.04);
     this.holdR = { at: rest.clone(), fingers: f.clone().add(new THREE.Vector3(0, -0.5, 0)).normalize(), palm: new THREE.Vector3(0, -1, 0).addScaledVector(l, 0.3).normalize(), radius: 0.035, grasp: true };
     z.setHold({ L: this.holdL ?? undefined, R: this.holdR });
     const sound = () => {
