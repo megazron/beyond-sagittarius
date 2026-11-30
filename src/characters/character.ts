@@ -1959,6 +1959,10 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
         fp.lerp(pg.sub(cur), 1 - Math.exp(-dt * 18));
         const push = fp.length();
         const d = near > 0 ? V3.copy(goal).sub(cur) : V3.set(0, 0, 0), dmax = T.kind === 'plant' ? RIG_OPTS.plantReach : T.kind === 'putdown' ? 0.2 : 0.12;
+        // planting: the seed goes in under the hand where the clip brings it down, beside his knee; IK takes it down and
+        // out to the soil, not across his body to the point's middle (pulled across as the clip's hand swung out at the
+        // soil, Bolzar's hand turned three times in front of his hips: anim_qa task_plant, the work-motion check)
+        if (pk) { const sx = V5.set(1, 0, 0).transformDirection(root.matrixWorld); d.addScaledVector(sx, -d.dot(sx)); }
         if (d.length() > dmax) d.setLength(dmax);
         // the guard's own weight eased in time (taken from the push each frame it switched the arm from the clip's elbow to
         // the solve's in a frame or two: picking up jerked 10.7 cm on Lyrra)

@@ -469,7 +469,8 @@ export class Episode2 {
       const strip = keep(this.mesh(new THREE.BoxGeometry(0.34, 0.004, 0.03), std(0xc9b48a), work.clone().add(v3(0, E2_WORK.barkY, 0))));
       strip.rotation.y = z.root.rotation.y + Math.PI / 2;
       const a = work.clone().add(v3(0, E2_WORK.barkY, 0)).addScaledVector(r, -0.15), b = work.clone().add(v3(0, E2_WORK.barkY, 0)).addScaledVector(r, E2_WORK.barkR);
-      z.setHold({ L: { at: a, fingers: r.clone(), palm: UP.clone(), radius: 0.004, grasp: true }, R: { at: b, fingers: r.clone().negate(), palm: UP.clone().negate(), radius: 0.004, grasp: true } });
+      // (settled under the scene's cut: the hands on the strip from its first frame)
+      z.setHold({ L: { at: a, fingers: r.clone(), palm: UP.clone(), radius: 0.004, grasp: true }, R: { at: b, fingers: r.clone().negate(), palm: UP.clone().negate(), radius: 0.004, grasp: true } }, true);
       beats.push({ key: 'e2.bk.1', who: 'scientist', shot: () => this.handShot(work.clone().add(v3(0, E2_WORK.barkY, 0)), 0.7), run: () => {
         z.setLookTarget(strip.position);
         this.anim(2.5, (k) => { const w = barkPeel(k); z.setHold({ L: { at: a, fingers: r.clone(), palm: UP.clone(), radius: 0.004, grasp: true }, R: { at: b.clone().addScaledVector(r, w), fingers: r.clone().negate(), palm: UP.clone().negate(), radius: 0.004, grasp: true } }); });

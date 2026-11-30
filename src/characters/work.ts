@@ -111,6 +111,20 @@ export function barkPeel(k: number) {
  *  heels; the hammer comes down onto it from 20 cm above (knap.ts tap). (At 36 cm up, over his knees, the GPU take still
  *  read as hands at his lap from every side: the work is lifted clear of it.) */
 export const KNAP = { out: 0.42, y: 0.66 };
+/** The hammer hand's way off the struck edge (knap.ts tap, anim_qa stone_knap), `u` 0 on the edge to 1 at the top of the
+ *  lift: up and out to his right, a little forward, so the blow comes down across from his right shoulder. (Lifted 17 cm
+ *  straight up over the stone, the hand was at his chin in front of his bowed face and the arm crossed it at the top of
+ *  each blow: GPU take of 96946f5c.) Returns metres up, to his right and forward. */
+export function knapLift(u: number) { return { up: 0.12 * u, right: 0.14 * u, out: 0.03 * u }; }
+
+/** The saddle quern (Episode Three, level 17), measured from where he kneels: the stone's top `top` m over the ground
+ *  `dist` m in front of him, the hands `wide` either side of its middle, pushed from `near` to `far` along the hollow;
+ *  `heels` sat back on the heels or up on the knees, `bend` the back's bend (rad). Shared by the scene
+ *  (episode3.ts beforeGrain) and anim_qa work_quern. Up on his knees 0.55 m back, the back bent 1 rad, the stone pushed
+ *  out 18 cm: sat on his heels 0.5 m back with 16 cm strokes his knees were under the stone and his elbows folded at his
+ *  sides (owner: cramped). In the studio every body reaches it on its knees (holdErr 0, nothing into the torso). */
+export const QUERN = { dist: 0.55, top: 0.25, wide: 0.08, near: 0, far: 0.18, heels: false, bend: 1.0 };
+export const QUERN_GRIND = { t0: 0.35, push: [0.75, 1.0] as [number, number], back: [0.5, 0.65] as [number, number], gap: [0.12, 0.3] as [number, number] };
 
 /** The vine tested (the first night, level 6): held up in front of his chest between his fists, three hard pulls of
  *  their own lengths, each held a beat and eased (0 the fists in, 1 spread); VINE the place, out from the kneel spot. */
