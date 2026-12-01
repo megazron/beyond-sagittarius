@@ -521,7 +521,7 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
      *  however the hand sits on it, never through it, never short of it. */
     wrap?: GripWrap };
   let holdSnap = false;
-  let hold: { L?: HoldSide; R?: HoldSide } | null = null; const holdW = { L: 0, R: 0 };
+  let hold: { L?: HoldSide; R?: HoldSide } | null = null; const holdW = { L: 0, R: 0 }; const holdV = { L: 0, R: 0 }; // (filmed: holdW's rate, a critically damped ease)
   // how much the hair hangs (1: on the ground; 0: weightless, it floats where the body's motion leaves it)
   let hairGrav = 1;
   const selfM = { a: new THREE.Vector3(), b: new THREE.Vector3(), l: new THREE.Matrix4(), q0: new THREE.Quaternion(), qi: new THREE.Quaternion(), x: new THREE.Vector3(), y: new THREE.Vector3(), z: new THREE.Vector3(), m: new THREE.Matrix4(), q: new THREE.Quaternion() };
@@ -1398,7 +1398,7 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     if (pole.lengthSq() < 1e-6) return;
     // eased in body space; a fresh solve (not run last frame) starts on the pole
     const want = pole.normalize().clone().applyQuaternion(rq.clone().invert()), st = elbowDir[sd];
-    if (elbowAt[sd] < 0 || rigClock - elbowAt[sd] > 0.1 || st.lengthSq() < 0.5) st.copy(want); else st.lerp(want, 1 - Math.exp(-dt * 14)).normalize();
+    if (elbowAt[sd] < 0 || rigClock - elbowAt[sd] > 0.1 || st.lengthSq() < 0.5) st.copy(want); else st.lerp(want, 1 - Math.exp(-dt * (filmed ? 6 : 14))).normalize(); // (filmed: slower, the narrator's left elbow swung 19 cm out and back in 0.3 s as his hand came to the page, BS probe v6b)
     elbowAt[sd] = rigClock;
     const goal = st.clone().applyQuaternion(rq); goal.addScaledVector(ax, -goal.dot(ax));
     const cur = el.sub(sh); cur.addScaledVector(ax, -cur.dot(ax));
@@ -2353,11 +2353,14 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
       const h0 = hold?.[sd];
       // a task in the hands takes the arm: the hold eases out under it and back in after it (it was dropped in one
       // frame, and the arm jumped)
-      holdW[sd] += ((h0 && !task ? 1 : 0) - holdW[sd]) * (1 - Math.exp(-dt * 5));
+      // (filmed: critically damped from rest and used straight: the first-order ease under a smoothstep started every hold
+      // and every let-go with a kick, the hand 5 to 9 cm a frame off its path as it took or left the pen, JUNO/ST probe v6b)
+      if (filmed) { const tg = h0 && !task ? 1 : 0, w = 6, hh = Math.min(Math.max(dt, 0), 1 / 30); holdV[sd] += (w * w * (tg - holdW[sd]) - 2 * w * holdV[sd]) * hh; holdW[sd] = clamp(holdW[sd] + holdV[sd] * hh, 0, 1); if (holdW[sd] <= 0 || holdW[sd] >= 1) holdV[sd] = 0; }
+      else holdW[sd] += ((h0 && !task ? 1 : 0) - holdW[sd]) * (1 - Math.exp(-dt * 5));
       // (his own hold: the arm is the IK's at once, the hand carried along its path by selfW; only its last fifth, where the
       // goal is back at the clip's hand, eases the arm back to the clip)
       if (selfOn && sd === selfSd) holdW[sd] = 1;
-      const hw = selfOn && sd === selfSd ? smooth01(selfW / 0.2) : holdW[sd] * holdW[sd] * (3 - 2 * holdW[sd]);
+      const hw = selfOn && sd === selfSd ? smooth01(selfW / 0.2) : filmed ? holdW[sd] : holdW[sd] * holdW[sd] * (3 - 2 * holdW[sd]);
       const hs0 = holdS[sd];
       // let go (or taken by a task): the hand eases back to the clip from the last place it held, carried with the body
       // (the IK stopped the frame the hold was dropped, and the arm jumped to the clip's pose)
