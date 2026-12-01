@@ -303,6 +303,8 @@ export class Away {
     let face: THREE.Vector3 | null = s.at ? null : s.face ?? k.face ?? null;
     if (s.at && (s.kind === 'use' || s.kind === 'open')) { const d = new THREE.Vector3(s.at.x - p.pos.x, 0, s.at.z - p.pos.z); const L = d.length(); if (L > 0.05) { d.divideScalar(L); face = s.at.clone().add(new THREE.Vector3(-d.z, 0, d.x).multiplyScalar(-0.17)); } }
     const m = p.model, tp = s.touch ?? s.at;
+    // (held still from a run as the job starts: the stride ends here, not over half a second with a foot up)
+    if (i === 0) m.stopGait();
     if (s.palm && tp) {
       // the hand laid on the thing by the rig's hold, not a task's reach: the hand turned so its palm faces the thing and
       // its fingers lie along it, the wrist where that puts the palm's skin on the touch point. A reach moved only the

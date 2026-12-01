@@ -2093,10 +2093,7 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     let dy = yawNow - trackYaw;
     dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     trackPos.copy(tmp); trackYaw = yawNow;
-    // stopped dead (a job at a counter holds him still from a run): the gait's speed comes down at once, not over half a
-    // second of the run's stride slowed to a crawl (a foot held up to 30 cm off the floor while he stood at the phone
-    // shop's counter: taskanim6 city probe; the Godot trial's take saw 11 cm)
-    const sr = 1 - Math.exp(-dt * (inst < 0.05 && amount < 0.012 ? 16 : 6));
+    const sr = 1 - Math.exp(-dt * 6);
     groundSpeed += (inst - groundSpeed) * sr;
     yawRate += (clamp(dy / sdt, -6, 6) - yawRate) * sr;
     const pivot = Math.abs(yawRate) > 1.1 ? Math.abs(yawRate) * 0.22 : 0; // turning on the spot still takes steps
@@ -2983,6 +2980,10 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     stopTask() { taskNext = null; if (task) { const out = Math.min(0.35, task.dur * 0.3); task.dur = Math.min(task.dur, task.t + out); task.t = Math.max(task.t, task.dur - out); } },
     /** What the hands are busy with, or null. */
     get task() { return task ? { kind: task.kind, t: task.t, dur: task.dur } : null; },
+    /** Stopped dead by a job (a hand laid on a counter from a run): the gait ends now, not over half a second of the run's
+     *  stride slowed to a crawl with a foot held up to 30 cm off the floor (phone shop counter: taskanim6 city probe; the
+     *  Godot trial's take saw 11 cm). The clips still blend to the stand as ever. */
+    stopGait() { groundSpeed = 0; gaitOn = false; },
     /** Checks: the clips showing (weight over 0.02), whether the gait is on, the ground speed and the turn rate. */
     get gaitNow() { return { acts: [...acts.entries()].filter(([, s]) => s.w > 0.02).map(([n, s]) => `${n}:${s.w.toFixed(2)}`), gait: gaitOn, speed: +groundSpeed.toFixed(2), yaw: +yawRate.toFixed(2) }; },
     /** Head offset for looking at something (radians). */
