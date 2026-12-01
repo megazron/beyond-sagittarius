@@ -523,12 +523,13 @@ export class Episode2 {
       const hands = notch.clone().add(v3(0, 0.25, 0)).addScaledVector(r, 0.13);
       const lat = this.side(f); if (lat.dot(hands.clone().sub(this.L.camp)) < 0) lat.negate();
       const bowShot = (): Shot => {
-        // (the board raised on its stone and him sat up over it: from in front the socket hand and his forearm stood across
-        // his face, his head bowed behind them (GPU take taskanim6 v1); from his side and a little in front, at the height
-        // of his hands, his face is seen over them, the bow's stroke across the frame)
-        const from = hands.clone().addScaledVector(lat, 1.0).addScaledVector(f, 0.45).add(v3(0, 0.12, 0));
+        // (the board raised on its stone and him sat up over it, his eyes on the board's far end, not straight down at the
+        // notch under his face: looking down there his head went down behind the socket hand, from in front and from his
+        // side alike (GPU takes taskanim6 v1, v2). From in front, a little above his hands, his face over them; the quern's
+        // insert reads that way)
+        const from = hands.clone().addScaledVector(f, 1.1).addScaledVector(lat, 0.45).add(v3(0, 0.3, 0));
         from.y = Math.max(from.y, this.h(from.x, from.z) + 0.3);
-        return { from, to: hands.clone().lerp(this.head(), 0.4), fov: 40, push: 0.015, aperture: 0.004, lightAt: hands.clone() };
+        return { from, to: hands.clone().lerp(this.head(), 0.5), fov: 40, push: 0.015, aperture: 0.004, lightAt: hands.clone() };
       };
       const bowAt = (k: number, snap = false) => {
         const w = bowSaw(k), hand = notch.clone().add(v3(0, E2_WORK.bowHand - 0.02, 0)).addScaledVector(r, E2_WORK.bowMid + w).addScaledVector(f, -0.02);
@@ -540,8 +541,9 @@ export class Episode2 {
       // (settled under the scene's cut: the hands on the socket stone and the bow from its first frame; carried there
       // from the kneel's own hands, the fingers went 4 cm into Lyrra's chest on the way: anim_qa e2_bowdrill)
       bowAt(0, true);
+      const watch = notch.clone().addScaledVector(f, 0.55);
       beats.push({ hold: 3.8, shot: bowShot, run: () => {
-        z.setLookTarget(notch);
+        z.setLookTarget(watch);
         this.anim(3.8, (k) => {
           bowAt(k);
           if (Math.random() < 0.05) audio.sample('wood', 0.12, { rate: 1.6 });
@@ -558,7 +560,8 @@ export class Episode2 {
       const pot = keep(this.mesh(new THREE.LatheGeometry(pts, 18), std(0x8e5a3e, { side: THREE.DoubleSide, roughness: 0.7 }), work.clone().add(v3(0, 0.01 + rise, 0))));
       pot.scale.set(1, 0.1, 1);
       beats.push({ hold: 4, shot: () => this.handShot(pot.position.clone().add(v3(0, 0.1, 0)), 0.7), run: () => {
-        z.setLookTarget(pot.position);
+        // (his eyes on the pot's far rim, not straight down into it: his face went down over his hands, GPU take taskanim6)
+        z.setLookTarget(pot.position.clone().addScaledVector(f, 0.35).add(v3(0, 0.12, 0)));
         const coil = (k: number, snap = false) => {
           const hgt = Math.min(1, 0.1 + k / 3.6); pot.scale.set(1, hgt, 1);
           const y = 0.03 + 0.2 * hgt, c = pot.position.clone().add(v3(0, y, 0));

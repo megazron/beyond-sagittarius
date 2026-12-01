@@ -2414,7 +2414,7 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     if (selfOn) { hold = holdOwn; selfHoldCheck(bs, selfSd!); } else { selfPen = 0; selfGap = 0; }
     // head look-at, clamped and shared with the neck; the eyes lead
     // someone to look at: only within what a neck can do, otherwise ease back to the front
-    let wantY = 0, wantX = 0;
+    let wantY = 0, wantX = 0, backTilt = 0;
     if (gaze) {
       headB.getWorldPosition(V2);
       V3.copy(gaze).sub(V2);
@@ -2427,7 +2427,11 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
       // bent over work (limbs.bend: the back already tips the head that far down) the look is taken from the bent back:
       // measured from the upright root, a look down at the work went on top of the bend and his face went into his hands
       // (bow drill, quern: from in front a white huddle, the face hidden), and a look up for his line barely lifted it
-      if (Math.abs(yawTo) < 1.7) { wantY = yawTo; wantX = -Math.atan2(V3.y, Math.hypot(V3.x, V3.z)) - (perf ? 0 : limbs?.bend ?? 0); }
+      // (knelt at work the back is tipped by more than the set bend, the hands' reach leans it too: the bow drill's take
+      // still had his head down behind the socket hand, taskanim6 v3; there the tilt is measured, chest to neck)
+      if (!perf && kneel > 0.5) { const tv = neckB.getWorldPosition(new THREE.Vector3()).sub(chestB.getWorldPosition(new THREE.Vector3())).applyQuaternion(Q); backTilt = Math.max(limbs?.bend ?? 0, Math.atan2(tv.z, tv.y)); }
+      else backTilt = perf ? 0 : limbs?.bend ?? 0;
+      if (Math.abs(yawTo) < 1.7) { wantY = yawTo; wantX = -Math.atan2(V3.y, Math.hypot(V3.x, V3.z)) - backTilt; }
       // in a performance, with what he looks at behind him (turning round to sit): the head at least comes level, it
       // does not hang where the capture's actor looked for the stool (his hair fell over his face)
       else if (perf) { headB.getWorldQuaternion(Q); V3.set(0, 0, 1).applyQuaternion(Q); V3.y = 0; V3.normalize().applyQuaternion(Q.invert()); wantX = -Math.atan2(V3.y, Math.hypot(V3.x, V3.z)); }
@@ -2436,7 +2440,7 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     gazeY += (wantY - gazeY) * gr; gazeX += (wantX - gazeX) * gr;
     // (in a performance, or bent over work, the head may come up further: the seated capture's actor hung his head for seconds at a time, and
     // with the lean on top the look to the lens stopped at the limit, his eyes rolled up under his brows)
-    const ly = clamp(lookAt.y + gazeY + clamp(yawRate * 0.05, -0.15, 0.15), -1.1, 1.1), lx = clamp(lookAt.x + gazeX, perf ? -1.0 : -0.5 - 0.4 * Math.min(1, limbs?.bend ?? 0), 0.5);
+    const ly = clamp(lookAt.y + gazeY + clamp(yawRate * 0.05, -0.15, 0.15), -1.1, 1.1), lx = clamp(lookAt.x + gazeX, perf ? -1.0 : -0.5 - 0.4 * Math.min(1, gaze ? backTilt : 0), 0.5);
     if (ly || lx) {
       neckB.quaternion.multiply(Q.setFromEuler(E.set(lx * 0.4, ly * 0.4, 0)));
       headB.quaternion.multiply(Q.setFromEuler(E.set(lx * 0.6, ly * 0.6, 0)));

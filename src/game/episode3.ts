@@ -847,9 +847,9 @@ export class Episode3 extends Episode2 {
       z.setHold({ R: { at: at(POSTS.low), fingers: r.clone().negate(), palm: f.clone(), radius: 0.065, grasp: true }, L: { at: at(POSTS.low + POSTS.gap), fingers: r.clone(), palm: f.clone(), radius: 0.065, grasp: true } }, snap);
     };
     grip(0, true); // (under the scene's cut: the hands on the post from its first frame)
-    // from beyond the post on his right: his hands on the post, the stones at its foot and his face (from behind his right
-    // shoulder the GPU take saw his back)
-    const insert = (): Shot => { const mid = post.clone().add(v3(0, 0.5, 0)); const from = mid.clone().addScaledVector(r, 0.9).addScaledVector(f, 0.45).add(v3(0, 0.25, 0)); from.y = Math.max(from.y, this.h(from.x, from.z) + 0.3); return { from, to: mid.clone().lerp(this.head(), 0.3), fov: 34, push: 0.012, aperture: 0.004, lightAt: mid.clone() }; };
+    // from beyond the post and to one side, laid out from the post towards his head: his hands on the post, the stones at
+    // its foot and his face (set out from his facing, both GPU takes saw his back)
+    const insert = (): Shot => { const mid = post.clone().add(v3(0, 0.5, 0)), hd = this.head(), toMe = z.root.position.clone().sub(post).setY(0).normalize(), sd = v3(toMe.z, 0, -toMe.x); const from = mid.clone().addScaledVector(toMe, -0.45).addScaledVector(sd, 0.9).add(v3(0, 0.25, 0)); from.y = Math.max(from.y, this.h(from.x, from.z) + 0.3); return { from, to: mid.clone().lerp(this.head(), 0.3), fov: 34, push: 0.012, aperture: 0.004, lightAt: mid.clone() }; };
     this.scene([
       { hold: 4.2, shot: insert, run: () => { z.setLookTarget(post.clone().add(v3(0, 0.05, 0))); S.anim(4.2, (k) => { grip(k); if (Math.random() < 0.04) audio.sample('stone', 0.12, { rate: 0.75 }); }); } },
     ], () => { S.end(); pm.removeFromParent(); for (const s of stones) s.removeFromParent(); this.clearHands(); open(); });
@@ -1453,7 +1453,7 @@ export class Episode3 extends Episode2 {
     if (wkLine === 'e3.wk.1b') {
       // he gives the whistle back: a reed whistle from his pocket into the small hand
       let whistle: THREE.Mesh | null = null;
-      beats.push({ hold: 2.6, shot: () => { const mid = wk.clone().lerp(me, 0.5).add(v3(0, 0.75, 0)); return { from: mid.clone().addScaledVector(r, 1.7).add(v3(0, 0.2, 0)), to: mid, fov: 24, push: 0.01, aperture: 0.004, lightAt: mid }; }, run: () => {
+      beats.push({ hold: 2.6, shot: () => { const mid = wk.clone().lerp(me, 0.5).add(v3(0, 0.75, 0)), ab = wk.clone().sub(me).setY(0).normalize(), pp = v3(ab.z, 0, -ab.x); if (pp.dot(r) > 0) pp.negate(); return { from: mid.clone().addScaledVector(pp, 1.4).add(v3(0, 0.2, 0)), to: mid, fov: 28, push: 0.01, aperture: 0.004, lightAt: mid }; }, run: () => { // (square to the line between the boy and him, on his left: from his right his own coat filled a third of the frame, GPU takes taskanim6 v1 to v3)
         const to = wk.clone().add(v3(0, 0.66, 0)).addScaledVector(me.clone().sub(wk).setY(0).normalize(), 0.27);
         whistle = this.mesh(new THREE.CylinderGeometry(0.008, 0.009, 0.12, 6), std(0xd8c98a), to.clone());
         whistle.rotation.z = Math.PI / 2;
@@ -1832,10 +1832,11 @@ export class Episode3 extends Episode2 {
       { key: 'e3.ds.truth', who: 'scientist', if: CHOSE('e3.dose', 'self'), shot: () => cover.close(z, -0.4, 1.0, 0.24), run: () => { z.setLookTarget(boy()); z.setFace({ frown: 0.5 }); } },
       { key: 'e3.ds.half', who: 'scientist', if: CHOSE('e3.dose', 'half'), shot: () => cover.close(z, 0.4, 1.0, 0.24) },
       // he cleans the boy's foot first (or shows her how, when he keeps the honey), Hoh-Ma holding him
-      // the foot from the boy's other side and from above, over his shins, looking down onto the foot with his hands
-      // coming in to it and his face beyond (the camera stood in a body in a GPU take; from the mat's side his back filled
-      // the frame; low over the shins, 0.42 m up, his own arm and coat crowded it: taskanim5 AFTER_L18_comb 0:30)
-      { hold: 3.6, shot: () => ({ from: foot.clone().addScaledVector(out, -0.22).addScaledVector(d, 0.4).add(v3(0, 0.88, 0)), to: foot.clone().addScaledVector(d, -0.08).add(v3(0, 0.06, 0)), fov: 38, push: 0.01, aperture: 0.003, lightAt: foot.clone().add(v3(0, 0.2, 0)) }), run: () => {
+      // across the foot from him, laid out from the foot towards his head (from the camp's axes the lens stood behind him
+      // in takes v2 and v3): the foot, his fingers coming in to it and his face beyond (the camera stood in a body in a GPU take; from the mat's side his back filled the frame;
+      // over the shins 0.42 m up his arm and coat crowded it, taskanim5 AFTER_L18_comb 0:30; from above, 0.88 m up, the top
+      // of his head did, taskanim6 v2 0:26)
+      { hold: 3.6, shot: () => { const hd = this.head(), toMe = me.clone().sub(foot).setY(0).normalize(), sd = v3(toMe.z, 0, -toMe.x); return { from: foot.clone().addScaledVector(toMe, -0.85).addScaledVector(sd, 0.25).add(v3(0, 0.6, 0)), to: foot.clone().add(v3(0, 0.04, 0)).lerp(hd, 0.3), fov: 34, push: 0.008, aperture: 0.003, lightAt: foot.clone().add(v3(0, 0.2, 0)) }; }, run: () => {
         comb.removeFromParent(); leaf.removeFromParent(); F.hohma.setHold(null); F.hohma.setLookTarget(foot); F.wenka.setLookTarget(foot);
         if (COMB.bend) z.setLimbs({ bend: COMB.bend }); S.anim(3.6, (k) => clean(k, foot)); audio.human('breath', 0.3);
         S.after(2.0, () => { (mud.material as THREE.MeshStandardMaterial).color.setHex(0xc89a40); });
