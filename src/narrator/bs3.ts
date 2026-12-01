@@ -313,7 +313,9 @@ export function bs3Film(v: Vault, lang = 'en'): Film {
       const backHold = (press = 0): Hold => ({ at: onLeaf(0.26, -0.038 - 0.03 + press, zc), // (v5: 3 cm further off the cover's back: the little finger's end lay 2.8 cm into the shut book, probe v5b)
          fingers: leafDir(0.25, 0, 1), palm: leafDir(0, 1, 0), rigid: true });
       const mixH = (a: Hold, b: Hold, k: number): Hold => ({ at: a.at.lerp(b.at, k), fingers: a.fingers.lerp(b.fingers, k).normalize(), palm: a.palm.lerp(b.palm, k).normalize(), rigid: true, elbow: k > 0.5 ? b.elbow : a.elbow });
-      if (ft < T.turn0 - 0.8) lFrom = null;
+      // (v6: the hold taken 0.3 s before the reach starts, on the hand where it is: its critically damped ease was still at 0.9 as
+      // the hand came over the page's edge and his little finger dipped 3 cm into the desk beside the Ledger, probe v6c)
+      if (ft < T.turn0 - 1.1) lFrom = null;
       // (v5) standing at the desk he turns a page: his left hand comes to the leaf's outer edge near him, carries the page
       // over the spine, lets it fall onto the right page and rests flat on the left page while he reads; it lets go as he
       // sits, and comes back onto the page once he is down, where it stays while he writes and talks
@@ -323,7 +325,7 @@ export function bs3Film(v: Vault, lang = 'en'): Film {
       const edgeIn = 1 - 0.42 * sm(T.turn0, tc, ft); // (the hand slides in along the page towards the spine as it lifts)
       const edgeHold = (): Hold => ({ at: onTP((BW2 + 0.03) * edgeIn, 0.07, -0.53 / 2 + 0.09), // (v5: over and past the page's edge: at the edge itself his hand went 3 cm into the Ledger's block, probe v5b)
          fingers: tpDir(-1, 0.05, 0.3), palm: tpDir(0.15, -1, 0), rigid: true }); // (v5c: higher and the fingers level: the little finger's end still lay 3 cm in the page block as he took the page)
-      if (ft > T.turn0 - 0.8 && ft < T.lean1) { // (v5: his hand stays on the page as he sits: let go, the clip's own arm swung it 3.5 cm through the desk's edge, probe v5b)
+      if (ft > T.turn0 - 1.1 && ft < T.lean1) { // (v5: his hand stays on the page as he sits: let go, the clip's own arm swung it 3.5 cm through the desk's edge, probe v5b)
         if (!lFrom) { const hl = host.root.getObjectByName('handL'); lFrom = hl ? hl.getWorldPosition(V(0, 0, 0)) : edgeHold().at; }
         // (up and over the desk's edge and the Ledger's corner on the way, not through them, probe v5b)
         if (ft < T.turn0) { const k = sm(T.turn0 - 0.8, T.turn0, ft); left = edgeHold(); left.at = lFrom.clone().lerp(left.at, k).add(V(0, 0.14 * Math.sin(Math.PI * Math.min(1, k * 1.15)), 0)); }

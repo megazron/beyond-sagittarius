@@ -131,7 +131,7 @@ def main():
         for j in jobs:
             if j['speaker'] != 'megazron': continue
             d = j['dir']
-            j = {**j, 'ref': deep_ref(lang).stem, 'cfg': 0.45, 'temperature': 0.8,
+            j = {**j, 'ref': os.environ.get('MZ_REF') or deep_ref(lang).stem, 'cfg': 0.45, 'temperature': 0.8,
                  'exaggeration': round(min(0.6, EMO.get(d['emotion'], 0.45) + 0.1 * (d['intensity'] - 0.4)), 3)}
             old = idx.get(j['key']); maxdur = (old * a.maxlen + 0.3) if (old and a.maxlen) else None
             # sentence by sentence (owner: "slower and more varied"; the old takes got their slowness from a time-stretch):

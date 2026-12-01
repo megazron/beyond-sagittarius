@@ -154,6 +154,25 @@ export function paperGround(opts: { rules?: number; margin?: number; tone?: stri
  * the error between where the nib is and where it should be moves the hand target, so the nib really traces the
  * letters whatever the arm's chain does. With no point the hand rests on the page's lower edge below his shoulder.
  */
+/** A point followed exactly, except where a frame's step changes its speed by more than SWITCH_A (m/s per s): that
+ *  excess goes into an offset that springs back to 0 from rest (critically damped, FOLLOW_W per s). */
+const SWITCH_A = 9, FOLLOW_W = 7;
+class Follow {
+  private p: THREE.Vector3 | null = null; private v = new THREE.Vector3(); private d = new THREE.Vector3(); private dv = new THREE.Vector3(); private out = new THREE.Vector3();
+  reset() { this.p = null; this.v.set(0, 0, 0); this.d.set(0, 0, 0); this.dv.set(0, 0, 0); }
+  at(goal: THREE.Vector3, dt: number) {
+    const h = Math.min(Math.max(dt, 1 / 240), 1 / 15);
+    if (!this.p) { this.p = goal.clone(); return this.out.copy(goal); }
+    const step = goal.clone().sub(this.p), vNew = step.clone().divideScalar(h), dvel = vNew.clone().sub(this.v), lim = SWITCH_A * h, n = dvel.length();
+    if (n > lim) { const ex = dvel.multiplyScalar((n - lim) / n); this.d.addScaledVector(ex, -h); vNew.sub(ex); }
+    this.v.copy(vNew); this.p.copy(goal);
+    // the offset springs back: x(t) = (x0 + (v0 + w x0) t) e^-wt
+    const w = FOLLOW_W, e = Math.exp(-w * h), k = this.dv.clone().addScaledVector(this.d, w).multiplyScalar(h);
+    this.d.add(k).multiplyScalar(e); this.dv.addScaledVector(k, -w).multiplyScalar(e);
+    return this.out.copy(goal).add(this.d);
+  }
+}
+
 export class WritingHand {
   private at = new THREE.Vector3(); private fingers = V(0, -0.5, 1).normalize(); private palm = V(0.35, -0.9, 0.1).normalize();
   private off = new THREE.Vector3(0, 0.09, -0.07);
@@ -161,15 +180,22 @@ export class WritingHand {
   private on = false; private holdL: { at: THREE.Vector3; fingers: THREE.Vector3; palm: THREE.Vector3; radius?: number; grasp?: boolean; rigid?: boolean; elbow?: Dir } | null = null;
   /** Which way the writing arm's elbow goes (Character HoldSide.elbow: body space, x out on its side); none: the rig's own. */
   elbowR: Dir | undefined = undefined;
+  /** The frame's seconds (Vault sets it before the film's frame): the switches below spring back over real time. */
+  dt = 1 / 30;
+  // (v6) a target that switches (the nib onto its first word, a hold to the next) is followed from where the hand was:
+  // what of a frame's step is a change of speed faster than SWITCH_A goes into an offset that springs back from rest,
+  // critically damped. Followed exactly, a switch moved the hand 5 to 9 cm in a frame, JUNO and ST probe v6c
+  private nibF = new Follow(); private leftF = new Follow();
   constructor(private host: Character, private quill: THREE.Object3D) {}
   /** Where the right hand should put the nib (null: hand off, the clip's own arm), and the left hand flat on a point. */
   set(nib: THREE.Vector3 | null, left: { at: THREE.Vector3; fingers: THREE.Vector3; palm: THREE.Vector3; radius?: number; grasp?: boolean; rigid?: boolean; elbow?: Dir } | null = null) {
-    if (nib) this.goal.copy(nib);
+    if (nib) this.goal.copy(this.nibF.at(nib, this.dt)); else this.nibF.reset();
     const was = this.on; this.on = !!nib;
     if (!nib && was) this.off.set(0, 0.09, -0.07);
     // the first frame of a reach: the target starts where the nib should be (not at the world's origin)
     if (nib && !was) this.at.copy(this.goal).add(this.off);
-    this.holdL = left ? { at: left.at, fingers: left.fingers, palm: left.palm, radius: left.radius ?? 0.0, grasp: left.grasp ?? false, rigid: left.rigid, elbow: left.elbow } : null;
+    if (!left) this.leftF.reset();
+    this.holdL = left ? { at: this.leftF.at(left.at, this.dt), fingers: left.fingers, palm: left.palm, radius: left.radius ?? 0.0, grasp: left.grasp ?? false, rigid: left.rigid, elbow: left.elbow } : null;
     this.host.setHold(this.on || this.holdL ? { R: this.on ? { at: this.at, fingers: this.fingers, palm: this.palm, radius: 0.004, grasp: true, elbow: this.elbowR } : undefined, L: this.holdL ?? undefined } : null);
   }
   /** After the body is posed: measure the nib, correct the target for next frame. */

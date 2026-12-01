@@ -602,6 +602,7 @@ export class Vault {
     const dt = voice.manual ? dt0 : Math.max(dt0, wall);
     this.time += dt;
     const t0 = this.time;
+    this.hand.dt = dt;
     if (this.playing && this.film) this.filmFrame(dt);
     else if (this.playing) {
       this.left -= dt;
