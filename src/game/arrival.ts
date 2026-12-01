@@ -136,6 +136,7 @@ export class Arrival {
   private fill: THREE.PointLight | null = null;
   private fallers: { o: THREE.Object3D; d: Faller }[] = [];
   private dust: { pts: THREE.Points; v: Float32Array; p: Float32Array; born: number } | null = null;
+  private dustPts: THREE.Points | null = null;
   private streak: THREE.Mesh | null = null;
   private cueI = 0;
   private lastHeart = -1;
@@ -172,6 +173,14 @@ export class Arrival {
     }
     // (the fill stays in the stage, put out at the end: removed, the light set changed as play began and everything in view
     // built its programs again, on screen, walk_programs at level 16)
+    // the dust's points (its own program, a map) made now, hidden: made at the hit they built their program on screen in the
+    // middle of the arrival (walk_programs --levels 16); now the stage's warm-up under the black compiles them
+    if (this.def.dust) {
+      const D = this.def.dust, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(D.n * 3), 3));
+      const c2 = document.createElement('canvas'); c2.width = c2.height = 32; const x2 = c2.getContext('2d')!; const gr = x2.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x2.fillStyle = gr; x2.fillRect(0, 0, 32, 32);
+      const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: D.color, size: D.size, map: new THREE.CanvasTexture(c2), transparent: true, opacity: 0.8, depthWrite: false, sizeAttenuation: true }));
+      pts.frustumCulled = false; pts.visible = false; this.ctx.add(pts); this.dustPts = pts;
+    }
     if (this.def.fill) { const L = new THREE.PointLight(this.def.fill.color, this.def.fill.i, 9, 1.4); L.position.copy(this.ctx.P(this.def.fill.at)); this.ctx.add(L, true); this.fill = L; }
     b.root.visible = true;
     this.update(0);
@@ -295,17 +304,14 @@ export class Arrival {
    * drifting in air, flying straight and far with none. */
   private kickDust(t: number) {
     const D = this.def.dust; if (!D) return;
-    if (!this.dust && t >= this.def.hit) {
-      const n = D.n, p = new Float32Array(n * 3), v = new Float32Array(n * 3);
+    if (!this.dust && t >= this.def.hit && this.dustPts) {
+      const pts = this.dustPts, n = D.n, p = (pts.geometry.getAttribute('position') as THREE.BufferAttribute).array as Float32Array, v = new Float32Array(n * 3);
       const c = this.ctx.P([0, 0.05, 0]);
       for (let i = 0; i < n; i++) {
         const a = Math.random() * Math.PI * 2, s = D.speed * (0.3 + Math.random() * 0.7), up = (D.up ?? 0.6) * (0.4 + Math.random());
         p.set([c.x, c.y, c.z], i * 3); v.set([Math.cos(a) * s, up * s, Math.sin(a) * s], i * 3);
       }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3));
-      const c2 = document.createElement('canvas'); c2.width = c2.height = 32; const x2 = c2.getContext('2d')!; const gr = x2.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x2.fillStyle = gr; x2.fillRect(0, 0, 32, 32);
-      const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: D.color, size: D.size, map: new THREE.CanvasTexture(c2), transparent: true, opacity: 0.8, depthWrite: false, sizeAttenuation: true }));
-      pts.frustumCulled = false; this.ctx.add(pts);
+      pts.visible = true;
       this.dust = { pts, v, p, born: t };
     }
     if (!this.dust) return;
