@@ -1,7 +1,7 @@
 import type { CrewSkins } from '../../characters/custom';
 import * as THREE from 'three';
 import { Player } from '../player';
-import type { CrewId } from '../../characters/character';
+import type { CrewId, Limbs } from '../../characters/character';
 import type { Input } from '../input';
 import type { UI } from '../../ui/ui';
 import { t } from '../../i18n';
@@ -14,6 +14,9 @@ import type { TaskKind } from '../../characters/character';
 import { Arrival } from '../arrival';
 import { ARRIVALS } from '../arrivals';
 import { Injuries, FIRST_AID } from '../injury';
+
+/** The free left arm while the right hand lies on a counter in a job: down at his side, the forearm a little forward. */
+const JOB_REST: Limbs = { armL: [0, -1, 0.12], foreL: [0, -0.9, 0.45] };
 
 const make = (loc: string, label: (k: string) => string, job: number, detail: number) => (loc === 'city' ? buildCity(label, detail) : buildStage(loc, STAGES[loc], label, job, detail));
 
@@ -197,7 +200,7 @@ export class Away {
     this.ui.setStageObjective(t(`away.${this.location}.place`), this.next?.label ?? null);
     const inj = this.injuries, eff = inj?.effects();
     p.hurt = eff ? { speed: eff.speed, jump: eff.jump, sprint: eff.sprint } : null;
-    if (eff) { p.model.setLimp(eff.limp); p.model.setLimbs(this.busy ? null : eff.limbs); p.model.setSelfHold(eff.self && eff.self.w > 0.5 && !this.busy ? eff.self.part : null, 1); }
+    if (eff) { p.model.setLimp(eff.limp); p.model.setLimbs(this.busy ? (this.restL ? JOB_REST : null) : eff.limbs); p.model.setSelfHold(eff.self && eff.self.w > 0.5 && !this.busy ? eff.self.part : null, 1); }
     this.air(dt, p);
     if (this.approach) this.walkUp(dt, p);
     if (this.script) this.runScript(dt, p);
@@ -317,10 +320,14 @@ export class Away {
       // a flat hand lies flat (a hold with no radius closes the authored grip, the fingertips into the counter)
       m.setGrip('R', s.radius === undefined ? { shape: 'open', amount: 0.6 } : null);
       m.setLookTarget(tp);
+      // the free left arm hangs at his side, the forearm a little forward, while the right hand lies on the thing (the
+      // standing pose's lean held it out at his hip; a second hold on the counter pulled the right palm 4 to 5 cm off it,
+      // city_layout, taskanim6)
+      m.setLimbs(JOB_REST); this.restL = true;
       if (m.task) m.stopTask();
       p.faceTo(face);
     } else {
-      m.setHold(null); m.setGrip('R', null); m.setLookTarget(null);
+      m.setHold(null); m.setGrip('R', null); m.setLookTarget(null); this.restOff(p);
       p.act(s.kind, s.at ?? null, s.secs, s.prop, face);
     }
     // (its length as character.ts's doTask gives it: asked as the move before ends, it is queued behind it)
@@ -344,7 +351,10 @@ export class Away {
     else { this.script = null; this.letGo(p); }
   }
   /** The hand off the thing it was laid on (a job's hold), the fingers and the eyes given back. */
-  private letGo(p: Player) { p.model.setHold(null); p.model.setGrip('R', null); p.model.setLookTarget(null); }
+  private letGo(p: Player) { p.model.setHold(null); p.model.setGrip('R', null); p.model.setLookTarget(null); this.restOff(p); }
+  /** The left arm's rest during a laid hand (JOB_REST) given back to the clip. */
+  private restL = false;
+  private restOff(p: Player) { if (this.restL) { p.model.setLimbs(null); this.restL = false; } }
   private probeHands(p: Player, k: AwayTask, s: NonNullable<AwayTask['steps']>[number]) {
     const L = this.handLog, row = L?.steps[L.steps.length - 1]; if (!L || !row) return;
     L.frames++;

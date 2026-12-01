@@ -813,7 +813,9 @@ export class Episode3 extends Episode2 {
     const stroke = this.digStick(stick, dig, f, r, 0.53, me);
     stroke(0);
     await new Promise<void>((go) => this.scene([
-      { hold: 3.0, shot: () => this.wide(me, 4.0, 0.7, 0.6), run: () => { z.setLookTarget(dig); S.anim(3, (k) => { stroke(k); if (Math.random() < 0.04) audio.sample('stone', 0.15, { rate: 0.6 }); }); } },
+      // (from his side, not from in front: in front of him is the house's end wall, and the first shot was half a dark wall
+      // post, taskanim6 AFTER_L16_ditch 0:00)
+      { hold: 3.0, shot: () => this.wide(me, 0.8, 3.6, 0.6), run: () => { z.setLookTarget(dig); S.anim(3, (k) => { stroke(k); if (Math.random() < 0.04) audio.sample('stone', 0.15, { rate: 0.6 }); }); } },
       { key: 'e3.fr.ditch', who: 'scientist', shot: () => cover.close(z, 0.45, 1.0, 0.24), run: () => z.setLookTarget(this.ahead()) },
     ], go));
     this.busy = true;
@@ -848,10 +850,12 @@ export class Episode3 extends Episode2 {
     };
     grip(0, true); // (under the scene's cut: the hands on the post from its first frame)
     // from beyond the post and to one side, laid out from the post towards his head: his hands on the post, the stones at
-    // its foot and his face (set out from his facing, both GPU takes saw his back)
-    const insert = (): Shot => { const mid = post.clone().add(v3(0, 0.5, 0)), hd = this.head(), toMe = z.root.position.clone().sub(post).setY(0).normalize(), sd = v3(toMe.z, 0, -toMe.x); const from = mid.clone().addScaledVector(toMe, -0.45).addScaledVector(sd, 0.9).add(v3(0, 0.25, 0)); from.y = Math.max(from.y, this.h(from.x, from.z) + 0.3); return { from, to: mid.clone().lerp(this.head(), 0.3), fov: 34, push: 0.012, aperture: 0.004, lightAt: mid.clone() }; };
+    // its foot and his face (set out from his facing, both GPU takes saw his back; from his side, 0.9 m out, his hair hid
+    // his face as he looked down at the post's foot, probe taskanim7 posts): from in front, beyond the post, his eyes up the
+    // post as he plumbs it
+    const insert = (): Shot => { const mid = post.clone().add(v3(0, 0.5, 0)), hd = this.head(), toMe = z.root.position.clone().sub(post).setY(0).normalize(), sd = v3(toMe.z, 0, -toMe.x); const from = mid.clone().addScaledVector(toMe, -1.1).addScaledVector(sd, 0.5).add(v3(0, 0.35, 0)); from.y = Math.max(from.y, this.h(from.x, from.z) + 0.3); return { from, to: mid.clone().lerp(hd, 0.5), fov: 34, push: 0.012, aperture: 0.004, lightAt: mid.clone() }; };
     this.scene([
-      { hold: 4.2, shot: insert, run: () => { z.setLookTarget(post.clone().add(v3(0, 0.05, 0))); S.anim(4.2, (k) => { grip(k); if (Math.random() < 0.04) audio.sample('stone', 0.12, { rate: 0.75 }); }); } },
+      { hold: 4.2, shot: insert, run: () => { z.setLookTarget(post.clone().add(v3(0, 1.3, 0))); S.anim(4.2, (k) => { grip(k); if (Math.random() < 0.04) audio.sample('stone', 0.12, { rate: 0.75 }); }); } },
     ], () => { S.end(); pm.removeFromParent(); for (const s of stones) s.removeFromParent(); this.clearHands(); open(); });
     return true;
   }
@@ -1835,8 +1839,9 @@ export class Episode3 extends Episode2 {
       // across the foot from him, laid out from the foot towards his head (from the camp's axes the lens stood behind him
       // in takes v2 and v3): the foot, his fingers coming in to it and his face beyond (the camera stood in a body in a GPU take; from the mat's side his back filled the frame;
       // over the shins 0.42 m up his arm and coat crowded it, taskanim5 AFTER_L18_comb 0:30; from above, 0.88 m up, the top
-      // of his head did, taskanim6 v2 0:26)
-      { hold: 3.6, shot: () => { const hd = this.head(), toMe = me.clone().sub(foot).setY(0).normalize(), sd = v3(toMe.z, 0, -toMe.x); return { from: foot.clone().addScaledVector(toMe, -0.85).addScaledVector(sd, 0.25).add(v3(0, 0.6, 0)), to: foot.clone().add(v3(0, 0.04, 0)).lerp(hd, 0.3), fov: 34, push: 0.008, aperture: 0.003, lightAt: foot.clone().add(v3(0, 0.2, 0)) }; }, run: () => {
+      // of his head did, taskanim6 v2 0:26; from across the foot Hoh-Ma's hair and his back did, v5): from the open side in
+      // profile, his reach, the foot and his face in one frame, the boy lying beyond, Hoh-Ma off to the side
+      { hold: 3.6, shot: () => { const hd = this.head(), mid = foot.clone().lerp(hd, 0.4); const from = mid.clone().addScaledVector(out, 1.7).addScaledVector(d, -0.15).add(v3(0, 0.25, 0)); from.y = Math.max(from.y, this.h(from.x, from.z) + 0.45); return { from, to: mid, fov: 34, push: 0.008, aperture: 0.003, lightAt: foot.clone().add(v3(0, 0.2, 0)) }; }, run: () => {
         comb.removeFromParent(); leaf.removeFromParent(); F.hohma.setHold(null); F.hohma.setLookTarget(foot); F.wenka.setLookTarget(foot);
         if (COMB.bend) z.setLimbs({ bend: COMB.bend }); S.anim(3.6, (k) => clean(k, foot)); audio.human('breath', 0.3);
         S.after(2.0, () => { (mud.material as THREE.MeshStandardMaterial).color.setHex(0xc89a40); });
@@ -2460,7 +2465,10 @@ export class Episode3 extends Episode2 {
       const cutAt = me.clone().addScaledVector(f, 0.55).addScaledVector(r, 0.16).add(v3(0, 0.34, 0));
       const cut = strokePlan(0.89, { t0: 0.2, push: [0.35, 0.45], back: [0.5, 0.65], gap: [0.15, 0.35] });
       const swing = (k: number) => { const st = strokeAt(k, cut), u = 1 - 2 * st.out; const p = cutAt.clone().addScaledVector(r, u * 0.18).add(v3(0, 0.06 * st.lift, 0)); sickle.position.copy(p); sickle.lookAt(p.clone().add(f)); sickle.rotateZ(u * 0.6);
-        z.setHold({ R: { at: p.clone().add(v3(0, 0.05, 0)), fingers: f.clone(), palm: r.clone().negate(), radius: 0.02, grasp: true }, L: { at: cutAt.clone().addScaledVector(r, -0.12).add(v3(0, 0.12, 0)), fingers: f.clone(), palm: r.clone(), radius: 0.03, grasp: true } }); };
+        // (the haft's end in his fist: the hand held the middle of the curve, the haft clear of his fingers and the sickle
+        // hanging below the hand in the close shot, taskanim6 AFTER_L21_harvest 0:13)
+        sickle.updateMatrixWorld(); sickle.position.add(p.clone().sub(sickle.localToWorld(v3(0.16, 0, 0))));
+        z.setHold({ R: { at: p.clone(), fingers: f.clone(), palm: r.clone().negate(), radius: 0.02, grasp: true }, L: { at: cutAt.clone().addScaledVector(r, -0.12).add(v3(0, 0.12, 0)), fingers: f.clone(), palm: r.clone(), radius: 0.03, grasp: true } }); };
       swing(0);
       // the threshing stone and the winnowing tray, beside the field
       const thresh = me.clone().addScaledVector(r, -1.6); thresh.y = this.h(thresh.x, thresh.z);
@@ -2515,14 +2523,16 @@ export class Episode3 extends Episode2 {
         .find((p) => this.clearView(p, wideTo)) ?? at.clone().addScaledVector(H.a, -4.2).addScaledVector(H.b, 3.0).add(v3(0, 2.4, 0));
       // the close shots are taken from low in the rows: a row piece within a metre of the lens was a brown slab across
       // the frame (GPU takes pods9 b1, pods13 c1); those pieces are left out of that shot only
-      const closeFrom = cutAt.clone().addScaledVector(r, 0.55).addScaledVector(f, 0.25).add(v3(0, 0.05, 0));
+      // (from in front and above the cut, looking back at his hands, the blade in the stems and his face: from the side at the
+      // stems' height the frame was his coat and knee, taskanim6 AFTER_L21_harvest 0:13)
+      const closeFrom = cutAt.clone().addScaledVector(f, 0.8).addScaledVector(r, 0.45).add(v3(0, 0.5, 0));
       const insertFrom = me.clone().addScaledVector(f, 0.7).addScaledVector(r, 0.35).add(v3(0, 0.75, 0));
       const rowsNear = (lens: THREE.Vector3 | null) => this.fieldG?.children.forEach((m) => {
         if (lens) { const d = m.position.clone().sub(lens).setY(0), along = d.dot(H.a), off = d.clone().addScaledVector(H.a, -THREE.MathUtils.clamp(along, -0.6, 0.6)); m.visible = off.length() > 1.0; } else m.visible = true;
       });
       const beats: Beat[] = [
         { hold: 3.4, shot: () => ({ from: wideFrom.clone(), to: wideTo.clone(), fov: 50, push: 0.03, lightAt: at.clone().add(v3(0, 1.0, 0)), lightScale: 0.5 }), /* (nearer and higher: from 6 m out a tree's bough filled the frame's right half, GPU take b) */ run: () => { z.setLookTarget(at); S.anim(3.4, (k) => swing(k)); stooks.slice(0, 2).forEach((x) => { x.visible = true; }); } },
-        { hold: 2.8, shot: () => ({ from: closeFrom.clone(), to: cutAt.clone(), fov: 30, push: 0.008, aperture: 0.004, lightAt: cutAt.clone() }), run: () => { rowsNear(closeFrom); S.anim(2.8, (k) => swing(k + 1)); audio.sample('leather', 0.25, { rate: 1.4 }); } },
+        { hold: 2.8, shot: () => ({ from: closeFrom.clone(), to: cutAt.clone().add(v3(0, 0.08, 0)), fov: 36, push: 0.008, aperture: 0.004, lightAt: cutAt.clone() }), run: () => { rowsNear(closeFrom); S.anim(2.8, (k) => swing(k + 1)); audio.sample('leather', 0.25, { rate: 1.4 }); } },
         // low along the rows: the reaping goes on (the band beside him when they trust him), more stooks standing
         { hold: 3.4, shot: () => ({ from: at.clone().addScaledVector(H.b, -(((this.fieldRows.length - 1) / 2) * 0.55 + 3.2)).addScaledVector(H.a, 2.6).add(v3(0, 0.75, 0)), to: at.clone().addScaledVector(H.a, -0.5).add(v3(0, 0.45, 0)), fov: 40, push: 0.02 }), run: () => { rowsNear(null); stooks.forEach((x, i) => S.after(0.3 + i * 0.4, () => { x.visible = true; })); S.anim(3.4, (k) => swing(k + 2)); } },
         // insert: the sheaf gathered in his arms and bound with a twist of straw
@@ -2532,8 +2542,9 @@ export class Episode3 extends Episode2 {
           z.setHold({ L: { at: hp.clone().addScaledVector(r, -0.14), fingers: f.clone(), palm: r.clone(), radius: 0.04, grasp: true }, R: { at: hp.clone().addScaledVector(r, 0.06).add(v3(0, 0.02, 0)), fingers: f.clone().negate(), palm: r.clone().negate(), radius: 0.03, grasp: true } });
           audio.sample('leather', 0.2, { rate: 1.8, delay: 1.2 });
         } },
-        // threshing: the sheaf beaten on a flat stone, the grain jumping out of the ears
-        { hold: 3.2, shot: () => ({ from: thresh.clone().addScaledVector(f, 1.1).addScaledVector(r, 1.0).add(v3(0, 1.25, 0)), to: thresh.clone().addScaledVector(f, 0.5).add(v3(0, 0.3, 0)), fov: 38, push: 0.01, lightAt: thresh.clone().add(v3(0, 0.5, 0)) }), run: () => {
+        // threshing: the sheaf beaten on a flat stone, the grain jumping out of the ears (from his side, all of him and the
+        // stone, from the side away from the field: from in front and above it was his legs and coat, taskanim6 AFTER_L21_harvest 0:23)
+        { hold: 3.2, shot: () => ({ from: thresh.clone().addScaledVector(f, 0.55).addScaledVector(r, -2.1).add(v3(0, 1.0, 0)), to: thresh.clone().addScaledVector(f, 0.35).add(v3(0, 0.6, 0)), fov: 40, push: 0.01, lightAt: thresh.clone().add(v3(0, 0.5, 0)) }), run: () => {
           rowsNear(null);
           this.settle(thresh, thresh.clone().addScaledVector(f, 1), false);
           const ff = this.fwd(), rr = this.right(ff), top = stone.position.clone().add(v3(0, 0.07, 0));
