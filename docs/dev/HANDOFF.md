@@ -6,6 +6,18 @@ and owns scenes, dialogue, choices, cutscenes and voices; I do not edit its file
 
 Read first: `MECHANICS_NOTES.md` (why the rules are what they are), then `src/combat/index.ts` (the API).
 
+## 2026-12-01 MegaZroN v6 (narrator agent: worktree ~/bs-mzn9, branch mzn14; probes ~/bs-cap/mzn2/v6, takes ~/bs-cap/mzn/v6a)
+NOT signed off. Only src/narrator, src/core/voice.ts (the narrator's viseme lead) and narrator-only paths in
+src/characters/character.ts (gated on `filmed` or set by the narrator's films: setHipsLift, setFootRest).
+- PARALLEL WORK, soak_smoke red on main c658df19 (Gates run 46491663610): "after two more laps: geometries 975 -> 1072"
+  (the limit is 975 x 1.08 + 15 = 1068). I looked: it is not narrator or character work. The soak never opens the Vault,
+  and c658df19 is a task-motion commit. The reference was read low (975; other runs read 1036 and 1563). Geometry was
+  still arriving from the far-out route tests after the reference was taken (975 at the reference, 1024 at the first time
+  sample, flat after that). The next main run (98987873, run 46517892834) passed soak_smoke; its only red was the known
+  levels_smoke "inventory did not open" flake. So I read it as a reference taken too early, not a leak. Not changed by me.
+- Vault.play now stops a film that is still running before it starts the next one. Without that, what a film set on
+  him (a stool footring under his foot, the hips lift, a knee cap) carried into the next film in the dev stage's probes.
+
 ## Parallel work (2026-11-29)
 - PHONE + PERFORMANCE pass (phone agent: worktree ~/bs-phone, branches phone1.., captures ~/bs-cap/phone1). I own: the
   quality presets and their choice (src/core/quality.ts, the Low preset), the frame cap and the hidden/paused draw
