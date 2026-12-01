@@ -15,7 +15,7 @@
 //   flags    the play capture's own pixel passes (dev/chars.ts poke): skin out through cloth, an inner garment out
 //            through an outer one, skin seen from behind; summed over the sampled views
 import { LAPQA } from '../src/characters/lapqa';
-import { DRILL, drillPasses, handDrill, KNAP, knapLift, QUERN, QUERN_GRIND, strokePlan, strokeAt, VINE, vinePull, E2_WORK, E2_POSE, HAFT, COMB, COMB_WIPE, OCHRE_AT, OCHRE_GRIND, barkPeel, bowSaw, haftThrust, resinStir } from '../src/characters/work';
+import { DRILL, drillPasses, handDrill, KNAP, knapLift, QUERN, QUERN_GRIND, strokePlan, strokeAt, VINE, vinePull, E2_WORK, E2_POSE, HAFT, COMB, COMB_WIPE, OCHRE_AT, OCHRE_GRIND, barkPeel, bowSaw, haftThrust, resinStir, POSTS, POSTS_ROCK } from '../src/characters/work';
 import * as THREE from 'three';
 import { graspWrist } from '../src/characters/character';
 import type { Character, CrewPose, TaskKind, PropKind, Limbs } from '../src/characters/character';
@@ -111,7 +111,12 @@ const HOLDS: Scenario[] = [
   // the hand stone pushed down the hollow and drawn back
   { name: 'work_quern', sec: 4, snap: true, setup: (x) => { x.c.setKneel(true, QUERN.heels, true); x.c.setLimbs({ bend: QUERN.bend }); }, crewOnly: true,
     hold: (x) => { const w = QUERN.near + (QUERN.far - QUERN.near) * strokeAt(x.k * x.dt, Q_GRIND).out, z = QUERN.dist + w;
-      return { L: item(x, [QUERN.wide, QUERN.top, z], [0, 0, 1], [0, -1, 0], 0.03), R: item(x, [-QUERN.wide, QUERN.top, z], [0, 0, 1], [0, -1, 0], 0.03) }; } },
+      return { L: item(x, [QUERN.wide, QUERN.base + QUERN.top, z], [0, 0, 1], [0, -1, 0], 0.03), R: item(x, [-QUERN.wide, QUERN.base + QUERN.top, z], [0, 0, 1], [0, -1, 0], 0.03) }; } },
+  // a post held plumb (episode3.ts beforeFrame), up on his knees facing it: both hands round it, rocked in small pushes
+  { name: 'work_posts', sec: 4.2, snap: true, setup: (x) => { x.c.setKneel(true, POSTS.heels, true); if (POSTS.bend) x.c.setLimbs({ bend: POSTS.bend }); }, crewOnly: true,
+    hold: (x) => { const a = POSTS.tilt * (strokeAt(x.k * x.dt, POSTS_ROCK).out - 0.5), ax = [Math.sin(a), Math.cos(a), 0] as const;
+      const at = (h: number): [number, number, number] => [ax[0] * h, ax[1] * h, POSTS.dist];
+      return { R: item(x, at(POSTS.low), [1, 0, 0], [0, 0, 1], 0.065), L: item(x, at(POSTS.low + POSTS.gap), [-1, 0, 0], [0, 0, 1], 0.065) }; } },
   // the comb wiped off the boy's foot (episode3.ts doseScene clean), knelt facing the mat: the right hand's fingers across
   // and lifted back, the left steadying beside it
   { name: 'work_comb', sec: 3.6, snap: true, setup: (x) => { x.c.setKneel(true, COMB.heels, true); if (COMB.bend) x.c.setLimbs({ bend: COMB.bend }); }, crewOnly: true,
@@ -133,10 +138,10 @@ const HOLDS: Scenario[] = [
   { name: 'e2_vine', sec: 2.4, setup: (x) => x.c.setKneel(true, true), crewOnly: true, hold: (x) => { const a = Math.min(1, Math.max(0, x.k * x.dt - 1.4) / 0.4) * 0.15; return { L: item(x, [0.2 + a, 0.5, 0.34], [0, 0, 1], [-1, 0, 0], 0.008), R: item(x, [-0.2 - a, 0.5, 0.34], [0, 0, 1], [1, 0, 0], 0.008) }; } },
   { name: 'e2_cord', sec: 2, setup: (x) => x.c.setKneel(true, true), crewOnly: true, hold: (x) => ({ L: item(x, [0.25, 0.52, 0.34], [0, 0, 1], [-1, 0, 0], 0.01), R: item(x, [-0.25, 0.52, 0.34], [0, 0, 1], [1, 0, 0], 0.01) }) },
   { name: 'e2_bark', sec: 3, snap: true, setup: (x) => e2Kneel(E2_POSE.bark)(x), crewOnly: true, hold: (x) => { const y = E2_WORK.barkY, o = E2_WORK.barkOut, L = item(x, [0.15, y, o], [-1, 0, 0], [0, 1, 0], 0.004); const w = barkPeel(x.k * x.dt); return { L, R: item(x, [-E2_WORK.barkR - w, y, o], [1, 0, 0], [0, -1, 0], 0.004) }; } },
-  { name: 'e2_bowdrill', sec: 3.5, snap: true, setup: (x) => e2Kneel(E2_POSE.bow)(x), crewOnly: true, hold: (x) => { const o = E2_WORK.groundOut, L = item(x, [0, 0.37, o], [0, 0, 1], [0, -1, 0], 0.03); const w = bowSaw(x.k * x.dt); return { L, R: item(x, [-(E2_WORK.bowMid + w), E2_WORK.bowHand - 0.02, o - 0.02], [1, 0, 0], [0, 0, -1], 0.008) }; } },
+  { name: 'e2_bowdrill', sec: 3.5, snap: true, setup: (x) => e2Kneel(E2_POSE.bow)(x), crewOnly: true, hold: (x) => { const o = E2_POSE.bow.out, y = E2_POSE.bow.rise, L = item(x, [0, 0.37 + y, o], [0, 0, 1], [0, -1, 0], 0.03); const w = bowSaw(x.k * x.dt); return { L, R: item(x, [-(E2_WORK.bowMid + w), E2_WORK.bowHand - 0.02 + y, o - 0.02], [1, 0, 0], [0, 0, -1], 0.008) }; } },
   { name: 'e2_coil', sec: 3, snap: true, setup: (x) => e2Kneel(E2_POSE.clay)(x), crewOnly: true, hold: (x) => { const t = x.k * x.dt, y = E2_POSE.clay.rise + 0.04 + 0.2 * Math.min(1, 0.1 + t / 3), o = E2_POSE.clay.out; return { L: grip(x, [0.1, y, o], [0, 0, 1], [-1, 0, 0], 0.01), R: grip(x, [-0.1, y, o + Math.sin(t * 6) * 0.02], [0, 0, 1], [1, 0, 0], 0.01) }; } },
   { name: 'e2_clay', sec: 2, setup: (x) => x.c.setKneel(true, true), crewOnly: true, hold: (x) => ({ L: grip(x, [0.05, 0.52, 0.34], [0, 0, 1], [0, 1, 0], 0.05), R: grip(x, [-0.05, 0.58, 0.34], [0, 0, 1], [0, -1, 0], 0.05) }) },
-  { name: 'e2_resin', sec: 3.5, snap: true, setup: (x) => e2Kneel(E2_POSE.resin)(x), crewOnly: true, hold: (x) => { const st = resinStir(x.k * x.dt); return { R: item(x, [-E2_WORK.resinSide - st.r, 0.305 + st.up, E2_WORK.groundOut - 0.05 + st.f], [0, -1, 0.2], [1, 0, 0], 0.004) }; } },
+  { name: 'e2_resin', sec: 3.5, snap: true, setup: (x) => { e2Kneel(E2_POSE.resin)(x); x.c.setLimbs({ bend: E2_POSE.resin.bend, armL: E2_POSE.resin.armL, foreL: E2_POSE.resin.foreL }); }, crewOnly: true, hold: (x) => { const st = resinStir(x.k * x.dt); return { R: item(x, [-E2_WORK.resinSide - st.r, 0.305 + st.up, E2_WORK.groundOut - 0.05 + st.f], [0, -1, 0.2], [1, 0, 0], 0.004) }; } },
   { name: 'e2_haft', sec: 3, snap: true, crewOnly: true, hold: (x) => {
     // held level across him, turned down about the hands onto a log HAFT.log out and a short thrust (episode2.ts haft)
     const { a, th } = haftThrust(Math.max(0, x.k * x.dt - 0.4));

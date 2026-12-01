@@ -881,6 +881,15 @@
    "holdErrCm": 1.0,
    "propGapCm": 1.0,
    "mouthCm": 1.0
+  },
+  "work_posts": {
+   "armPenCm": 1.0,
+   "handPenCm": 1.0,
+   "meshInCm": 1.0,
+   "jerkCm": 1.5,
+   "holdErrCm": 1.0,
+   "propGapCm": 1.0,
+   "mouthCm": 1.0
   }
  },
  "known": {

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { COMB, COMB_WIPE, QUERN, QUERN_GRIND, strokeAt, strokePlan, thatchLay } from '../characters/work';
+import { COMB, COMB_WIPE, POSTS, POSTS_ROCK, QUERN, QUERN_GRIND, strokeAt, strokePlan, thatchLay } from '../characters/work';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { audio } from '../core/audio';
 import { t } from '../i18n';
@@ -826,31 +826,32 @@ export class Episode3 extends Episode2 {
     this.ui.toast(t('level.16.hint'));
   }
 
-  /** The craft panel opens on him kneeling at the first post's foot, ramming earth and stones round it in layers. */
+  /** The craft panel opens on him up on his knees at the first post, both hands round it, rocking it plumb while the
+   *  stones round its foot take it. */
   private beforeFrame(open: () => void) {
     const S = this.live();
     const z = this.z, H = this.house();
     this.buildHouse(1);
     const post = H.at.clone().addScaledVector(H.a, -1.6).addScaledVector(H.b, 1.3); post.y = this.h(post.x, post.z);
     const out = H.b.clone().addScaledVector(H.a, -0.4).normalize();
-    this.settle(post.clone().addScaledVector(out, 0.75), post, true, true);
+    // (work.ts POSTS, anim_qa work_posts: up on his knees close to it, the hands on the post)
+    this.settle(post.clone().addScaledVector(out, POSTS.dist), post, true, POSTS.heels); if (POSTS.bend) z.setLimbs({ bend: POSTS.bend });
     const f = this.fwd(), r = this.right(f);
     const pm = this.mesh(new THREE.CylinderGeometry(0.06, 0.065, 1.75, 7).translate(0, 0.875, 0), std(0x5a4636, { roughness: 0.95 }), post.clone());
     const stones: THREE.Mesh[] = [];
     for (let i = 0; i < 7; i++) { const an = (i / 7) * Math.PI * 2, p = post.clone().add(v3(Math.cos(an) * 0.17, 0.03, Math.sin(an) * 0.17)); stones.push(this.mesh(new THREE.DodecahedronGeometry(0.045, 0), std(0x777066), p)); }
-    const foot = post.clone().addScaledVector(f, -0.15);
-    // the stones rammed in round the foot: lifted and brought down hard, a blow at a time, uneven, with pauses (was a
-    // bounce at 1.6 Hz, 45 cm out in front of his lap)
-    const pound = strokePlan(0.41, { t0: 0.3, push: [0.3, 0.42], back: [0.13, 0.17], gap: [0.15, 0.4] });
-    const ram = (k: number) => {
-      const yb = 0.06 + strokeAt(k, pound).out * 0.15;
-      z.setHold({ L: { at: foot.clone().addScaledVector(r, -0.1).add(v3(0, yb, 0)), fingers: f.clone(), palm: UP.clone().negate(), radius: 0.03 }, R: { at: foot.clone().addScaledVector(r, 0.1).add(v3(0, yb, 0)), fingers: f.clone(), palm: UP.clone().negate(), radius: 0.03 } });
+    // both hands round the post, rocking it to plumb while the stones round its foot take it (work.ts POSTS)
+    const hand = (k: number) => { const a = POSTS.tilt * (strokeAt(k, POSTS_ROCK).out - 0.5); pm.quaternion.setFromAxisAngle(f, -a); return v3(0, 1, 0).applyAxisAngle(f, -a); };
+    const grip = (k: number, snap = false) => {
+      const ax = hand(k), at = (h: number) => post.clone().addScaledVector(ax, h);
+      z.setHold({ R: { at: at(POSTS.low), fingers: r.clone().negate(), palm: f.clone(), radius: 0.065, grasp: true }, L: { at: at(POSTS.low + POSTS.gap), fingers: r.clone(), palm: f.clone(), radius: 0.065, grasp: true } }, snap);
     };
-    ram(0);
-    // from his side, low, 0.8 m off: both hands, the post's foot and the stones in frame
-    const insert = (): Shot => { const from = foot.clone().addScaledVector(r, 0.78).addScaledVector(f, 0.3).add(v3(0, 0.62, 0)); from.y = Math.max(from.y, this.h(from.x, from.z) + 0.3); return { from, to: foot.clone().add(v3(0, 0.16, 0)), fov: 30, push: 0.012, aperture: 0.004, lightAt: foot.clone().add(v3(0, 0.1, 0)) }; };
+    grip(0, true); // (under the scene's cut: the hands on the post from its first frame)
+    // from beyond the post on his right: his hands on the post, the stones at its foot and his face (from behind his right
+    // shoulder the GPU take saw his back)
+    const insert = (): Shot => { const mid = post.clone().add(v3(0, 0.5, 0)); const from = mid.clone().addScaledVector(r, 0.9).addScaledVector(f, 0.45).add(v3(0, 0.25, 0)); from.y = Math.max(from.y, this.h(from.x, from.z) + 0.3); return { from, to: mid.clone().lerp(this.head(), 0.3), fov: 34, push: 0.012, aperture: 0.004, lightAt: mid.clone() }; };
     this.scene([
-      { hold: 4.2, shot: insert, run: () => { z.setLookTarget(foot); S.anim(4.2, (k) => { ram(k); if (Math.random() < 0.05) audio.sample('stone', 0.14, { rate: 0.75 }); }); } },
+      { hold: 4.2, shot: insert, run: () => { z.setLookTarget(post.clone().add(v3(0, 0.05, 0))); S.anim(4.2, (k) => { grip(k); if (Math.random() < 0.04) audio.sample('stone', 0.12, { rate: 0.75 }); }); } },
     ], () => { S.end(); pm.removeFromParent(); for (const s of stones) s.removeFromParent(); this.clearHands(); open(); });
     return true;
   }
@@ -1121,9 +1122,12 @@ export class Episode3 extends Episode2 {
     const bake = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.05, 10), std(0x5a544c, { roughness: 0.7 })); bake.position.set(fire.x + 0.42, fire.y + 0.08, fire.z); bake.name = 'bake'; g.add(bake);
     const q = this.quernAt();
     const quern = new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 6, 0, Math.PI * 2, Math.PI * 0.55, Math.PI * 0.45), std(0x7c7266, { roughness: 0.8, side: THREE.DoubleSide }));
-    quern.scale.set(1.25, 0.5, 0.8); quern.position.set(q.x, q.y + 0.17, q.z); quern.rotation.y = Math.atan2(d.x, d.z); g.add(quern);
+    // (on a flat bed stone QUERN.base high: on the ground he folded down over it until his face was in his hands)
+    const qb = QUERN.base;
+    if (qb > 0) { const bed = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, qb + 0.06, 10), std(0x6f675e, { roughness: 0.95 })); bed.scale.set(1, 1, 0.72); bed.position.set(q.x, q.y + (qb - 0.06) / 2, q.z); bed.rotation.y = Math.atan2(d.x, d.z) + Math.PI / 2; bed.castShadow = true; bed.receiveShadow = true; g.add(bed); }
+    quern.scale.set(1.25, 0.5, 0.8); quern.position.set(q.x, q.y + qb + 0.17, q.z); quern.rotation.y = Math.atan2(d.x, d.z); g.add(quern);
     // the hand stone: a flat grey loaf laid across the hollow (a pale capsule, it read as something else in the GPU take)
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), std(0x6e675d, { roughness: 0.85 })); hand.scale.set(1.1, 0.75, 2.3); hand.rotation.y = Math.atan2(d.x, d.z); hand.position.set(q.x, q.y + 0.2, q.z); hand.name = 'handstone'; g.add(hand);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), std(0x6e675d, { roughness: 0.85 })); hand.scale.set(1.1, 0.75, 2.3); hand.rotation.y = Math.atan2(d.x, d.z); hand.position.set(q.x, q.y + qb + 0.2, q.z); hand.name = 'handstone'; g.add(hand);
     const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 0.05, 12, 1, true), std(0x7a5a3a, { side: THREE.DoubleSide })); const tp = q.clone().addScaledVector(tn, -0.6); tray.position.set(tp.x, tp.y + 0.04, tp.z); g.add(tray);
     for (let i = 0; i < 9; i++) { const hd = new THREE.Mesh(new THREE.CapsuleGeometry(0.012, 0.06, 2, 5), std(0xc8a860)); hd.position.set(tp.x + Math.cos(i * 2.1) * 0.12, tp.y + 0.06, tp.z + Math.sin(i * 2.1) * 0.12); hd.rotation.z = Math.PI / 2; hd.rotation.y = i; g.add(hd); }
     // the tall grass they gather, between the camp and the water
@@ -1438,7 +1442,9 @@ export class Episode3 extends Episode2 {
     if (oom) { const at = c.clone().addScaledVector(d, -0.4).addScaledVector(tn, -2.0); this.actors['local'] = oom; this.npcs.pin('local', at.setY(this.h(at.x, at.z)), Math.atan2(me.x - at.x, me.z - at.z)); oom.setLookTarget(this.head()); }
     const wkLine = this.f('e2.called') ? 'e3.wk.1a' : this.f('e2.whistle') ? 'e3.wk.1b' : 'e3.wk.1c';
     const f = this.fwd(), r = this.right(f);
-    const palm = me.clone().addScaledVector(f, 0.32).add(v3(0, 1.08, 0));
+    // (at his chest: at 1.08 m the head rubbed between his palms was at his belt, and the insert on it framed his hands at
+    // his crotch rubbing, GPU take taskanim6 v1 L17 camp 0:36)
+    const palm = me.clone().addScaledVector(f, 0.34).add(v3(0, 1.3, 0));
     const grains: THREE.Mesh[] = [];
     const beats: Beat[] = [
       { hold: 3.6, shot: () => ({ from: c.clone().addScaledVector(d, -7.5).addScaledVector(tn, 3.5).add(v3(0, 2.2, 0)), to: c.clone().add(v3(0, 1.0, 0)), fov: 50, push: 0.03 }), run: () => { z.setLookTarget(c.clone().add(v3(0, 1.2, 0))); F.wenka.setLookTarget(this.head()); F.hohma.setLookTarget(q.clone().add(v3(0, 0.2, 0))); } },
@@ -1447,7 +1453,7 @@ export class Episode3 extends Episode2 {
     if (wkLine === 'e3.wk.1b') {
       // he gives the whistle back: a reed whistle from his pocket into the small hand
       let whistle: THREE.Mesh | null = null;
-      beats.push({ hold: 2.6, shot: () => { const mid = wk.clone().lerp(me, 0.5).add(v3(0, 0.75, 0)); return { from: mid.clone().addScaledVector(r, 1.1).add(v3(0, 0.15, 0)), to: mid, fov: 30, push: 0.01, aperture: 0.004, lightAt: mid }; }, run: () => {
+      beats.push({ hold: 2.6, shot: () => { const mid = wk.clone().lerp(me, 0.5).add(v3(0, 0.75, 0)); return { from: mid.clone().addScaledVector(r, 1.7).add(v3(0, 0.2, 0)), to: mid, fov: 24, push: 0.01, aperture: 0.004, lightAt: mid }; }, run: () => {
         const to = wk.clone().add(v3(0, 0.66, 0)).addScaledVector(me.clone().sub(wk).setY(0).normalize(), 0.27);
         whistle = this.mesh(new THREE.CylinderGeometry(0.008, 0.009, 0.12, 6), std(0xd8c98a), to.clone());
         whistle.rotation.z = Math.PI / 2;
@@ -1462,7 +1468,7 @@ export class Episode3 extends Episode2 {
         // the hand stone pushed down the hollow and drawn back, strokes of their own lengths with a pause to look (was an
         // 8 cm jiggle at 0.8 Hz)
         const grind = strokePlan(0.61, { t0: 0.2, push: [0.65, 0.9], back: [0.45, 0.6], gap: [0.1, 0.3] });
-        const hand = F.hohma; this.anim(2.4, (k) => { const w = -0.1 + 0.2 * strokeAt(k, grind).out; const at = q.clone().add(v3(0, 0.22, 0)).addScaledVector(d, -0.05 + w); hand.setHold({ L: { at: at.clone().addScaledVector(tn, -0.07), fingers: d.clone(), palm: UP.clone().negate(), radius: 0.03 }, R: { at: at.clone().addScaledVector(tn, 0.07), fingers: d.clone(), palm: UP.clone().negate(), radius: 0.03 } }); });
+        const hand = F.hohma; this.anim(2.4, (k) => { const w = -0.1 + 0.2 * strokeAt(k, grind).out; const at = q.clone().add(v3(0, QUERN.base + 0.22, 0)).addScaledVector(d, -0.05 + w); hand.setHold({ L: { at: at.clone().addScaledVector(tn, -0.07), fingers: d.clone(), palm: UP.clone().negate(), radius: 0.03 }, R: { at: at.clone().addScaledVector(tn, 0.07), fingers: d.clone(), palm: UP.clone().negate(), radius: 0.03 } }); });
         audio.sample('stone', 0.15, { rate: 0.5 });
       } },
       { key: this.f('fire.high') ? 'e3.hm.1h' : 'e3.hm.1', who: 'hohma' as Who, shot: () => this.hohmaClose(F.hohma, 1), run: () => { F.hohma.setHold(null); F.hohma.setLookTarget(this.head()); } },
@@ -1510,7 +1516,7 @@ export class Episode3 extends Episode2 {
     this.settle(q.clone().addScaledVector(d, -QUERN.dist), q.clone().addScaledVector(d, 1), true, QUERN.heels); z.setLimbs({ bend: QUERN.bend });
     const f = this.fwd(), r = this.right(f);
     const hs = this.fennG?.getObjectByName('handstone') as THREE.Mesh | undefined; const hs0 = hs?.position.clone();
-    const top = q.clone().add(v3(0, 0.21, 0));
+    const top = q.clone().add(v3(0, QUERN.base + 0.21, 0));
     // the hand stone pushed away down the hollow with his weight behind it and drawn back, strokes of their own lengths
     // and a pause now and then (was a 10 cm sine at 0.6 Hz)
     const grind = strokePlan(0.23, QUERN_GRIND);
@@ -1523,9 +1529,15 @@ export class Episode3 extends Episode2 {
     grip(0, true); // (settled under the scene's cut: the hands on the stone from its first frame)
     // from beside the quern and over it: his back bent over it, both arms out, the hand stone in the hollow (from low and
     // beyond the quern the stone stood in front of his lap in the picture: taskanim GPU take)
-    const insert = (): Shot => { const from = top.clone().addScaledVector(r, 0.9).addScaledVector(f, 0.1).add(v3(0, 0.8, 0)); from.y = Math.max(from.y, this.h(from.x, from.z) + 0.3); return { from, to: top.clone().add(v3(0, 0.03, 0)), fov: 30, push: 0.012, aperture: 0.004, lightAt: top.clone() }; };
+    // (the quern up on its bed stone and him sat up over it: from beyond the stone on his right, a little above it, aimed
+    // between the stone and his face, the hands, the stone and his face read together; from over his right shoulder and
+    // above, the insert saw the top of his head: taskanim5 AFTER_L17_quern)
+    // (and his eyes on the far end of the hollow, where the meal comes out, not straight down: looking down at the stone
+    // under his face, his head went down into his hands, GPU take taskanim6 v1)
+    const insert = (): Shot => { const from = top.clone().addScaledVector(f, 1.0).addScaledVector(r, 0.5).add(v3(0, 0.36, 0)); from.y = Math.max(from.y, this.h(from.x, from.z) + 0.3); return { from, to: top.clone().add(v3(0, 0.03, 0)).lerp(this.head(), 0.5), fov: 34, push: 0.012, aperture: 0.004, lightAt: top.clone() }; };
+    const far = top.clone().addScaledVector(f, 0.75).add(v3(0, -0.05, 0));
     this.scene([
-      { hold: 4.0, shot: insert, run: () => { z.setLookTarget(top); F.hohma.setLookTarget(top); S.anim(4, (k) => { grip(k); if (Math.random() < 0.05) audio.sample('stone', 0.13, { rate: 0.55 }); }); } },
+      { hold: 4.0, shot: insert, run: () => { z.setLookTarget(far); F.hohma.setLookTarget(top); S.anim(4, (k) => { grip(k); if (Math.random() < 0.05) audio.sample('stone', 0.13, { rate: 0.55 }); }); } },
     ], () => { S.end(); if (hs && hs0) hs.position.copy(hs0); this.clearHands(); open(); });
     return true;
   }
@@ -1820,9 +1832,10 @@ export class Episode3 extends Episode2 {
       { key: 'e3.ds.truth', who: 'scientist', if: CHOSE('e3.dose', 'self'), shot: () => cover.close(z, -0.4, 1.0, 0.24), run: () => { z.setLookTarget(boy()); z.setFace({ frown: 0.5 }); } },
       { key: 'e3.ds.half', who: 'scientist', if: CHOSE('e3.dose', 'half'), shot: () => cover.close(z, 0.4, 1.0, 0.24) },
       // he cleans the boy's foot first (or shows her how, when he keeps the honey), Hoh-Ma holding him
-      // the foot from the boy's other side, over his shins, his hands coming in to it from beyond (the camera stood in a body
-      // in a GPU take; from the mat's side, with him knelt in close and bent over the foot, his back filled the frame)
-      { hold: 3.6, shot: () => ({ from: foot.clone().addScaledVector(out, -0.12).addScaledVector(d, 0.45).add(v3(0, 0.42, 0)), to: foot.clone().addScaledVector(d, -0.06).add(v3(0, 0.04, 0)), fov: 32, push: 0.01, aperture: 0.004, lightAt: foot.clone().add(v3(0, 0.2, 0)) }), run: () => {
+      // the foot from the boy's other side and from above, over his shins, looking down onto the foot with his hands
+      // coming in to it and his face beyond (the camera stood in a body in a GPU take; from the mat's side his back filled
+      // the frame; low over the shins, 0.42 m up, his own arm and coat crowded it: taskanim5 AFTER_L18_comb 0:30)
+      { hold: 3.6, shot: () => ({ from: foot.clone().addScaledVector(out, -0.22).addScaledVector(d, 0.4).add(v3(0, 0.88, 0)), to: foot.clone().addScaledVector(d, -0.08).add(v3(0, 0.06, 0)), fov: 38, push: 0.01, aperture: 0.003, lightAt: foot.clone().add(v3(0, 0.2, 0)) }), run: () => {
         comb.removeFromParent(); leaf.removeFromParent(); F.hohma.setHold(null); F.hohma.setLookTarget(foot); F.wenka.setLookTarget(foot);
         if (COMB.bend) z.setLimbs({ bend: COMB.bend }); S.anim(3.6, (k) => clean(k, foot)); audio.human('breath', 0.3);
         S.after(2.0, () => { (mud.material as THREE.MeshStandardMaterial).color.setHex(0xc89a40); });

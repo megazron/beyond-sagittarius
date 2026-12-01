@@ -462,7 +462,7 @@ export class Episode2 {
     const P = E2_POSE[kind]; if (!P.heels) z.setKneel(true, false, true); if (P.bend) z.setLimbs({ bend: P.bend });
     // the clay further out: hands low at 0.42 m put his forearms into his belly (anim_qa e2_coil: 3.6 cm into the torso)
     // the resin and the bow drill further out too: at 0.42 m the bow hand sawed and the twig stirred over his lap
-    const work = at.clone().addScaledVector(f, kind === 'clay' ? E2_POSE.clay.out : kind === 'bark' ? E2_WORK.barkOut : E2_WORK.groundOut); if (kind === 'resin') work.addScaledVector(r, E2_WORK.resinSide);
+    const work = at.clone().addScaledVector(f, kind === 'clay' ? E2_POSE.clay.out : kind === 'bark' ? E2_WORK.barkOut : kind === 'bow' ? E2_POSE.bow.out : E2_WORK.groundOut); if (kind === 'resin') work.addScaledVector(r, E2_WORK.resinSide);
     work.y = this.h(work.x, work.z);
     const made: THREE.Object3D[] = [];
     const keep = <T extends THREE.Object3D>(o: T) => { made.push(o); return o; };
@@ -490,6 +490,8 @@ export class Episode2 {
         twig.position.copy(tip.clone().lerp(top, 0.5)); twig.quaternion.setFromUnitVectors(UP, top.clone().sub(tip).normalize());
         z.setHold({ R: { at: top, fingers: tip.clone().sub(top).normalize(), palm: r.clone().negate(), radius: 0.004, grasp: true } }, snap);
       };
+      // the free left arm down, the hand resting on his left thigh (it hung out at his side while the right worked)
+      z.setLimbs({ bend: E2_POSE.resin.bend, armL: E2_POSE.resin.armL, foreL: E2_POSE.resin.foreL });
       stir(0, true); // (settled under the scene's cut: the twig in his hand from its first frame)
       beats.push({ hold: 3.2, shot: () => this.handShot(resin.position, 0.65), run: () => {
         z.setLookTarget(resin.position);
@@ -502,6 +504,9 @@ export class Episode2 {
     } else if (kind === 'bow') {
       // the hearth board under his left knee, the spindle upright in its notch, the socket stone in his left hand on
       // top, the bow in his right, its cord looped once round the spindle; long strokes, the spindle turns
+      // (on a flat stone E2_POSE.bow.rise high: on the ground he folded down over it until his face was in his hands)
+      const rise = E2_POSE.bow.rise;
+      if (rise > 0) { const st = keep(this.mesh(new THREE.CylinderGeometry(0.17, 0.24, rise, 7), std(0x6b665e, { roughness: 0.95, flatShading: true }), work.clone().add(v3(0, rise / 2, 0)))); st.castShadow = true; st.scale.set(1.15, 1, 0.7); st.rotation.y = z.root.rotation.y + 0.3; work.y += rise; }
       const board = keep(this.mesh(new THREE.BoxGeometry(0.34, 0.02, 0.07), std(0x9a7a52), work.clone().add(v3(0, 0.01, 0))));
       board.rotation.y = z.root.rotation.y + Math.PI / 2;
       const notch = work.clone().add(v3(0, 0.02, 0));
@@ -518,9 +523,12 @@ export class Episode2 {
       const hands = notch.clone().add(v3(0, 0.25, 0)).addScaledVector(r, 0.13);
       const lat = this.side(f); if (lat.dot(hands.clone().sub(this.L.camp)) < 0) lat.negate();
       const bowShot = (): Shot => {
-        const from = hands.clone().addScaledVector(f, 1.05).addScaledVector(lat, 0.4).add(v3(0, 0.14, 0));
+        // (the board raised on its stone and him sat up over it: from in front the socket hand and his forearm stood across
+        // his face, his head bowed behind them (GPU take taskanim6 v1); from his side and a little in front, at the height
+        // of his hands, his face is seen over them, the bow's stroke across the frame)
+        const from = hands.clone().addScaledVector(lat, 1.0).addScaledVector(f, 0.45).add(v3(0, 0.12, 0));
         from.y = Math.max(from.y, this.h(from.x, from.z) + 0.3);
-        return { from, to: hands.clone(), fov: 40, push: 0.015, aperture: 0.004, lightAt: hands.clone() };
+        return { from, to: hands.clone().lerp(this.head(), 0.4), fov: 40, push: 0.015, aperture: 0.004, lightAt: hands.clone() };
       };
       const bowAt = (k: number, snap = false) => {
         const w = bowSaw(k), hand = notch.clone().add(v3(0, E2_WORK.bowHand - 0.02, 0)).addScaledVector(r, E2_WORK.bowMid + w).addScaledVector(f, -0.02);
@@ -861,6 +869,10 @@ export class Episode2 {
     if (guided && oom) { this.actors[OOM] = oom; const her = S.at.clone().addScaledVector(side, 1.6).addScaledVector(back, -0.4); her.y = this.h(her.x, her.z); this.npcs.pin('local', her, Math.atan2(back.x, back.z)); }
     const floor = S.at.clone().addScaledVector(back, 0.8);
     const me = this.settle(S.at.clone().addScaledVector(back, 0.2), floor.clone().addScaledVector(back, 1), true);
+    // the shelter's floor and its mouth trodden short while he works there (the ochre's close shot was taken through
+    // blades a metre tall at the lens: taskanim5 GPU take); put back when he leaves for the cairn
+    const w = this.world as unknown as { clearings: [number, number, number][]; grass?: { setClearings(l: [number, number, number][]): void } };
+    w.grass?.setClearings([...w.clearings, [me.x, me.z, 3.2]]);
     const five = this.handSpots[this.handSpots.length - 1] ?? S.wall;
     const outside = S.at.clone().addScaledVector(back, -5.5).add(v3(0, 1.2, 0)).addScaledVector(side, 1.5);
     this.scene([
@@ -876,7 +888,7 @@ export class Episode2 {
       // ochre: a soft red stone ground on a flat one with fat
       { hold: 2.8, shot: () => this.handShot(me.clone().addScaledVector(this.fwd(), OCHRE_AT.out - 0.1).add(v3(0, 0.05, 0)), 0.7), run: () => this.grind(me) },
     ], () => {
-      this.clearHands(); this.ochre?.forEach((o) => o.removeFromParent()); this.ochreRock?.removeFromParent(); this.ochreRock = null;
+      this.clearHands(); this.ochre?.forEach((o) => o.removeFromParent()); this.ochreRock?.removeFromParent(); this.ochreRock = null; w.grass?.setClearings(w.clearings);
       this.set('inv.ochre'); this.ui.toast(t('e2.learn.ochre'));
       // out on the brow above the lake: a cairn, and what he paints on it
       const c = this.buildCairn(false);

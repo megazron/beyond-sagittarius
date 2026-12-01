@@ -77,8 +77,11 @@ export const E2_WORK = { barkY: 0.5, barkOut: 0.42, groundOut: 0.42, bowHand: 0.
  *  the heels or up on the knees, `bend` the back's bend over the work (rad); the clay's pot `out` in front on a flat stone
  *  `rise` high. Sat upright on his heels his right hand stopped 20 to 30 cm short of the bow and the clay, the bow sawing
  *  on its own (anim_qa e2_bowdrill, e2_coil, out of reach); bent over them, the bow held higher on the spindle, they
- *  are in his hands. */
-export const E2_POSE = { bark: { heels: true, bend: 0.3 }, bow: { heels: true, bend: 1.1 }, resin: { heels: true, bend: 0.3 }, clay: { heels: true, bend: 1.2, out: 0.46, rise: 0.14 } };
+ *  are in his hands. Bent 1.1 over the bow drill on the ground, his head went down into his hands and from in front he
+ *  read as a huddle with his face hidden (GPU take taskanim5): the hearth board is now on a stone `rise` high, `out` in
+ *  front, and he sits up over it (anim_qa e2_bowdrill variants, taskanim6). The resin's free left arm `armL`/`foreL` down
+ *  to his left thigh (it hung out at his side). */
+export const E2_POSE = { bark: { heels: true, bend: 0.3 }, bow: { heels: true, bend: 0.45, rise: 0.34, out: 0.48 }, resin: { heels: true, bend: 0.3, armL: [0, -0.9, 0.4] as [number, number, number], foreL: [-0.15, -0.45, 0.85] as [number, number, number] }, clay: { heels: true, bend: 1.2, out: 0.46, rise: 0.14 } };
 
 /** The hafted spear tested (level 12, episode2.ts haft, anim_qa e2_haft), in his body space (x to his left, y up, z
  *  forward, m): the middle between his hands at `mid`, the shaft level and turned `toward` (rad) across his body to his
@@ -158,9 +161,19 @@ export function knapLift(u: number) { return { up: 0.12 * u, right: 0.14 * u, ou
  *  sides (owner: cramped). Up on his knees the hands never reached the stone: 12 to 19 cm off it on the crew (median), 24
  *  to 30 at the stroke's far end, the stone sliding on its own (anim_qa had counted a hand off a hold out of reach as 0).
  *  Sat back on his heels 0.46 m back, bent 1.4 rad over it, every crew body has both palms on it (within 1.1 cm) through
- *  the whole stroke, nothing into the torso (anim_qa qv/qh variants, taskanim5). */
-export const QUERN = { dist: 0.46, top: 0.25, wide: 0.08, near: 0, far: 0.18, heels: true, bend: 1.4 };
+ *  the whole stroke, nothing into the torso (anim_qa qv/qh variants, taskanim5). Folded that far over it his head went
+ *  down into his hands, the face hidden (GPU take taskanim5): the quern now sits on a bed stone `base` high, so he is
+ *  bent 0.75 rad, not 1.4, and both palms stay on it (reach error under 1 cm on every crew body, taskanim6 variants). */
+export const QUERN = { base: 0.24, dist: 0.45, top: 0.25, wide: 0.08, near: 0, far: 0.18, heels: true, bend: 0.75 };
 export const QUERN_GRIND = { t0: 0.35, push: [0.75, 1.0] as [number, number], back: [0.5, 0.65] as [number, number], gap: [0.12, 0.3] as [number, number] };
+
+/** The house's posts (Episode Three, level 16, episode3.ts beforeFrame, anim_qa work_posts): up on his knees `dist` m
+ *  from the post, facing it, the back bent `bend` (rad), both hands round the post, the right `low` m up and the left
+ *  `gap` over it, rocking it to plumb in small pushes of `tilt` rad while the stones round its foot take it. (Ramming the
+ *  stones at its foot from 0.75 m back, sat on his heels, his hands stopped 40 to 46 cm short of them, palms down in front
+ *  of his lap; bent right over, still 8 to 12 cm short with the forearms jerking: anim_qa work_posts, taskanim6.) */
+export const POSTS = { dist: 0.42, heels: false, bend: 0.15, low: 0.8, gap: 0.2, tilt: 0.05 };
+export const POSTS_ROCK = strokePlan(0.41, { t0: 0.3, push: [0.5, 0.7], back: [0.45, 0.6], gap: [0.2, 0.45] });
 
 /** The vine tested (the first night, level 6): held up in front of his chest between his fists, three hard pulls of
  *  their own lengths, each held a beat and eased (0 the fists in, 1 spread); VINE the place, out from the kneel spot. */

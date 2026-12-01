@@ -311,14 +311,18 @@ export class Away {
       const n = s.palm.clone().normalize(), f = (s.fingers?.clone() ?? new THREE.Vector3(tp.x - p.pos.x, 0, tp.z - p.pos.z)).normalize();
       f.addScaledVector(n, -f.dot(n)); if (f.lengthSq() < 1e-6) f.set(0, 1, 0); f.normalize();
       // (graspWrist puts the palm's skin `radius` short of `at` along the palm's way: 2 cm for a flat hand)
-      m.setHold({ R: { at: tp.clone().addScaledVector(n, s.radius ?? 0.02), fingers: f, palm: n, grasp: true, radius: s.radius } });
+      // on a counter (the palm laid down on a flat top) the free left hand rests on it too, a hand's width to his left
+      // (it stayed where the standing clip has it, out at his hip, while the right worked: the Godot trial's take)
+      const up = -n.y > 0.7, d = new THREE.Vector3(tp.x - p.pos.x, 0, tp.z - p.pos.z).normalize(), left = new THREE.Vector3(d.z, 0, -d.x);
+      const rest = up && s.radius === undefined && !s.inside && !s.fingers ? { at: tp.clone().addScaledVector(left, 0.3).addScaledVector(d, -0.04).addScaledVector(n, 0.02), fingers: d.clone().addScaledVector(left, -0.3).normalize(), palm: n.clone(), grasp: true } : undefined;
+      m.setHold({ R: { at: tp.clone().addScaledVector(n, s.radius ?? 0.02), fingers: f, palm: n, grasp: true, radius: s.radius }, L: rest });
       // a flat hand lies flat (a hold with no radius closes the authored grip, the fingertips into the counter)
-      m.setGrip('R', s.radius === undefined ? { shape: 'open', amount: 0.6 } : null);
+      m.setGrip('R', s.radius === undefined ? { shape: 'open', amount: 0.6 } : null); m.setGrip('L', rest ? { shape: 'open', amount: 0.6 } : null);
       m.setLookTarget(tp);
       if (m.task) m.stopTask();
       p.faceTo(face);
     } else {
-      m.setHold(null); m.setGrip('R', null); m.setLookTarget(null);
+      m.setHold(null); m.setGrip('R', null); m.setGrip('L', null); m.setLookTarget(null);
       p.act(s.kind, s.at ?? null, s.secs, s.prop, face);
     }
     // (its length as character.ts's doTask gives it: asked as the move before ends, it is queued behind it)
@@ -342,7 +346,7 @@ export class Away {
     else { this.script = null; this.letGo(p); }
   }
   /** The hand off the thing it was laid on (a job's hold), the fingers and the eyes given back. */
-  private letGo(p: Player) { p.model.setHold(null); p.model.setGrip('R', null); p.model.setLookTarget(null); }
+  private letGo(p: Player) { p.model.setHold(null); p.model.setGrip('R', null); p.model.setGrip('L', null); p.model.setLookTarget(null); }
   private probeHands(p: Player, k: AwayTask, s: NonNullable<AwayTask['steps']>[number]) {
     const L = this.handLog, row = L?.steps[L.steps.length - 1]; if (!L || !row) return;
     L.frames++;

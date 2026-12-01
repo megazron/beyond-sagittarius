@@ -2093,7 +2093,10 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     let dy = yawNow - trackYaw;
     dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     trackPos.copy(tmp); trackYaw = yawNow;
-    const sr = 1 - Math.exp(-dt * 6);
+    // stopped dead (a job at a counter holds him still from a run): the gait's speed comes down at once, not over half a
+    // second of the run's stride slowed to a crawl (a foot held up to 30 cm off the floor while he stood at the phone
+    // shop's counter: taskanim6 city probe; the Godot trial's take saw 11 cm)
+    const sr = 1 - Math.exp(-dt * (inst < 0.05 && amount < 0.012 ? 16 : 6));
     groundSpeed += (inst - groundSpeed) * sr;
     yawRate += (clamp(dy / sdt, -6, 6) - yawRate) * sr;
     const pivot = Math.abs(yawRate) > 1.1 ? Math.abs(yawRate) * 0.22 : 0; // turning on the spot still takes steps
@@ -2424,16 +2427,19 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
       (perf ? headB : root).getWorldQuaternion(Q).invert();
       V3.applyQuaternion(Q);
       const yawTo = Math.atan2(V3.x, V3.z);
-      if (Math.abs(yawTo) < 1.7) { wantY = yawTo; wantX = -Math.atan2(V3.y, Math.hypot(V3.x, V3.z)); }
+      // bent over work (limbs.bend: the back already tips the head that far down) the look is taken from the bent back:
+      // measured from the upright root, a look down at the work went on top of the bend and his face went into his hands
+      // (bow drill, quern: from in front a white huddle, the face hidden), and a look up for his line barely lifted it
+      if (Math.abs(yawTo) < 1.7) { wantY = yawTo; wantX = -Math.atan2(V3.y, Math.hypot(V3.x, V3.z)) - (perf ? 0 : limbs?.bend ?? 0); }
       // in a performance, with what he looks at behind him (turning round to sit): the head at least comes level, it
       // does not hang where the capture's actor looked for the stool (his hair fell over his face)
       else if (perf) { headB.getWorldQuaternion(Q); V3.set(0, 0, 1).applyQuaternion(Q); V3.y = 0; V3.normalize().applyQuaternion(Q.invert()); wantX = -Math.atan2(V3.y, Math.hypot(V3.x, V3.z)); }
     }
     const gr = gazeSnap ? 1 : 1 - Math.exp(-dt * gazeRate); gazeSnap = false;
     gazeY += (wantY - gazeY) * gr; gazeX += (wantX - gazeX) * gr;
-    // (in a performance the head may come up further: the seated capture's actor hung his head for seconds at a time, and
+    // (in a performance, or bent over work, the head may come up further: the seated capture's actor hung his head for seconds at a time, and
     // with the lean on top the look to the lens stopped at the limit, his eyes rolled up under his brows)
-    const ly = clamp(lookAt.y + gazeY + clamp(yawRate * 0.05, -0.15, 0.15), -1.1, 1.1), lx = clamp(lookAt.x + gazeX, perf ? -1.0 : -0.5, 0.5);
+    const ly = clamp(lookAt.y + gazeY + clamp(yawRate * 0.05, -0.15, 0.15), -1.1, 1.1), lx = clamp(lookAt.x + gazeX, perf ? -1.0 : -0.5 - 0.4 * Math.min(1, limbs?.bend ?? 0), 0.5);
     if (ly || lx) {
       neckB.quaternion.multiply(Q.setFromEuler(E.set(lx * 0.4, ly * 0.4, 0)));
       headB.quaternion.multiply(Q.setFromEuler(E.set(lx * 0.6, ly * 0.6, 0)));
@@ -2977,6 +2983,8 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
     stopTask() { taskNext = null; if (task) { const out = Math.min(0.35, task.dur * 0.3); task.dur = Math.min(task.dur, task.t + out); task.t = Math.max(task.t, task.dur - out); } },
     /** What the hands are busy with, or null. */
     get task() { return task ? { kind: task.kind, t: task.t, dur: task.dur } : null; },
+    /** Checks: the clips showing (weight over 0.02), whether the gait is on, the ground speed and the turn rate. */
+    get gaitNow() { return { acts: [...acts.entries()].filter(([, s]) => s.w > 0.02).map(([n, s]) => `${n}:${s.w.toFixed(2)}`), gait: gaitOn, speed: +groundSpeed.toFixed(2), yaw: +yawRate.toFixed(2) }; },
     /** Head offset for looking at something (radians). */
     look2(y: number, x: number) { lookAt.y = y; lookAt.x = x; },
     /** World point to keep an eye on, or null. The neck clamps it. */
