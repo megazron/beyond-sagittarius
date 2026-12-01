@@ -79,7 +79,7 @@ export const E2_WORK = { barkY: 0.5, barkOut: 0.42, groundOut: 0.42, bowHand: 0.
  *  on its own (anim_qa e2_bowdrill, e2_coil, out of reach); bent over them, the bow held higher on the spindle, they
  *  are in his hands. Bent 1.1 over the bow drill on the ground, his head went down into his hands and from in front he
  *  read as a huddle with his face hidden (GPU take taskanim5): the hearth board is now on a stone `rise` high, `out` in
- *  front, and he sits up over it (anim_qa e2_bowdrill variants, taskanim6). The resin's free left arm `armL`/`foreL` down
+ *  front, and he sits up over it, and the clay's stone is 0.3 m (anim_qa e2_bowdrill, e2_coil variants, taskanim6). The resin's free left arm `armL`/`foreL` down
  *  to his left thigh (it hung out at his side). */
 export const E2_POSE = { bark: { heels: true, bend: 0.3 }, bow: { heels: true, bend: 0.45, rise: 0.34, out: 0.48 }, resin: { heels: true, bend: 0.3, armL: [0, -0.9, 0.4] as [number, number, number], foreL: [-0.15, -0.45, 0.85] as [number, number, number] }, clay: { heels: true, bend: 0.55, out: 0.46, rise: 0.3 } };
 

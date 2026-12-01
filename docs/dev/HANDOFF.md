@@ -90,6 +90,33 @@ NOT signed off. The gates are green on the landed sha; that is all it says.
   collected; not a leak.) The city half of the soak did not run (the capture ended early).
 - STILL WRONG (both fixed in batch 2): the Ledger's tabs at the top of a portrait phone are a stretch for one hand; level 20's harvest scene has a
   shot from inside the planks (scene code); clips and notes: Downloads/BS_Game_v1.1/phone_perf/.
+## 2026-12-01 task motions, third pass (taskanim6: worktree ~/bs-taskanim6, branch taskanim6; probes, variants, takes ~/bs-cap/taskanim6)
+Owner: "Most of the tasks Zenvik is doing look more like he is masturbating" and "Properly look for glitches and problems."
+NOT signed off. Clips and the owner's notes: Downloads/BS_Game_v1.1/task_anims/taskanim6_* and NOTES_v3.md.
+- LOOK (character.ts gaze): a look was measured from the upright root and laid on top of the back's bend, so bent over
+  work the head went a further 30 degrees down (face into the hands). Now limbs.bend is taken off, and knelt (kneel > 0.5)
+  the measured chest-to-neck tilt is (it includes the holds' reach lean); the head may come up 0.4 rad more when bent.
+- RAISED WORK (work.ts, measured on all seven crew with anim_qa variants, dbgpatch in ~/bs-cap/taskanim6/bin): quern on a
+  bed stone QUERN.base 0.24, bend 0.75 (Hoh-Ma's grind raised with it); bow drill board on a stone E2_POSE.bow.rise 0.34,
+  out 0.48, bend 0.45; clay on a stone 0.3, bend 0.55; eyes on the far side of the work. Resin: the free left arm posed
+  down to the thigh (E2_POSE.resin.armL/foreL; a hold there instead put the right hand 6 to 7 cm off its twig).
+- POSTS (L16 beforeFrame): was a real glitch, the hands 40 to 46 cm short of the stones they "rammed", palms down at his
+  lap. Now up on his knees holding the post plumb (POSTS, POSTS_ROCK; new anim_qa scenario work_posts, budget new). Its
+  insert camera is ignored in the take (the same fallback framing three times): NOT solved.
+- COMB: no less-bent pose reaches the foot on every body (6 to 33 cm short); only the camera moved; still crowded.
+- CITY: the stride ended when a job starts (Character.stopGait, called by away.ts startStep on its first move): from a
+  run the stride was slowed to a crawl with a foot 20 to 30 cm up. A faster gait stop for every body broke anim_qa
+  walk_carry_box (finger jerk 7.5) and city_layout, so it is only at the job. The free left hand laid on the counter
+  pulled the right palm 4 to 5 cm off (city_layout): taken out, the left hand is the stand pose's (NOT solved).
+- OTHER: ochre's shelter floor trodden while he works (grass at the lens); L17 grain rubbed at his chest (it was at his
+  crotch in the insert); whistle and comb shots laid out from where he is (still crowded).
+- CAPTURE: the plan waits for READY (play, not busy, ep loaded, wait <= 0) before any scene; early starts in SwiftShader
+  kept him knelt, no player-facing bug found. Cheat points that reach things: L16.obj1 (posts), L16.obj8 + sceneCall
+  thatchScene / ditchScene (the level waits on free() there), L21.scene1 (harvest; L21.start goes away first),
+  L18.start for the comb (L18.scene4 is an away world). City: E via the capture's keys.
+- STILL WRONG: see NOTES_v3.md (comb, posts camera, counter left hand, whistle shot, coat through the quern rim,
+  thatch/harvest inserts of his coat, ditch's first shot behind a post).
+
 ## 2026-11-30 task motions, second pass (taskanim5: worktree ~/bs-taskanim5, branch taskanim5; probes, variants and clips ~/bs-cap/taskanim5)
 Owner: "Most of the tasks Zenvik is doing look more like he is masturbating rather than the tasks" and "Properly look for
 glitches and problems." NOT signed off.
