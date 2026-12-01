@@ -328,7 +328,9 @@ export function bs3Film(v: Vault, lang = 'en'): Film {
       if (ft > T.turn0 - 1.1 && ft < T.lean1) { // (v5: his hand stays on the page as he sits: let go, the clip's own arm swung it 3.5 cm through the desk's edge, probe v5b)
         if (!lFrom) { const hl = host.root.getObjectByName('handL'); lFrom = hl ? hl.getWorldPosition(V(0, 0, 0)) : edgeHold().at; }
         // (up and over the desk's edge and the Ledger's corner on the way, not through them, probe v5b)
-        if (ft < T.turn0) { const k = sm(T.turn0 - 0.8, T.turn0, ft); left = edgeHold(); left.at = lFrom.clone().lerp(left.at, k).add(V(0, 0.14 * Math.sin(Math.PI * Math.min(1, k * 1.15)), 0)); }
+        // (v6e: up to the page's height early and down onto the edge from above: on a straight line from his side with the
+        // arc over by k 0.87, his hand came in 2 to 3 cm low and the little finger went into the desk beside the Ledger, probe v6c/d)
+        if (ft < T.turn0) { const k = sm(T.turn0 - 0.8, T.turn0, ft), ky = 1 - (1 - k) ** 3; left = edgeHold(); const to = left.at.clone(); left.at = lFrom.clone().lerp(to, k); left.at.y = lFrom.y + (to.y - lFrom.y) * ky + 0.1 * Math.sin(Math.PI * k); }
         else if (ft < tc) left = edgeHold();
         else { // the page falls from his fingers; his hand down flat on the left page
           tp.rotation.z = CARRY; tp.updateWorldMatrix(true, true); const e = edgeHold(); tp.rotation.z = Math.min(Math.PI, tpA); tp.updateWorldMatrix(true, true);

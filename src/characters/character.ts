@@ -1462,10 +1462,22 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
   function armTo(bs: Map<string, THREE.Bone>, sd: 'L' | 'R', up: THREE.Bone, lo: THREE.Bone, hd: THREE.Bone, goal: THREE.Vector3, w: number, dt: number, fingers?: THREE.Vector3, reach = 0, guard = 1, hint?: Dir) {
     const qu = AT.u.copy(up.quaternion), ql = AT.l.copy(lo.quaternion);
     if (guard >= 1) holdOut(bs, goal, fingers, reach); else if (guard > 0) goal.lerp(holdOut(bs, AT.g.copy(goal), fingers, reach), guard);
+    if (filmed) softReach(up, lo, hd, goal);
     solveLeg(up, lo, hd, goal); elbowOut(bs, sd, up, lo, hd, dt, hint); forearmOut(bs, sd, up, lo, hd, dt);
     up.quaternion.copy(qu.slerp(up.quaternion, w)); lo.quaternion.copy(ql.slerp(lo.quaternion, w)); up.updateWorldMatrix(false, true);
   }
   const AT = { u: new THREE.Quaternion(), l: new THREE.Quaternion(), g: new THREE.Vector3() };
+  /** (filmed) A goal past SOFT_K of the arm's length from its shoulder is drawn in on a soft curve that only nears
+   *  SOFT_MAX of it: the IK's hard stop at 0.999 locked the elbow straight for a second and more, then let it snap 15 to
+   *  22 degrees in a frame as the goal came back in reach (Shambhar Takke's slip and push, JUNO's poster tap, probe v6d;
+   *  a curve up to the full length still locked it for goals far out of reach, v6e). */
+  const SOFT_K = 0.93, SOFT_MAX = 0.985, SR = { a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3() };
+  function softReach(up: THREE.Bone, lo: THREE.Bone, hd: THREE.Bone, goal: THREE.Vector3) {
+    const a = up.getWorldPosition(SR.a), b = lo.getWorldPosition(SR.b), c = hd.getWorldPosition(SR.c);
+    const len = a.distanceTo(b) + b.distanceTo(c), s = SOFT_K * len, r = (SOFT_MAX - SOFT_K) * len, d = a.distanceTo(goal);
+    if (d <= s || r < 1e-4) return;
+    goal.sub(a).multiplyScalar((s + r * (1 - Math.exp(-(d - s) / r))) / d).add(a);
+  }
   const handTurn = { L: new THREE.Quaternion(), R: new THREE.Quaternion() }, HT = { d: new THREE.Quaternion(), i: new THREE.Quaternion(), ax: new THREE.Vector3() };
   const GQ = { q0: new THREE.Quaternion(), qi: new THREE.Quaternion(), q: new THREE.Quaternion(), a: new THREE.Vector3(), b: new THREE.Vector3(), x: new THREE.Vector3(), y: new THREE.Vector3(), z: new THREE.Vector3(), l: new THREE.Matrix4(), m: new THREE.Matrix4() };
   const RA = { on: false, cur: new THREE.Quaternion(), want: new THREE.Quaternion(), cl: { L: new THREE.Quaternion(), R: new THREE.Quaternion() }, q: new THREE.Quaternion(), r: new THREE.Quaternion(), ri: new THREE.Quaternion(),
