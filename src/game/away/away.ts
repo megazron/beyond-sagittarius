@@ -16,7 +16,7 @@ import { ARRIVALS } from '../arrivals';
 import { Injuries, FIRST_AID } from '../injury';
 
 /** The free left arm while the right hand lies on a counter in a job: down at his side, the forearm a little forward. */
-const JOB_REST: Limbs = { armL: [0, -1, 0.12], foreL: [0, -0.9, 0.45] };
+const JOB_REST: Limbs = { armL: [0, -1, 0.04], foreL: [0, -1, 0.18] };
 
 const make = (loc: string, label: (k: string) => string, job: number, detail: number) => (loc === 'city' ? buildCity(label, detail) : buildStage(loc, STAGES[loc], label, job, detail));
 
