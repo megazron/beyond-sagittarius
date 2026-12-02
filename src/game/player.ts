@@ -477,7 +477,10 @@ export class Player {
       const ox = this.camPos.x - hx, oz = this.camPos.z - hz;
       const rot = (o: number, m = 1) => { const c = Math.cos(o), s = Math.sin(o); return [hx + (ox * c + oz * s) * m, hy + (this.camPos.y - hy) * m, hz + (-ox * s + oz * c) * m] as const; };
       const solidAt = (o: number, m = 1) => { const q = rot(o, m); return F.inSolid!(q[0], q[1], q[2]); };
-      const lineOk = (o: number) => { for (let m = 0.35; m <= 1.001; m += 0.13) if (solidAt(o, m)) return false; return true; };
+      // (with the head itself in the rock's margin the line's first half is never clear: from 0.55 out then, glitch3 probe5
+      // L20 12.0 to 13.6 s, the head in the margin of the cliff's blocks and the swing finding nothing)
+      const m0 = F.inSolid!(hx, hy, hz) ? 0.55 : 0.35;
+      const lineOk = (o: number) => { for (let m = m0; m <= 1.001; m += 0.09) if (solidAt(o, m)) return false; return true; };
       if (!solidAt(0)) this.solidYawW = 0;
       else if (F.inSolid!(hx, hy, hz) && (this.solidYawW === 0 || solidAt(this.solidYawW))) {
         this.solidYawW = 0;

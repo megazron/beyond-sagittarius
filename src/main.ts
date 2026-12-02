@@ -1371,6 +1371,19 @@ async function warmAll() {
   wide.updateMatrixWorld();
   renderer.setScene(world.scene, wide, true);
   await pre(world.scene, wide);
+  // what the world holds hidden (the crew's bodies and hair until someone is near, the props shown later) compiled in the
+  // background too, and its textures sent to the GPU a few a frame: the four draws below built two or three programs and
+  // uploaded 38 textures on the main thread, two stalls of 0.3 to 0.6 s on the moving title (GPU takes glitch3 web)
+  warmHold = true; try { await prewarmHidden(world.scene, wide, 8000); } catch { /* built in the draws below */ } finally { warmHold = false; }
+  {
+    const texs = new Set<THREE.Texture>();
+    world.scene.traverse((o) => {
+      const mm = (o as THREE.Mesh).material; if (!mm) return;
+      for (const m of Array.isArray(mm) ? mm : [mm]) for (const v of Object.values(m)) if ((v as THREE.Texture | null)?.isTexture) texs.add(v as THREE.Texture);
+    });
+    let n = 0;
+    for (const t of texs) { renderer.renderer.initTexture(t); if (++n % 4 === 0) await breathe(); }
+  }
   for (let i = 0; i < 4; i++) {
     wide.rotation.set(0, (i / 4) * Math.PI * 2, 0);
     wide.updateMatrixWorld();
