@@ -808,7 +808,7 @@ function enterWorld(fresh: boolean) {
     };
     // (then one small off-screen frame with the shadows redrawn: their depth programs, for the hidden ones too)
     requestAnimationFrame(() => requestAnimationFrame(() => {
-      game.story.npcs.prepare();
+      game.story.npcs.prepare(); combat?.prepareViews();
       void prewarmHidden(world.scene, camera, 8000).catch(() => {}).then(() => {
         if (state === 'game' && renderer.stageInfo().scene === world.scene) { warmFrame(world.scene, camera, true); renderer.aoHidden = world.aoHidden(); }
         go();
@@ -1482,7 +1482,7 @@ async function boot() {
   // compiled in the background: every one linked on the main thread at once (the cold title load's 3 s freeze at t 8,
   // a CPU profile of the A500 cold run: water.ts reflect 2.3 s, getProgramInfoLog 3.2 s)
   world.update(0.016, 0, 8.2, player.pos, camera, renderer.renderer, false);
-  game.story.npcs.prepare();
+  game.story.npcs.prepare(); combat?.prepareViews();
   // the default look is set up now, so an unchanged Begin rebuilds nothing
   await crewAll.catch(() => {});
   applyPlayer(defaultLook(), {});

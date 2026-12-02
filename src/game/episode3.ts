@@ -616,7 +616,7 @@ export class Episode3 extends Episode2 {
    */
   private buildHouse(st: number, o: { beamUp?: boolean; brace?: boolean; rows?: number } = {}) {
     this.houseG?.removeFromParent(); this.houseG = null; this.frameG = null; this.thatchRows = [];
-    this.world.forest.removeTagged('e3.house');
+    this.world.forest.removeTagged('e3.house'); this.world.forest.removeSolid('e3.house.roof');
     if (st <= 0) return;
     const H = this.house(), g = new THREE.Group(), y0 = H.at.y;
     // what he cannot walk through: each post, and (once the walls are up) a line of small circles along every wall with
@@ -693,6 +693,17 @@ export class Episode3 extends Episode2 {
       box.visible = this.thatchRows.length < rows; this.thatchRows.push(box); fg.add(box);
     }
     const cap = log(fg, Lc(-2.0, 0, RIDGE + 0.16), Lc(2.0, 0, RIDGE + 0.16), 0.14, thatch); cap.visible = rows >= 10; this.thatchRows.push(cap);
+    // the thatched roof is solid to the cameras (the eaves, 0.3 m over the walls, and the slopes up to the ridge, with a
+    // quarter metre's margin): the follow camera rose through it as he ran past the house at level 20 (glitch3 pp_L20
+    // 0:50), its line test and lens guards knowing only the walls' circles. Under the roof is open
+    { const ax = H.at.x, az = H.at.z, ay = H.at.y, A = H.a.clone(), B = H.b.clone(), e0 = EAVE - 0.2, r0 = RIDGE + 0.12;
+      this.world.forest.addSolid(ax, az, 2.9, (x, y, z) => {
+        const dx = x - ax, dz = z - az, u = dx * A.x + dz * A.z, w = Math.abs(dx * B.x + dz * B.z);
+        if (Math.abs(u) > 2.25 || w > 2.0) return false;
+        // the slope's underside from the eaves (1.75 m out) to the ridge; the thatch on it ~0.15 m thick
+        const under = r0 - (w / 1.75) * (r0 - e0), hy = y - ay;
+        return hy > under - 0.25 && hy < under + 0.4;
+      }, 'e3.house.roof'); }
     const door = this.doorSide();
     if (!door) return;
     // wattle walls to the eaves, sunk a little into the ground; the doorway (0.9 m) in the chosen wall
@@ -1373,7 +1384,7 @@ export class Episode3 extends Episode2 {
     // Turned soil, not boards (every field shot read as a raft of planks, GPU take phone9: flat, even boxes on grass with
     // grass between them): one bed of dark earth draped over the ground under all the rows, each row a trough between
     // lumpy ridges of earth, clods along the ridges. Plain lit materials (no map, no vertex colours): no new programs.
-    const soil = std(0x2f2219, { roughness: 1 }), ridge = std(0x4e3a28, { roughness: 1 }), bedM = std(0x3a2b1f, { roughness: 1 }), clodM = std(0x56412d, { roughness: 1 });
+    const soil = std(0x2f2219, { roughness: 1 }), bedM = std(0x45332a, { roughness: 1 }), clodM = std(0x56412d, { roughness: 1 });
     let seed = 1913;
     const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     // (a lump on every vertex, sideways and up, never along the row so the three pieces of a row still meet; the
@@ -1391,13 +1402,26 @@ export class Episode3 extends Episode2 {
     const yaw = Math.atan2(H.a.x, H.a.z), seg = len / 3;
     // the bed: the field's whole patch of earth, draped on the ground, its rim ragged
     {
-      const W = (n - 1) * 0.55 + 0.9, Lb = len + 0.5, nu = 18, nw = Math.max(8, n * 2);
+      // (the ridges are in the bed itself: a soft wave across the rows, the troughs on the rows, each crest wandering a
+      // little along its length and lumpy. Boxes and round humps laid side by side, even lumpy ones, read as a pallet of
+      // planks from any distance, GPU takes phone9 and glitch3 pp_L20 0:31)
+      const W = (n - 1) * 0.55 + 0.9, Lb = len + 0.5, nu = 30, nw = Math.max(8, n * 12), half = ((n - 1) / 2) * 0.55;
+      const wob = Array.from({ length: n + 1 }, () => [rnd() * 6, 0.5 + rnd() * 0.8, 0.018 + rnd() * 0.02]);
       const pos: number[] = [], idx: number[] = [];
       for (let j = 0; j <= nw; j++) for (let i = 0; i <= nu; i++) {
         const rim = i === 0 || j === 0 || i === nu || j === nw;
         const u = (i / nu - 0.5) * Lb + (rim ? (rnd() - 0.5) * 0.22 : 0), w = (j / nw - 0.5) * W + (rim ? (rnd() - 0.5) * 0.22 : 0);
         const q = at.clone().addScaledVector(H.a, u).addScaledVector(H.b, w);
-        pos.push(q.x, this.h(q.x, q.z) + (rim ? 0.004 : 0.016 + rnd() * 0.008), q.z);
+        let y = rim ? 0.004 : 0.016 + rnd() * 0.01;
+        if (!rim) {
+          // across the rows: 0 in a trough (a row's line), a crest half way to the next; the crests between the rows only,
+          // eased down at the field's ends and outer sides
+          const k = Math.round((w + half) / 0.55), wv = wob[Math.max(0, Math.min(n, k))], dw = w + half - k * 0.55 + Math.sin(u * wv[1] + wv[0]) * wv[2];
+          const crest = (1 - Math.cos((2 * Math.PI * dw) / 0.55)) / 2;
+          const ends = THREE.MathUtils.smoothstep(len / 2 + 0.2 - Math.abs(u), 0, 0.35) * THREE.MathUtils.smoothstep(half + 0.3 - Math.abs(w), 0, 0.25);
+          y += crest * (0.075 + rnd() * 0.03) * ends;
+        }
+        pos.push(q.x, this.h(q.x, q.z) + y, q.z);
       }
       for (let j = 0; j < nw; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + 1, c = a + nu + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
@@ -1418,14 +1442,9 @@ export class Episode3 extends Episode2 {
       for (let k = -1; k <= 1; k++) {
         const c = p.clone().addScaledVector(H.a, k * seg);
         // the furrow: a dark trough of loose earth (low, uneven), not a board
-        const fur = new THREE.Mesh(lumpy(new THREE.BoxGeometry(0.2, 0.02, seg + 0.02, 2, 1, 8), 0.03, 0.012), soil); lay(fur, c, 0.012);
+        const fur = new THREE.Mesh(lumpy(new THREE.BoxGeometry(0.14, 0.02, seg + 0.02, 2, 1, 8), 0.02, 0.01), soil); lay(fur, c, 0.016);
         if (st >= 2 && k === 0) this.fieldRows.push(fur); // (the row's middle piece: the crop is spread along the row from it)
-        // the ridge of turned earth beside each furrow: a low rounded hump, lumpy along its length (a round 20 cm cylinder
-        // lay across the close harvest shots of level 21 like a log, GPU takes pods8 a to c; a smooth one read as a plank)
-        for (const sd of [-0.16, 0.16]) {
-          const rd = new THREE.Mesh(lumpy(new THREE.CylinderGeometry(0.1, 0.1, seg + 0.02, 7, 6).rotateX(Math.PI / 2).scale(0.9, 0.42, 1), 0.035, 0.025), ridge);
-          lay(rd, c.clone().addScaledVector(H.b, sd), 0.004);
-        }
+        // (the ridges of turned earth beside it are the bed's own waves, above: humps laid on the ground read as planks or logs)
         // clods on the ridges and in the trough
         for (let q = 0; q < 7; q++) {
           const at2 = c.clone().addScaledVector(H.a, (rnd() - 0.5) * seg).addScaledVector(H.b, (rnd() - 0.5) * 0.42), r = 0.018 + rnd() * 0.028;

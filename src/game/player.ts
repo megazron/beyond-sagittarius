@@ -95,6 +95,8 @@ export class Player {
   private ceilS = 0;
   /** How far along the line from the head the lens may stand clear of solid rock (1 = all the way): in at once, out eased. */
   private solidS = 1;
+  /** The swing round his head that keeps the lens out of rock he is walking along (its aim, and eased). */
+  private solidYawW = 0; private solidYawS = 0;
   /** keepOff's push, eased (p29): a body showing beside the lens moved the camera 1.2 m and turned the view 37 deg in one frame. */
   private keepX = 0; private keepZ = 0;
   private backS = 0;
@@ -367,7 +369,7 @@ export class Player {
 
   snapCamera() {
     this.focus.copy(this.pos);
-    this.yawS = this.yaw; this.pitchS = this.pitch; this.distS = this.camDist; this.ceilS = 0; this.solidS = 1; this.keepX = 0; this.keepZ = 0;
+    this.yawS = this.yaw; this.pitchS = this.pitch; this.distS = this.camDist; this.ceilS = 0; this.solidS = 1; this.solidYawW = 0; this.solidYawS = 0; this.keepX = 0; this.keepZ = 0;
     this.fovKick = 0; this.bobK = 0; this.lean = 0; this.dip = 0; this.dipV = 0; this.backS = 0; this.turnS = 0; this.zoomS = 0; this.swingS = 0; this.swingW = 0; this.liftS = 0;
     if (this.camera.fov !== this.baseFov) { this.camera.fov = this.baseFov; this.camera.updateProjectionMatrix(); }
     this.overS = this.combat?.over ?? 0; this.capS = Math.min(this.camDist, this.combat?.dist ?? this.camDist);
@@ -469,9 +471,25 @@ export class Player {
     // from his head to the last point clear of it at once, let out again slowly
     if (this.forest.inSolid) {
       const hx = this.focus.x, hy = this.focus.y + 1.65, hz = this.focus.z, F = this.forest;
+      // a swing round the head (yaw) first: hugging the rock his head is inside its margin, the line from it is solid all
+      // the way and the pull-in below finds nothing clear (level 20, the cliff beside the path: 1.6 s in rock, glitch3
+      // probe4 camprobe L20 12.0 to 13.6 s). Chosen when the lens would be in the rock, eased both ways, never a cut
+      const ox = this.camPos.x - hx, oz = this.camPos.z - hz;
+      const rot = (o: number, m = 1) => { const c = Math.cos(o), s = Math.sin(o); return [hx + (ox * c + oz * s) * m, hy + (this.camPos.y - hy) * m, hz + (-ox * s + oz * c) * m] as const; };
+      const solidAt = (o: number, m = 1) => { const q = rot(o, m); return F.inSolid!(q[0], q[1], q[2]); };
+      const lineOk = (o: number) => { for (let m = 0.35; m <= 1.001; m += 0.13) if (solidAt(o, m)) return false; return true; };
+      if (!solidAt(0)) this.solidYawW = 0;
+      else if (F.inSolid!(hx, hy, hz) && (this.solidYawW === 0 || solidAt(this.solidYawW))) {
+        this.solidYawW = 0;
+        for (const o of [0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6, 2.0, -2.0, 2.5, -2.5, 3.0]) if (lineOk(o)) { this.solidYawW = o; break; }
+      }
+      this.solidYawS += (this.solidYawW - this.solidYawS) * e(this.solidYawW ? 5 : 2);
+      if (Math.abs(this.solidYawS) > 1e-3) { const q = rot(this.solidYawS); this.camPos.set(q[0], q[1], q[2]); }
       const at = (m: number) => F.inSolid!(hx + (this.camPos.x - hx) * m, hy + (this.camPos.y - hy) * m, hz + (this.camPos.z - hz) * m);
       let f = 1;
       if (!at(0) && at(1)) { let lo = 0, hi = 1; for (let s = 0; s < 8; s++) { const m = (lo + hi) / 2; if (at(m)) hi = m; else lo = m; } f = Math.max(0.12, lo * 0.92); }
+      // (the head in the margin and the swing found nothing: the last clear point walking in from the lens)
+      else if (at(0) && at(1)) { for (let m = 0.95; m >= 0.2; m -= 0.05) if (!at(m)) { f = m * 0.95; break; } }
       this.solidS = f < this.solidS ? f : this.solidS + (f - this.solidS) * e(2.5);
       if (this.solidS < 0.999 && at(this.solidS)) this.solidS = f; // (easing out must not carry it back into the rock)
       if (this.solidS < 0.999) { this.camPos.x = hx + (this.camPos.x - hx) * this.solidS; this.camPos.y = hy + (this.camPos.y - hy) * this.solidS; this.camPos.z = hz + (this.camPos.z - hz) * this.solidS; }
