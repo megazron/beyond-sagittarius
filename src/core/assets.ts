@@ -68,10 +68,23 @@ export function capSize(size: TexSize, max: TexSize): TexSize {
 /** Sizes tried after the requested one: a missing 4K file falls back to the shipped 2K, 1K, 512. */
 const FALLBACK: Record<TexSize, TexSize | null> = { '4k': '2k', '2k': '1k', '1k': '512', '512': null };
 
+/** Texture loads still in flight (loadTexture): a stage's warm-up waits for them (texturesSettled). */
+let inFlight = 0;
+/** Resolves once no texture load is in flight (and the code that put the last ones on their materials has run), or
+ *  after maxMs. A map that arrives after a stage's programs were compiled needs programs of its own ('uv' in the key),
+ *  and those were built in view (level 16's ground and rocks, walk_programs --levels 16, probe phone9 l16probe). */
+export function texturesSettled(maxMs: number): Promise<void> {
+  const t0 = performance.now();
+  return new Promise((done) => {
+    const look = () => { if (inFlight === 0 || performance.now() - t0 > maxMs) setTimeout(done, 0); else setTimeout(look, 50); };
+    look();
+  });
+}
 export function loadTexture(set: string, map: MapKind, size: TexSize): Promise<THREE.Texture> {
   const url = texUrl(set, map, size);
   let p = cache.get(url);
   if (!p) {
+    inFlight++;
     p = loadKtx2(set, map, size).then((k) => k ? (() => {
       k.wrapS = k.wrapT = THREE.RepeatWrapping; k.anisotropy = maxAniso; k.needsUpdate = true;
       warmQueue.push(k); pumpWarm();
@@ -90,6 +103,8 @@ export function loadTexture(set: string, map: MapKind, size: TexSize): Promise<T
       if (next) return loadTexture(set, map, next);
       throw e;
     });
+    // (counted down a tick after it settles: whoever awaits it puts the map on its material first)
+    p.then(() => undefined, () => undefined).then(() => setTimeout(() => { inFlight--; }, 0));
     cache.set(url, p);
   }
   return p;

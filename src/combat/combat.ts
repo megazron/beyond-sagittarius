@@ -1063,10 +1063,23 @@ export class Combat {
     for (const [, q] of this.views) { q.v.root.removeFromParent(); (this.pool[q.kind] ??= []).push(q.v); }
     this.views.clear();
   }
+  /** One body of every kind made now and parked hidden in the world (the pool): the warm-up under the black (Continue,
+   *  the first load) compiles their programs. Made when the first one walked into view, its programs were built on screen:
+   *  2 to 4 s frozen in play at levels 16, 20 and 21 on the Web preset (6 programs, the animals' night rim; GPU take
+   *  glitch3 web). */
+  prepareViews() {
+    if (!this.d.home()) return;
+    for (const k of ['skritch', 'hound', 'mossback', 'lashbloom', 'guardian', 'nibbet', 'darter'] as SpeciesId[]) {
+      if (this.pool[k]?.length || [...this.views.values()].some((q) => q.kind === k)) continue;
+      const vw = createCreature(k); vw.root.visible = false; this.d.world.scene.add(vw.root);
+      (this.pool[k] ??= []).push(vw);
+    }
+  }
   private viewFor(e: Enemy) {
     let q = this.views.get(e.id);
     if (!q) {
       const vw = this.pool[e.kind]?.pop() ?? createCreature(e.kind);
+      vw.root.visible = true;
       this.d.world.scene.add(vw.root);
       q = { v: vw, kind: e.kind, tele: 0, teleDur: 0 };
       this.views.set(e.id, q);

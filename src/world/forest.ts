@@ -390,6 +390,8 @@ export class Forest {
     if (tag) this.solids = this.solids.filter((o) => o.tag !== tag);
     this.solids.push({ x, z, r, test, tag });
   }
+  /** Takes away the solid masses put in under `tag`. */
+  removeSolid(tag: string) { this.solids = this.solids.filter((o) => o.tag !== tag); }
   /** Is the point inside one of the solid masses (addSolid)? */
   inSolid(x: number, y: number, z: number): boolean {
     for (const o of this.solids) if (Math.abs(x - o.x) < o.r && Math.abs(z - o.z) < o.r && o.test(x, y, z)) return true;

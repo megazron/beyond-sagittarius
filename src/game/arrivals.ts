@@ -303,10 +303,11 @@ const medic: ArrivalDef = {
     { t0: 4.4, t1: 8.4, from: [-6, 1.0, 3], to: [4, 0.8, 8], to2: [0, 0.3, -0.5], fov: 42, hand: 0.02, ease: 'out' },
     // still, on her back
     { t0: 8.4, t1: 11.2, from: [1.9, 1.05, 0.9], to: [0, 0.2, -0.6], fov: 38 },
-    // close: the fingers at her neck before the eyes
-    { t0: 11.2, t1: 13.4, onHead: true, from: [0.35, 0.85, 0.2], to: [0, 0, 0.05], fov: 34, hand: 0.005 },
-    // the arm, as she sees it
-    { t0: 13.4, t1: 16.4, onHead: true, from: [-0.9, 0.45, 0.6], to: [0.15, 0.0, 0.2], fov: 36, hand: 0.006 },
+    // close: the fingers at her neck before the eyes (from twice as far on a longer lens: at under a metre the frame was
+    // all coat, its folds read as facets, GPU take phone9 web9 L21)
+    { t0: 11.2, t1: 13.4, onHead: true, from: [0.6, 1.5, 0.45], to: [0, 0, 0.1], fov: 30, hand: 0.005 },
+    // the arm, as she sees it (her face and the lifted forearm in one frame, not the sleeve filling it)
+    { t0: 13.4, t1: 16.4, onHead: true, from: [-1.35, 0.95, 1.0], to: [0.1, 0.1, 0.25], fov: 34, hand: 0.006 },
     // sitting up, wide: the trench, the section at its end
     { t0: 16.4, t1: 19.4, from: [3.2, 1.1, 2.2], to: [-1.6, 0.4, -2.6], fov: 42, hand: 0.01 },
     // her eyes on the sky

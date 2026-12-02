@@ -15,6 +15,29 @@ Read first: `MECHANICS_NOTES.md` (why the rules are what they are), then `src/co
   not mine. I stay out of city/districts/shops, cockpit IK, levels/cutscenes/crew holds, i18n beyond the three Settings
   strings I added (settings.qualityLow, settings.fpsCap, settings.fpsAuto, en/hi/ur/hl) and src/narrator.
 
+## 2026-12-02 glitch sweep 3 (glitch3: worktree ~/bs-glitch3, branch glitch3, landing branch glitch3-land1; kit ~/bs-cap/glitch3)
+Owner: "Fix all the glitches", "Properly look for glitches and problems." NOT signed off. Clips and NOTES.md: ~/deliveries/BS/glitch_sweep_3/.
+- LANDED: portrait thumb-reach buttons (menu and codex beside the act button, style.css), the Map page's Close (the GPU
+  take shows it closing), level 20's soil (the ridges are waves in one bed of earth, no humps or boards), level 20's
+  thatched roof solid to the cameras, level 21's arrival shots wider (her face in them), the Vault sit cut, stage
+  textures settled before a small stage's compile (texturesSettled), arrival dust hidden from the start, __bs.camPos.
+- CREATURES: one body of every kind made hidden in the world under the warm-up (Combat.prepareViews, called at boot and
+  on Continue): the first one walking into view built 6 programs on screen, 1.9 to 3.9 s frozen in play at levels 16, 20
+  and 21 on Web. Now those stalls are under the black (cover 1).
+- L16 programs: walk_programs --levels 16 now builds 1 program in view (a body's shadow depth program at away L16; was 7).
+  L16 still not in the CI list.
+- NOT SOLVED, level 20 camera in rock: rockshelter.ts's camera model (solid) holds the whole cliff top up to 7.3 m, and
+  the path crosses the top of the cliff, so his head is inside the model for 1.6 s (probe7 ring: every point within
+  1.3 m of his head is "solid"); no swing can get out. The GPU clip shows 0.8 s with rock in front of the lens, then a
+  jerk to a high shot. Needs the solid to follow the cliff's real top (or the path moved off it).
+- NOT SOLVED, title stutter: two stalls of 0.3 to 0.4 s on the moving title while warmAll draws the world (2 to 3
+  programs, 38 textures). Compiling the world's hidden things there first made it worse (one 1.5 s stall, take w2):
+  reverted.
+- Also seen: the Vault's narrator 0.28 s stall at 63 s (cover 0); the cheat jump shows the first camp for 4 s before the
+  black (cheat only).
+- Kit: take.sh (one exclusive take), both.sh (this take and the task-motion take in one exclusive slot), sheet.py
+  (contact sheets straight from rec_* folders, no join needed), probe4/camprobe.py, probe7/ringprobe.py.
+
 ## 2026-11-30 phone + performance pass, batch 2 (phone agent: worktree ~/bs-phone, branch phone10 (phone9 = the work before the squash onto main); kit ~/bs-cap/phone9)
 NOT signed off. The gates are green on the landed sha; that is all it says. Clips and NOTES_phone_perf_2.md:
 Downloads/BS_Game_v1.1/phone_perf/.
