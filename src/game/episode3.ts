@@ -852,8 +852,8 @@ export class Episode3 extends Episode2 {
     // from beyond the post and to one side, laid out from the post towards his head: his hands on the post, the stones at
     // its foot and his face (set out from his facing, both GPU takes saw his back; from his side, 0.9 m out, his hair hid
     // his face as he looked down at the post's foot, probe taskanim7 posts): from in front, beyond the post, his eyes up the
-    // post as he plumbs it
-    const insert = (): Shot => { const mid = post.clone().add(v3(0, 0.5, 0)), hd = this.head(), toMe = z.root.position.clone().sub(post).setY(0).normalize(), sd = v3(toMe.z, 0, -toMe.x); const from = mid.clone().addScaledVector(toMe, -1.1).addScaledVector(sd, 0.5).add(v3(0, 0.35, 0)); from.y = Math.max(from.y, this.h(from.x, from.z) + 0.3); return { from, to: mid.clone().lerp(hd, 0.5), fov: 34, push: 0.012, aperture: 0.004, lightAt: mid.clone() }; };
+    // post as he plumbs it (a quarter turn round: straight from in front the post stood over his face, v7 0:03)
+    const insert = (): Shot => { const mid = post.clone().add(v3(0, 0.5, 0)), hd = this.head(), toMe = z.root.position.clone().sub(post).setY(0).normalize(), sd = v3(toMe.z, 0, -toMe.x); const from = mid.clone().addScaledVector(toMe, -0.85).addScaledVector(sd, 1.05).add(v3(0, 0.35, 0)); from.y = Math.max(from.y, this.h(from.x, from.z) + 0.3); return { from, to: mid.clone().lerp(hd, 0.5), fov: 34, push: 0.012, aperture: 0.004, lightAt: mid.clone() }; };
     this.scene([
       { hold: 4.2, shot: insert, run: () => { z.setLookTarget(post.clone().add(v3(0, 1.3, 0))); S.anim(4.2, (k) => { grip(k); if (Math.random() < 0.04) audio.sample('stone', 0.12, { rate: 0.75 }); }); } },
     ], () => { S.end(); pm.removeFromParent(); for (const s of stones) s.removeFromParent(); this.clearHands(); open(); });
@@ -1839,9 +1839,10 @@ export class Episode3 extends Episode2 {
       // across the foot from him, laid out from the foot towards his head (from the camp's axes the lens stood behind him
       // in takes v2 and v3): the foot, his fingers coming in to it and his face beyond (the camera stood in a body in a GPU take; from the mat's side his back filled the frame;
       // over the shins 0.42 m up his arm and coat crowded it, taskanim5 AFTER_L18_comb 0:30; from above, 0.88 m up, the top
-      // of his head did, taskanim6 v2 0:26; from across the foot Hoh-Ma's hair and his back did, v5): from the open side in
-      // profile, his reach, the foot and his face in one frame, the boy lying beyond, Hoh-Ma off to the side
-      { hold: 3.6, shot: () => { const hd = this.head(), mid = foot.clone().lerp(hd, 0.4); const from = mid.clone().addScaledVector(out, 1.7).addScaledVector(d, -0.15).add(v3(0, 0.25, 0)); from.y = Math.max(from.y, this.h(from.x, from.z) + 0.45); return { from, to: mid, fov: 34, push: 0.008, aperture: 0.003, lightAt: foot.clone().add(v3(0, 0.2, 0)) }; }, run: () => {
+      // of his head did, taskanim6 v2 0:26; from across the foot Hoh-Ma's hair and his back did, v5; 1.7 m out along the boy
+      // it was his back, a white hump, v7 0:28): from his own outer side in profile (he kneels on the foot's -d side, Hoh-Ma
+      // on its +d side), his reach, the foot and his face in one frame, Hoh-Ma beyond the foot
+      { hold: 3.6, shot: () => { const hd = this.head(), mid = foot.clone().lerp(hd, 0.4); const from = mid.clone().addScaledVector(d, -1.6).addScaledVector(out, -0.1).add(v3(0, 0.35, 0)); from.y = Math.max(from.y, this.h(from.x, from.z) + 0.45); return { from, to: mid, fov: 34, push: 0.008, aperture: 0.003, lightAt: foot.clone().add(v3(0, 0.2, 0)) }; }, run: () => {
         comb.removeFromParent(); leaf.removeFromParent(); F.hohma.setHold(null); F.hohma.setLookTarget(foot); F.wenka.setLookTarget(foot);
         if (COMB.bend) z.setLimbs({ bend: COMB.bend }); S.anim(3.6, (k) => clean(k, foot)); audio.human('breath', 0.3);
         S.after(2.0, () => { (mud.material as THREE.MeshStandardMaterial).color.setHex(0xc89a40); });
@@ -2524,15 +2525,16 @@ export class Episode3 extends Episode2 {
       // the close shots are taken from low in the rows: a row piece within a metre of the lens was a brown slab across
       // the frame (GPU takes pods9 b1, pods13 c1); those pieces are left out of that shot only
       // (from in front and above the cut, looking back at his hands, the blade in the stems and his face: from the side at the
-      // stems' height the frame was his coat and knee, taskanim6 AFTER_L21_harvest 0:13)
-      const closeFrom = cutAt.clone().addScaledVector(f, 0.8).addScaledVector(r, 0.45).add(v3(0, 0.5, 0));
+      // stems' height the frame was his coat and knee, taskanim6 AFTER_L21_harvest 0:13; 0.8 m out and 0.5 m up it was his
+      // coat from knee to belt with the blade at his hip, v7 0:12): further out and up, the hands and his face in one frame)
+      const closeFrom = cutAt.clone().addScaledVector(f, 1.45).addScaledVector(r, 0.6).add(v3(0, 0.95, 0));
       const insertFrom = me.clone().addScaledVector(f, 0.7).addScaledVector(r, 0.35).add(v3(0, 0.75, 0));
       const rowsNear = (lens: THREE.Vector3 | null) => this.fieldG?.children.forEach((m) => {
         if (lens) { const d = m.position.clone().sub(lens).setY(0), along = d.dot(H.a), off = d.clone().addScaledVector(H.a, -THREE.MathUtils.clamp(along, -0.6, 0.6)); m.visible = off.length() > 1.0; } else m.visible = true;
       });
       const beats: Beat[] = [
         { hold: 3.4, shot: () => ({ from: wideFrom.clone(), to: wideTo.clone(), fov: 50, push: 0.03, lightAt: at.clone().add(v3(0, 1.0, 0)), lightScale: 0.5 }), /* (nearer and higher: from 6 m out a tree's bough filled the frame's right half, GPU take b) */ run: () => { z.setLookTarget(at); S.anim(3.4, (k) => swing(k)); stooks.slice(0, 2).forEach((x) => { x.visible = true; }); } },
-        { hold: 2.8, shot: () => ({ from: closeFrom.clone(), to: cutAt.clone().add(v3(0, 0.08, 0)), fov: 36, push: 0.008, aperture: 0.004, lightAt: cutAt.clone() }), run: () => { rowsNear(closeFrom); S.anim(2.8, (k) => swing(k + 1)); audio.sample('leather', 0.25, { rate: 1.4 }); } },
+        { hold: 2.8, shot: () => ({ from: closeFrom.clone(), to: cutAt.clone().lerp(this.head(), 0.45), fov: 40, push: 0.008, aperture: 0.004, lightAt: cutAt.clone() }), run: () => { rowsNear(closeFrom); S.anim(2.8, (k) => swing(k + 1)); audio.sample('leather', 0.25, { rate: 1.4 }); } },
         // low along the rows: the reaping goes on (the band beside him when they trust him), more stooks standing
         { hold: 3.4, shot: () => ({ from: at.clone().addScaledVector(H.b, -(((this.fieldRows.length - 1) / 2) * 0.55 + 3.2)).addScaledVector(H.a, 2.6).add(v3(0, 0.75, 0)), to: at.clone().addScaledVector(H.a, -0.5).add(v3(0, 0.45, 0)), fov: 40, push: 0.02 }), run: () => { rowsNear(null); stooks.forEach((x, i) => S.after(0.3 + i * 0.4, () => { x.visible = true; })); S.anim(3.4, (k) => swing(k + 2)); } },
         // insert: the sheaf gathered in his arms and bound with a twist of straw
