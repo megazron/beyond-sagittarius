@@ -2703,7 +2703,11 @@ export function createCharacter(id: CrewId, detail = 1, custom?: PlayerLook, ski
           const k = st.u * st.u * (3 - 2 * st.u);
           t = st.from.clone().lerp(A, k); t.y = Math.max(t.y, A.y) + Math.sin(Math.PI * st.u) * 0.05;
           dyaw = wrap(st.yaw0 - ay) * (1 - k);
-          if (st.u >= 1) { f.step = null; f.lock = true; f.heel = false; const tt = bs.get(`toe${s}`)!.getWorldPosition(V3.set(0, 0, 0)); f.y0 = tt.y; f.toe0.copy(tt); f.p.copy(A); f.yaw = ay; }
+          // (a step that ends while the clip has that foot in the air is not planted there: it follows the clip on from where
+          // it is. Locked at the end of a step taken as the clip lifted the heel, the foot stopped dead from 3 m/s mid-swing
+          // and crept on, knee 12 degrees in a frame: JUNO's second walk wrap, probe v6g)
+          if (st.u >= 1 && !contact) { f.step = null; f.lock = false; f.since = 0; f.swung = false; f.off.set(0, 0, 0); f.offV.set(0, 0, 0); f.offYaw = 0; f.offYawV = 0; }
+          else if (st.u >= 1) { f.step = null; f.lock = true; f.heel = false; const tt = bs.get(`toe${s}`)!.getWorldPosition(V3.set(0, 0, 0)); f.y0 = tt.y; f.toe0.copy(tt); f.p.copy(A); f.yaw = ay; }
         } else if (f.lock) {
           // (the toes stay where they came down and the ankle rolls over them as the clip lifts the heel: held by the ankle,
           // the leg straightened to reach it and the knee snapped 16 degrees in a frame, probe q2; let go by the ankle at
